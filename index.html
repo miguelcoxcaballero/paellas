@@ -14,14 +14,14 @@
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
-  <meta name="app-build" content="20261121-2207">
+  <meta name="app-build" content="20261201-2208">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; connect-src 'self' https://*.googleapis.com https://accounts.google.com https://script.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';">
   <script>
     (function () {
-      var build = "20261121-2207";
+      var build = "20261201-2208";
       try {
         var u = new URL(location.href);
         if (u.searchParams.has("_v")) {
@@ -6431,7 +6431,7 @@
       .sheet-group-add-btn { min-height: 28px; padding: 4px 8px; font-size: 0.7rem; }
     }
   </style>
-  <link rel="stylesheet" href="theme-mercado.css?v=20261121-2207">
+  <link rel="stylesheet" href="theme-mercado.css?v=20261201-2208">
 </head>
 <body>
   <div class="app">
@@ -7660,7 +7660,7 @@
     </div>
   </div>
 
-  <script src="paellas-map.js"></script>
+  <script src="paellas-map.js?v=20261201-2208"></script>
   <script>
     const GOOGLE_CLIENT_ID = "435784295430-cmug30o42f1vu4ijgor9sjb0ro4oo37o.apps.googleusercontent.com";
     // Registered Android client for com.inhouse.paellas; old APKs retain their web redirect.
@@ -10890,6 +10890,7 @@
       const filteredGroups = filterSheetGroups(model && model.groups || []);
       if (!els.sheetGroupsList || !filteredGroups.length) return false;
       if (!els.sheetGroupsList.querySelector(".sheet-groups-banner")) return false;
+      if (!els.sheetGroupsList.querySelector("#sheetGroupsModeSwitch")) return false;
       const cards = Array.prototype.filter.call(
         els.sheetGroupsList.querySelectorAll(".sheet-group-card[data-group-id]"),
         function (card) { return card.parentNode === els.sheetGroupsList; }
