@@ -6708,6 +6708,7 @@
             </div>
           </div>
           <div id="sheetGroupsList" class="sheet-groups-list"></div>
+          <div id="sheetGroupsMapWrap" class="sheet-groups-map-wrap hidden-panel"></div>
           <div id="sheetGroupsEmpty" class="form-empty hidden">No hay grupos para mostrar en esta hoja.</div>
         </div>
         <div id="sheetChangeHistoryView" class="sheet-groups-view hidden-panel">
@@ -7659,6 +7660,7 @@
     </div>
   </div>
 
+  <script src="paellas-map.js"></script>
   <script>
     const GOOGLE_CLIENT_ID = "435784295430-cmug30o42f1vu4ijgor9sjb0ro4oo37o.apps.googleusercontent.com";
     // Registered Android client for com.inhouse.paellas; old APKs retain their web redirect.
@@ -7812,6 +7814,8 @@
       sheetGroupAssistantExpanded: {},
       sheetGroupsSectionExpanded: {},
       sheetGroupsBulkPrice: "",
+      sheetGroupsDisplayMode: "list",
+      sheetGroupsMapSelectedGroupId: "",
       sheetChangeHistoryEntries: [],
       sheetChangeHistoryLoadedAt: 0,
       sheetChangeHistoryLoadToken: 0,
@@ -8046,6 +8050,7 @@
       sheetGroupsView: document.getElementById("sheetGroupsView"),
       sheetGroupsStatus: document.getElementById("sheetGroupsStatus"),
       sheetGroupsList: document.getElementById("sheetGroupsList"),
+      sheetGroupsMapWrap: document.getElementById("sheetGroupsMapWrap"),
       sheetGroupsEmpty: document.getElementById("sheetGroupsEmpty"),
       sheetGroupsToolbar: document.getElementById("sheetGroupsToolbar"),
       sheetGroupsFilterToggleMobile: document.getElementById("sheetGroupsFilterToggleMobile"),
@@ -11226,7 +11231,7 @@
         renderSheetGroupsToolbar(safeModel, filteredGroups);
         if (els.sheetGroupsEmpty) {
           els.sheetGroupsEmpty.textContent = sheetGroupsEmptyStateText(groups, filteredGroups);
-          els.sheetGroupsEmpty.classList.toggle("hidden", filteredGroups.length !== 0);
+          els.sheetGroupsEmpty.classList.toggle("hidden", state.sheetGroupsDisplayMode === "map" ? groups.length !== 0 : filteredGroups.length !== 0);
         }
         syncSheetGroupsBanner(groups);
         filteredGroups.forEach(function (group, index) {
@@ -11234,6 +11239,7 @@
           if (card) syncRenderedSheetGroupCard(card, group, index);
         });
         syncSheetGroupsInteractivity();
+        syncSheetGroupsMapSurface(groups, filteredGroups);
       }
       if (focusState) {
         requestAnimationFrame(function () {
@@ -16348,6 +16354,41 @@
           searchInput.addEventListener("input", handleSheetGroupsSearchInput);
           searchWrap.appendChild(searchInput);
         }
+        let modeSwitch = searchWrap.querySelector("#sheetGroupsModeSwitch");
+        if (!modeSwitch) {
+          modeSwitch = document.createElement("div");
+          modeSwitch.id = "sheetGroupsModeSwitch";
+          modeSwitch.className = "sheet-groups-mode-switch";
+          modeSwitch.setAttribute("role", "tablist");
+          modeSwitch.setAttribute("aria-label", "Modo de vista de grupos");
+          modeSwitch.innerHTML =
+            '<button type="button" role="tab" data-groups-mode="list" aria-selected="true">Lista</button>' +
+            '<button type="button" role="tab" data-groups-mode="map" aria-selected="false">Mapa</button>';
+          modeSwitch.addEventListener("click", function (event) {
+            const btn = event.target.closest("[data-groups-mode]");
+            if (!btn) return;
+            setSheetGroupsDisplayMode(btn.dataset.groupsMode);
+          });
+          searchWrap.insertBefore(modeSwitch, searchWrap.firstChild || null);
+        }
+        let mapAutoBtn = searchWrap.querySelector("#sheetGroupsMapAutoBtn");
+        if (!mapAutoBtn) {
+          mapAutoBtn = document.createElement("button");
+          mapAutoBtn.id = "sheetGroupsMapAutoBtn";
+          mapAutoBtn.type = "button";
+          mapAutoBtn.className = "sheet-groups-map-auto-btn hidden";
+          mapAutoBtn.textContent = "🔥 Acercar mesas al fuego";
+          mapAutoBtn.title = "Colocar mesas con punto de fuego en los puestos más cercanos a cocina";
+          mapAutoBtn.addEventListener("click", function () {
+            const model = currentSheetGroupsModel() || { groups: [] };
+            if (!window.PaellasMap) return;
+            const res = window.PaellasMap.packFireGroupsNearFires(model.groups || [], state.spreadsheetId, state.currentSheetTitle);
+            syncSheetGroupsMapSurface(model.groups || [], filterSheetGroups(model.groups || []));
+            if (window.syncMercadoGroupPanels) window.syncMercadoGroupPanels();
+            setSheetGroupsStatus("Mesas con fuego colocadas cerca de la zona de fuegos (" + res.nearFireCount + "/" + res.fireCount + ").", "good");
+          });
+          searchWrap.appendChild(mapAutoBtn);
+        }
         if (!pricingWrap) {
           pricingWrap = document.createElement("div");
           pricingWrap.className = "sheet-groups-banner-pricing";
@@ -16420,11 +16461,12 @@
       }
       if (els.sheetGroupsEmpty) {
         els.sheetGroupsEmpty.textContent = sheetGroupsEmptyStateText(allGroups, filteredGroups);
-        els.sheetGroupsEmpty.classList.toggle("hidden", filteredGroups.length !== 0);
+        els.sheetGroupsEmpty.classList.toggle("hidden", state.sheetGroupsDisplayMode === "map" ? allGroups.length !== 0 : filteredGroups.length !== 0);
       }
       if (!filteredGroups.length) {
         appendCreateGroupAction();
         syncSheetGroupsInteractivity();
+        syncSheetGroupsMapSurface(allGroups, filteredGroups);
         if (scrollParent && savedScrollTop) scrollParent.scrollTop = savedScrollTop;
         return;
       }
@@ -16715,8 +16757,77 @@
       }); // end sectionDefs.forEach
       appendCreateGroupAction();
       syncSheetGroupsInteractivity();
+      syncSheetGroupsMapSurface(allGroups, filteredGroups);
       if (scrollParent && savedScrollTop) scrollParent.scrollTop = savedScrollTop;
     }
+    function setSheetGroupsDisplayMode(mode) {
+      const next = mode === "map" ? "map" : "list";
+      if (state.sheetGroupsDisplayMode === next) return;
+      state.sheetGroupsDisplayMode = next;
+      if (next !== "map") state.sheetGroupsMapSelectedGroupId = "";
+      const model = currentSheetGroupsModel() || { groups: [] };
+      const groups = Array.isArray(model.groups) ? model.groups : [];
+      syncSheetGroupsMapSurface(groups, filterSheetGroups(groups));
+      if (els.sheetGroupsView) els.sheetGroupsView.scrollTop = 0;
+      if (els.sheetGroupsEmpty) {
+        const filtered = filterSheetGroups(groups);
+        els.sheetGroupsEmpty.classList.toggle("hidden", next === "map" ? groups.length !== 0 : filtered.length !== 0);
+      }
+      if (window.syncMercadoGroupPanels) window.syncMercadoGroupPanels();
+    }
+    function syncSheetGroupsMapSurface(allGroups, filteredGroups) {
+      const isMap = state.sheetGroupsDisplayMode === "map";
+      if (els.sheetGroupsView) els.sheetGroupsView.classList.toggle("is-map-mode", isMap);
+      if (els.sheetGroupsMapWrap) els.sheetGroupsMapWrap.classList.toggle("hidden-panel", !isMap);
+      const modeSwitch = els.sheetGroupsView ? els.sheetGroupsView.querySelector("#sheetGroupsModeSwitch") : null;
+      if (modeSwitch) {
+        Array.prototype.forEach.call(modeSwitch.querySelectorAll("[data-groups-mode]"), function (btn) {
+          const active = btn.dataset.groupsMode === (isMap ? "map" : "list");
+          btn.classList.toggle("active", active);
+          btn.setAttribute("aria-selected", active ? "true" : "false");
+        });
+      }
+      const autoBtn = els.sheetGroupsView ? els.sheetGroupsView.querySelector("#sheetGroupsMapAutoBtn") : null;
+      if (autoBtn) autoBtn.classList.toggle("hidden", !isMap || !(allGroups && allGroups.length));
+      if (!isMap || !els.sheetGroupsMapWrap || !window.PaellasMap) return;
+      if (!allGroups || !allGroups.length) {
+        els.sheetGroupsMapWrap.innerHTML = "";
+        return;
+      }
+      window.PaellasMap.render(els.sheetGroupsMapWrap, {
+        groups: allGroups,
+        filteredGroups: filteredGroups || allGroups,
+        spreadsheetId: state.spreadsheetId,
+        sheetTitle: state.currentSheetTitle,
+        selectedGroupId: state.sheetGroupsMapSelectedGroupId,
+        onSelectGroup: openSheetGroupPopupFromMap
+      });
+    }
+    function openSheetGroupPopupFromMap(groupId) {
+      const targetId = String(groupId || "");
+      if (!targetId || !els.sheetGroupsList) return;
+      let card = els.sheetGroupsList.querySelector('.sheet-group-card[data-group-id="' + targetId.replace(/"/g, '\\"') + '"]');
+      if (!card) {
+        // Group was filtered out — clear filters so its exact card is mounted cleanly for the popup
+        state.sheetGroupsFilters = { payment: "all", fire: "all", contest: "all", search: "" };
+        rerenderSheetGroupsFromModel();
+        card = els.sheetGroupsList.querySelector('.sheet-group-card[data-group-id="' + targetId.replace(/"/g, '\\"') + '"]');
+      }
+      if (!card) return;
+      Array.prototype.forEach.call(els.sheetGroupsList.querySelectorAll(".sheet-group-card[open]"), function (other) {
+        if (other !== card) other.open = false;
+      });
+      state.sheetGroupsExpanded[targetId] = true;
+      state.sheetGroupsMapSelectedGroupId = targetId;
+      card.open = true;
+      const model = currentSheetGroupsModel() || { groups: [] };
+      syncSheetGroupsMapSurface(model.groups || [], filterSheetGroups(model.groups || []));
+      if (window.syncMercadoGroupPanels) window.syncMercadoGroupPanels();
+    }
+    window.refreshSheetGroupsMapOnly = function () {
+      const model = currentSheetGroupsModel() || { groups: [] };
+      syncSheetGroupsMapSurface(model.groups || [], filterSheetGroups(model.groups || []));
+    };
     function renderSheetGroupsView(options) {
       if (!isSpreadsheetDocumentActive() || state.spreadsheetViewMode !== "groups") return Promise.resolve(false);
       const titleAtStart = state.currentSheetTitle;
@@ -23576,9 +23687,17 @@
       function arrangeGroupsList() {
         // Filters live next to the search field, like the rest of the toolbar.
         const searchWrap = els.sheetGroupsView.querySelector(".sheet-groups-banner-search-wrap");
+        const modeSwitch = searchWrap && searchWrap.querySelector("#sheetGroupsModeSwitch");
+        if (modeSwitch && searchWrap.firstChild !== modeSwitch) {
+          searchWrap.insertBefore(modeSwitch, searchWrap.firstChild || null);
+        }
         if (searchWrap && els.sheetGroupsFiltersPanel && els.sheetGroupsFiltersPanel.parentElement !== searchWrap) {
           searchWrap.appendChild(els.sheetGroupsFilterToggleMobile);
           searchWrap.appendChild(els.sheetGroupsFiltersPanel);
+        }
+        const mapAutoBtn = searchWrap && searchWrap.querySelector("#sheetGroupsMapAutoBtn");
+        if (mapAutoBtn && els.sheetGroupsFiltersPanel && els.sheetGroupsFiltersPanel.parentElement === searchWrap && mapAutoBtn.previousElementSibling !== els.sheetGroupsFiltersPanel) {
+          els.sheetGroupsFiltersPanel.after(mapAutoBtn);
         }
         const pricing = els.sheetGroupsView.querySelector(".sheet-groups-banner-pricing");
         if (searchWrap && pricing && pricing.parentElement !== searchWrap) searchWrap.appendChild(pricing);
@@ -23622,10 +23741,31 @@
         arrangeGroupsList();
         const cards = openCards();
         const visible = !els.sheetGroupsView.classList.contains("hidden-panel");
-        cards.forEach(fillPanel);
+        const model = currentSheetGroupsModel() || { groups: [] };
+        cards.forEach(function (card) {
+          fillPanel(card);
+          if (window.PaellasMap) {
+            window.PaellasMap.syncGroupPopupPlacement(card, card.dataset.groupId, {
+              groups: model.groups || [],
+              spreadsheetId: state.spreadsheetId,
+              sheetTitle: state.currentSheetTitle,
+              canEdit: state.canEdit && state.editorMode === "edit",
+              onPlacementChange: function (gid) {
+                state.sheetGroupsMapSelectedGroupId = gid;
+                if (window.refreshSheetGroupsMapOnly) window.refreshSheetGroupsMapOnly();
+                syncGroupPanel();
+              }
+            });
+          }
+        });
+        if (!cards.length && state.sheetGroupsMapSelectedGroupId && state.sheetGroupsDisplayMode === "map") {
+          state.sheetGroupsMapSelectedGroupId = "";
+          if (window.refreshSheetGroupsMapOnly) window.refreshSheetGroupsMapOnly();
+        }
         document.body.classList.toggle("group-panel-open", visible && cards.length > 0);
         if (window.syncMercadoEditorBand) window.syncMercadoEditorBand();
       }
+      window.syncMercadoGroupPanels = syncGroupPanel;
       document.addEventListener("toggle", function (event) {
         const card = event.target;
         if (!card || !card.classList || !card.classList.contains("sheet-group-card")) return;
