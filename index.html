@@ -14,14 +14,14 @@
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
-  <meta name="app-build" content="20261201-2208">
+  <meta name="app-build" content="20261201-2255">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; connect-src 'self' https://*.googleapis.com https://accounts.google.com https://script.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';">
   <script>
     (function () {
-      var build = "20261201-2208";
+      var build = "20261201-2255";
       try {
         var u = new URL(location.href);
         if (u.searchParams.has("_v")) {
@@ -6431,7 +6431,7 @@
       .sheet-group-add-btn { min-height: 28px; padding: 4px 8px; font-size: 0.7rem; }
     }
   </style>
-  <link rel="stylesheet" href="theme-mercado.css?v=20261201-2208">
+  <link rel="stylesheet" href="theme-mercado.css?v=20261201-2255">
 </head>
 <body>
   <div class="app">
@@ -6842,6 +6842,7 @@
             <div class="form-rail-sheet">
               <div id="formRailSheetName" class="form-rail-sheet-name">Sin hoja vinculada</div>
               <div id="formRailSheetStatus" class="form-rail-sheet-status">Sin sincronizar</div>
+              <button id="formRailOpenSheetBtn" class="form-rail-link-btn hidden" type="button">Ver grupos y mapa →</button>
               <button id="formRailCopyLinkBtn" class="form-rail-link-btn" type="button">Copiar enlace del formulario →</button>
             </div>
           </aside>
@@ -7660,7 +7661,7 @@
     </div>
   </div>
 
-  <script src="paellas-map.js?v=20261201-2208"></script>
+  <script src="paellas-map.js?v=20261201-2255"></script>
   <script>
     const GOOGLE_CLIENT_ID = "435784295430-cmug30o42f1vu4ijgor9sjb0ro4oo37o.apps.googleusercontent.com";
     // Registered Android client for com.inhouse.paellas; old APKs retain their web redirect.
@@ -16307,9 +16308,10 @@
       if (opts.skipAnim) els.sheetGroupsList.classList.add("skip-anim");
       else els.sheetGroupsList.classList.remove("skip-anim");
       const filteredGroups = filterSheetGroups(groups || []);
-      renderSheetGroupsToolbar(currentSheetGroupsModel() || { groups: groups || [] }, filteredGroups);
+      const activeModel = currentSheetGroupsModel() || { groups: groups || [] };
+      renderSheetGroupsToolbar(activeModel, filteredGroups);
       const allGroups = groups || [];
-      if (allGroups.length) {
+      if (allGroups.length || (activeModel && activeModel.isPaellaSheet)) {
         const totalAttendees = allGroups.reduce(function (s, g) { return s + (g.attendeeCount || 0); }, 0);
         const banner = existingBanner || document.createElement("div");
         let bannerTop = banner.querySelector(".sheet-groups-banner-top");
@@ -16451,7 +16453,8 @@
           els.sheetGroupsList.insertBefore(banner, els.sheetGroupsList.firstChild || null);
         }
         els.sheetGroupsSearchInput = searchInput;
-        syncSheetGroupsBulkPriceBannerControls(banner, allGroups, currentSheetGroupsModel() || { groups: allGroups });
+        pricingWrap.classList.toggle("hidden", !allGroups.length);
+        syncSheetGroupsBulkPriceBannerControls(banner, allGroups, activeModel);
       } else {
         if (existingBanner && existingBanner.parentNode === els.sheetGroupsList) {
           els.sheetGroupsList.removeChild(existingBanner);
@@ -16462,7 +16465,7 @@
       }
       if (els.sheetGroupsEmpty) {
         els.sheetGroupsEmpty.textContent = sheetGroupsEmptyStateText(allGroups, filteredGroups);
-        els.sheetGroupsEmpty.classList.toggle("hidden", state.sheetGroupsDisplayMode === "map" ? allGroups.length !== 0 : filteredGroups.length !== 0);
+        els.sheetGroupsEmpty.classList.toggle("hidden", state.sheetGroupsDisplayMode === "map" || filteredGroups.length !== 0);
       }
       if (!filteredGroups.length) {
         appendCreateGroupAction();
@@ -16772,7 +16775,7 @@
       if (els.sheetGroupsView) els.sheetGroupsView.scrollTop = 0;
       if (els.sheetGroupsEmpty) {
         const filtered = filterSheetGroups(groups);
-        els.sheetGroupsEmpty.classList.toggle("hidden", next === "map" ? groups.length !== 0 : filtered.length !== 0);
+        els.sheetGroupsEmpty.classList.toggle("hidden", next === "map" || filtered.length !== 0);
       }
       if (window.syncMercadoGroupPanels) window.syncMercadoGroupPanels();
     }
@@ -16791,13 +16794,9 @@
       const autoBtn = els.sheetGroupsView ? els.sheetGroupsView.querySelector("#sheetGroupsMapAutoBtn") : null;
       if (autoBtn) autoBtn.classList.toggle("hidden", !isMap || !(allGroups && allGroups.length));
       if (!isMap || !els.sheetGroupsMapWrap || !window.PaellasMap) return;
-      if (!allGroups || !allGroups.length) {
-        els.sheetGroupsMapWrap.innerHTML = "";
-        return;
-      }
       window.PaellasMap.render(els.sheetGroupsMapWrap, {
-        groups: allGroups,
-        filteredGroups: filteredGroups || allGroups,
+        groups: allGroups || [],
+        filteredGroups: filteredGroups || allGroups || [],
         spreadsheetId: state.spreadsheetId,
         sheetTitle: state.currentSheetTitle,
         selectedGroupId: state.sheetGroupsMapSelectedGroupId,
@@ -19526,12 +19525,14 @@
       els.formUnlinkSheetBtn.disabled = !hasLink || !state.canEdit;
       const railName = document.getElementById("formRailSheetName");
       const railStatus = document.getElementById("formRailSheetStatus");
+      const railOpen = document.getElementById("formRailOpenSheetBtn");
       const railCopy = document.getElementById("formRailCopyLinkBtn");
       if (railName) railName.textContent = hasLink ? safeName : "Sin hoja vinculada";
       if (railStatus) {
         railStatus.textContent = hasLink ? "Hoja vinculada · Al día" : "Vincula una hoja en Ajustes";
         railStatus.classList.toggle("is-linked", hasLink);
       }
+      if (railOpen) railOpen.classList.toggle("hidden", !hasLink);
       if (railCopy) railCopy.disabled = !state.formId;
     }
     function renderFormOutlineRail() {
@@ -19571,6 +19572,17 @@
         });
         nav.appendChild(btn);
       });
+      const railOpen = document.getElementById("formRailOpenSheetBtn");
+      if (railOpen && !railOpen._bound) {
+        railOpen._bound = true;
+        railOpen.addEventListener("click", function () {
+          if (!state.formLinkedSheetId) return;
+          openSpreadsheet({
+            id: state.formLinkedSheetId,
+            name: state.formLinkedSheetName || "Respuestas"
+          });
+        });
+      }
       const railCopy = document.getElementById("formRailCopyLinkBtn");
       if (railCopy && !railCopy._bound) {
         railCopy._bound = true;

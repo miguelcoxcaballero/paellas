@@ -571,9 +571,11 @@
     });
 
     var colorMode = viewState.colorMode === "payment" ? "payment" : "fire";
-    var nearMsg = assignments.fireCount
-      ? ("<strong>" + assignments.nearFireCount + " de " + assignments.fireCount + " mesas con fuego</strong> en la zona cercana a los " + MAP_DATA.fuegos.length + " puestos de fuego")
-      : ("Plano ETSIADI · <strong>" + MAP_DATA.slots.length + " zonas de mesa</strong> (" + MAP_DATA.fuegos.length + " puestos de fuego)");
+    var nearMsg = groups.length === 0
+      ? ("Sin grupos todavía · Plano ETSIADI con <strong>" + MAP_DATA.slots.length + " zonas de mesa</strong> y <strong>" + MAP_DATA.fuegos.length + " puestos de fuego</strong> disponibles")
+      : (assignments.fireCount
+        ? ("<strong>" + assignments.nearFireCount + " de " + assignments.fireCount + " mesas con fuego</strong> en la zona cercana a los " + MAP_DATA.fuegos.length + " puestos de fuego")
+        : ("Plano ETSIADI · <strong>" + MAP_DATA.slots.length + " zonas de mesa</strong> (" + MAP_DATA.fuegos.length + " puestos de fuego)"));
     if (filtered.length !== groups.length) {
       nearMsg += " · Mostrando " + filtered.length + " de " + groups.length;
     }
