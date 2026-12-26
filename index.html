@@ -1977,13 +1977,15 @@
     </div>
   </div>
 
-  <div id="envioModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="envioTitulo">
+  <div id="envioModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="envioTitulo" aria-describedby="envioTexto">
     <section id="envioCard" class="card modal-card formulario envio">
-      <h2 id="envioTitulo" class="formulario-titulo">Enviar entradas</h2>
+      <div class="envio-cabecera">
+        <h2 id="envioTitulo" class="formulario-titulo" tabindex="-1">Enviar entradas</h2>
+        <button id="envioTodas" class="enlace" type="button"></button>
+      </div>
       <p id="envioTexto" class="formulario-texto"></p>
-      <button id="envioTodas" class="enlace" type="button"></button>
       <ul id="envioLista" class="personas"></ul>
-      <label class="campo es-entero"><span>Mensaje del correo</span><textarea id="envioMensaje" rows="2" maxlength="500"></textarea></label>
+      <label class="campo es-entero"><span>Mensaje del correo</span><textarea id="envioMensaje" rows="3" maxlength="500"></textarea></label>
       <div id="envioEstado" class="status" aria-live="polite"></div>
       <div class="formulario-acciones">
         <button id="envioCancelBtn" class="btn" type="button">Cancelar</button>
@@ -5623,12 +5625,19 @@
         fila.querySelector(".envio-estado").textContent = p.status === "HA ENTRADO" ? "Ya ha entrado" : (ya ? "Enviada" : (p.email && !puede ? "Correo incorrecto" : ""));
         lista.appendChild(fila);
       });
-      document.getElementById("envioTexto").textContent = "Cada persona recibe un correo de Google con su entrada en PDF." + (sinCorreo.length ? " " + cuantos(sinCorreo.length, "persona no tiene un correo válido", "personas no tienen un correo válido") + ": descarga su entrada y dásela tú." : "");
+      const nota = document.getElementById("envioTexto");
+      nota.classList.toggle("aviso-correo", !!sinCorreo.length);
+      nota.textContent = sinCorreo.length
+        ? cuantos(sinCorreo.length, "persona sin correo válido", "personas sin correo válido") + ". Puedes descargar las entradas en PDF."
+        : "Cada persona recibe su entrada en PDF.";
       document.getElementById("envioMensaje").value = "Aquí tienes tu entrada para " + evento + ". Enséñala en la puerta desde el móvil o impresa.";
       setStatusOnElement(document.getElementById("envioEstado"), "", "");
       pintarEnvio();
       document.getElementById("envioModal").classList.add("visible");
-      requestAnimationFrame(function () { document.getElementById("envioConfirmarBtn").focus(); });
+      lista.scrollTop = 0;
+      document.getElementById("envioCard").scrollTop = 0;
+      // Un segundo Intro al abrir no debe confirmar un envío colectivo.
+      document.getElementById("envioTitulo").focus({ preventScroll: true });
     }
     function pintarEnvio() {
       const filas = filasEnvio();
@@ -5638,7 +5647,7 @@
       boton.disabled = envio.enviando || !marcadas;
       document.getElementById("envioCancelBtn").textContent = envio.enviando ? "Parar" : (envio.hecho ? "Cerrar" : "Cancelar");
       document.getElementById("envioMensaje").disabled = envio.enviando;
-      const libres = filas.filter(function (f) { return !f.querySelector("input").disabled; });
+      const libres = filas.filter(function (f) { return envio.enviando ? !f.casilla : !f.querySelector("input").disabled; });
       const todas = document.getElementById("envioTodas");
       todas.classList.toggle("hidden", libres.length < 2);
       todas.disabled = envio.enviando;
@@ -5664,6 +5673,7 @@
       filasEnvio().forEach(function (f) { f.casilla = f.querySelector("input").disabled; f.querySelector("input").disabled = true; });
       setStatusOnElement(estado, "Preparando las entradas…", "");
       pintarEnvio();
+      document.getElementById("envioCancelBtn").focus({ preventScroll: true });
       const poner = function (fila, mensaje, tono) {
         const nodo = fila.querySelector(".envio-estado");
         nodo.textContent = mensaje;
@@ -5699,7 +5709,7 @@
           }
         }
         const quedan = filas.length - bien - mal;
-        setStatusOnElement(estado, (bien ? cuantos(bien, "entrada enviada", "entradas enviadas") + "." : "") + (mal ? " " + cuantos(mal, "no ha salido", "no han salido") + "; puedes volver a intentarlo." : "") + (quedan ? " " + cuantos(quedan, "queda", "quedan") + " por enviar." : ""), mal || quedan ? "error" : "good");
+        setStatusOnElement(estado, (bien ? cuantos(bien, "entrada enviada", "entradas enviadas") + "." : "") + (mal ? " " + cuantos(mal, "no ha salido", "no han salido") + ". Puedes volver a intentarlo." : "") + (quedan ? " " + cuantos(quedan, "queda", "quedan") + " por enviar." : ""), mal || quedan ? "error" : "good");
         actual.hecho = true;
       } catch (err) {
         console.warn(err);

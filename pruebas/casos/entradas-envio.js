@@ -1,0 +1,115 @@
+"use strict";
+const assert = require("node:assert/strict");
+const { crearDelegacion } = require("../apoyo/datos");
+const { abrirGrupos, irA, limpio } = require("../apoyo/pasos");
+
+async function preparar(e, ancho = 390, alto = 844) {
+  const d = crearDelegacion();
+  const p = await e.persona(d.google, "ana", { ancho, alto });
+  await abrirGrupos(p, d);
+  await irA(p, "entries");
+  return { p, d };
+}
+
+async function abrir(p) {
+  await p.click("#entradasEnviarBtn");
+  await p.waitForSelector("#envioModal.visible");
+  await p.evaluate(() => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))));
+}
+
+async function cabe(p, estado) {
+  // La página aplica las medidas del teclado en el siguiente fotograma de visualViewport.
+  await p.waitForFunction(() => parseFloat(document.documentElement.style.getPropertyValue("--app-height")) === Math.round(visualViewport.height));
+  const problemas = await p.evaluate(() => {
+    const fallos = [];
+    const panel = document.querySelector("#envioCard"), lista = document.querySelector("#envioLista");
+    const l = lista.getBoundingClientRect();
+    for (const n of panel.querySelectorAll("h2, textarea, button, #envioLista, #envioEstado:not(:empty)")) {
+      const r = n.getBoundingClientRect();
+      if (!r.width) continue;
+      if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > visualViewport.height + visualViewport.offsetTop + 1) fallos.push(n.id);
+    }
+    if (l.height < 56) fallos.push("lista de " + l.height + " px");
+    if (panel.scrollWidth > panel.clientWidth + 1 || lista.scrollWidth > lista.clientWidth + 1) fallos.push("desbordamiento horizontal");
+    if (panel.scrollHeight > panel.clientHeight + 1) fallos.push("segundo desplazamiento vertical");
+    return fallos;
+  });
+  assert.deepEqual(problemas, [], estado + " a " + JSON.stringify(p.viewportSize()));
+}
+
+module.exports = prueba => {
+  prueba("el envío permite revisar la selección, el mensaje y las acciones en horizontal", async e => {
+    const { p, d } = await preparar(e, 568, 320);
+    await abrir(p);
+    for (const [width, height] of [[568,320], [640,360], [844,390], [820,960], [1280,720]]) {
+      await p.setViewportSize({ width, height });
+      await cabe(p, "selección");
+    }
+    assert.equal(d.google.avisos.length, 0);
+    limpio(p);
+  });
+
+  prueba("el teclado no oculta la lista ni impide elegir una sola persona", async e => {
+    const { p, d } = await preparar(e);
+    await abrir(p);
+    await p.tap("#envioTodas");
+    await p.tap("#envioMensaje");
+    for (const [width, height] of [[390,396], [360,342], [320,320], [320,568]]) {
+      await p.setViewportSize({ width, height });
+      await cabe(p, "edición");
+    }
+    await p.locator("#envioLista label").last().tap();
+    assert.equal(await p.locator("#envioLista input:checked").count(), 1);
+    await p.tap("#envioCancelBtn");
+    assert.equal(d.google.avisos.length, 0);
+    limpio(p);
+  });
+
+  prueba("el envío aprovecha el espacio visible cuando solo cambia el teclado del navegador", async e => {
+    const { p, d } = await preparar(e);
+    await abrir(p);
+    await p.tap("#envioMensaje");
+    await p.evaluate(() => {
+      Object.defineProperty(visualViewport, "height", { get: () => 344, configurable: true });
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
+    await cabe(p, "teclado sobre la página");
+    assert.equal(await p.evaluate(() => document.activeElement.id), "envioMensaje");
+    assert.equal(d.google.avisos.length, 0);
+    limpio(p);
+  });
+
+  prueba("pulsar Intro dos veces al abrir no envía todos los correos y Escape devuelve el foco", async e => {
+    const { p, d } = await preparar(e, 1280, 800);
+    await p.focus("#entradasEnviarBtn");
+    await p.keyboard.press("Enter");
+    await p.waitForSelector("#envioModal.visible");
+    await p.waitForFunction(() => document.querySelector("#envioModal").contains(document.activeElement));
+    await p.keyboard.press("Enter");
+    assert.equal(await p.evaluate(() => !!envio?.enviando), false);
+    await p.keyboard.press("Escape");
+    assert.equal(await p.isVisible("#envioModal"), false);
+    assert.equal(await p.evaluate(() => document.activeElement.id), "entradasEnviarBtn");
+    assert.equal(d.google.avisos.length, 0);
+    limpio(p);
+  });
+
+  prueba("reabrir la confirmación empieza por la primera persona y muestra también el resultado", async e => {
+    const { p, d } = await preparar(e, 568, 320);
+    await abrir(p);
+    await p.locator("#envioLista label").last().scrollIntoViewIfNeeded();
+    await p.click("#envioCancelBtn");
+    await abrir(p);
+    assert.equal(await p.locator("#envioLista").evaluate(l => l.scrollTop), 0);
+    await p.click("#envioTodas");
+    await p.locator("#envioLista input").first().check();
+    await p.click("#envioConfirmarBtn");
+    await p.waitForFunction(() => /1 entrada enviada/.test(document.querySelector("#envioEstado").textContent));
+    for (const [width, height] of [[568,320], [320,320], [360,342], [390,396]]) {
+      await p.setViewportSize({ width, height });
+      await cabe(p, "resultado");
+    }
+    assert.equal(d.google.avisos.length, 1);
+    limpio(p);
+  });
+};
