@@ -14,14 +14,14 @@
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-  <meta name="app-build" content="20261227-0030">
+  <meta name="app-build" content="20261227-0230">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://accounts.google.com; connect-src 'self' https://*.googleapis.com https://accounts.google.com https://script.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <script>
     (function () {
-      var build = "20261227-0030";
+      var build = "20261227-0230";
       try {
         var u = new URL(location.href);
         if (u.searchParams.has("_v")) {
@@ -1577,7 +1577,7 @@
       /* Groups view extreme compact */
     }
   </style>
-  <link rel="stylesheet" href="theme-mercado.css?v=20261227-0030">
+  <link rel="stylesheet" href="theme-mercado.css?v=20261227-0230">
 </head>
 <body>
   <div class="app">
@@ -1738,36 +1738,41 @@
         </div>
         <div id="sheetEntriesView" class="vista entradas hidden-panel">
           <div class="vista-cima">
-            <dl id="entradasResumen" class="resumen"></dl>
-            <button id="entradasEnviarBtn" class="btn primary principal edit-only" type="button">Enviar entradas</button>
+            <div id="entradasResumen" class="cobro-resumen hidden"></div>
+            <button id="entradasEnviarBtn" class="btn primary principal edit-only" type="button"><span data-ic="send"></span>Enviar todas</button>
           </div>
-          <div class="barra">
-            <input id="entradasBuscar" class="search barra-buscar" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar por nombre, grupo o correo" aria-label="Buscar a una persona">
-            <button id="entradasPdfBtn" class="enlace" type="button">Descargar en PDF</button>
-            <button id="entradasDisenoBtn" class="enlace" type="button">Diseño de la entrada</button>
+          <div id="entradasBarra" class="barra">
+            <input id="entradasBuscar" class="search barra-buscar" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar" aria-label="Buscar a una persona por nombre, grupo o correo">
+            <button id="entradasFiltroFalta" class="icono conmutador" type="button" aria-pressed="false" aria-label="Solo las que faltan por enviar" title="Solo las que faltan por enviar"><span class="sin-poner" data-ic="mail"></span><span class="puesto" data-ic="mail-fill"></span></button>
+            <button id="entradasFiltroCorreo" class="icono conmutador hidden" type="button" aria-pressed="false" aria-label="Solo quien no tiene correo" title="Solo quien no tiene correo"><span class="sin-poner" data-ic="unsubscribe"></span><span class="puesto" data-ic="unsubscribe-fill"></span></button>
+            <button id="entradasPdfBtn" class="icono" type="button" aria-label="Descargar todas en PDF" title="Descargar todas en PDF"><span data-ic="download"></span></button>
+            <button id="entradasDisenoBtn" class="icono" type="button" aria-label="Diseño de la entrada" title="Diseño de la entrada"><span data-ic="palette"></span></button>
           </div>
           <p id="entradasNota" class="panel-nota"></p>
           <div id="entradasLista"></div>
           <div id="entradasVacia" class="vacio hidden"></div>
         </div>
         <div id="puertaView" class="vista puerta hidden-panel">
-          <div class="vista-cima">
-            <p id="lectorCuenta" class="puerta-cuenta" aria-live="polite"></p>
-            <button id="lectorCamaraBtn" class="btn primary principal" type="button">Escanear entradas</button>
+          <div class="puerta-centro">
+            <div id="lectorCuenta" class="anillo"></div>
+            <button id="lectorCamaraBtn" class="btn primary puerta-boton" type="button"></button>
           </div>
           <div id="lectorCamara" class="lector-camara">
             <video id="lectorVideo" playsinline muted></video>
             <p id="lectorCamaraTexto" aria-live="polite"></p>
           </div>
           <div class="barra">
-            <input id="lectorBuscar" class="search barra-buscar" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar por nombre, DNI o código" aria-label="Buscar a una persona">
-            <label class="enlace">Leer una foto del código<input id="lectorFoto" class="sr-only" type="file" accept="image/*"></label>
+            <input id="lectorBuscar" class="search barra-buscar" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar" aria-label="Buscar a una persona por nombre, DNI o código">
+            <label class="icono" title="Leer el código de una foto"><span data-ic="image"></span><span class="sr-only">Leer el código de una foto</span><input id="lectorFoto" class="sr-only" type="file" accept="image/*"></label>
           </div>
           <div id="lectorEstado" class="status" aria-live="polite"></div>
-          <ul id="lectorLista" class="personas"></ul>
+          <div id="lectorLista"></div>
           <p id="lectorNada" class="panel-nota"></p>
         </div>
-        <div id="ajustesView" class="vista ajustes hidden-panel"></div>
+        <div id="ajustesView" class="vista ajustes hidden-panel">
+          <section id="ajustesInscripcion" class="inscripcion hidden" aria-label="Inscripción"></section>
+          <div id="ajustesFilas"></div>
+        </div>
         <div id="archivosView" class="vista archivos hidden-panel">
           <div class="vista-cima">
             <nav id="archivosRuta" class="unified-breadcrumbs" aria-label="Carpetas"></nav>
@@ -2148,9 +2153,10 @@
 
   <div id="lectorFicha" class="lector-ficha hidden" role="alertdialog" aria-modal="true" tabindex="-1" aria-labelledby="lectorFichaTitulo" aria-describedby="lectorFichaDetalle">
     <div class="lector-ficha-dentro">
+      <div id="lectorFichaIcono" class="lector-ficha-icono"></div>
       <h2 id="lectorFichaTitulo" aria-live="assertive"></h2>
       <p id="lectorFichaDetalle"></p>
-      <dl id="lectorFichaDatos"></dl>
+      <div id="lectorFichaDatos" class="lector-ficha-datos"></div>
       <div class="lector-ficha-botones">
         <button id="lectorConfirmarBtn" class="btn primary" type="button"></button>
         <button id="lectorSeguirBtn" class="btn" type="button"></button>
@@ -2174,8 +2180,8 @@
     </section>
   </div>
 
-  <script src="iconos.js?v=20261227-0030"></script>
-  <script src="paellas-nucleo.js?v=20261227-0030"></script>
+  <script src="iconos.js?v=20261227-0230"></script>
+  <script src="paellas-nucleo.js?v=20261227-0230"></script>
   <script>
     const GOOGLE_CLIENT_ID = "435784295430-cmug30o42f1vu4ijgor9sjb0ro4oo37o.apps.googleusercontent.com";
     // Registered Android client for com.inhouse.paellas; old APKs retain their web redirect.
@@ -5870,60 +5876,88 @@
     function gruposConEntradas() {
       return ((currentSheetGroupsModel() || {}).groups || []).filter(function (g) { return canEmitTicketsForPaymentStatus(g.payment.status); });
     }
-    function gentePorEstado(gente) {
-      return [
-        { clave: "falta", titulo: "Sin enviar", gente: gente.filter(function (p) { return p.status !== "Enviada" && p.status !== "HA ENTRADO"; }) },
-        { clave: "enviada", titulo: "Enviadas", gente: gente.filter(function (p) { return p.status === "Enviada"; }) },
-        { clave: "dentro", titulo: "Han entrado", gente: gente.filter(function (p) { return p.status === "HA ENTRADO"; }) }
-      ];
+    const tieneEntrada = function (p) { return p.status === "Enviada" || p.status === "HA ENTRADO"; };
+    const FILTROS_ENTRADAS = {
+      entradasFiltroFalta: function (p) { return !tieneEntrada(p); },
+      entradasFiltroCorreo: function (p) { return !looksLikeEmailValue(p.email); }
+    };
+    let filtroEntradas = "";
+    /** One bar for the whole section: what is done on the left, what is missing on the right. */
+    function pintarBarra(zona, d) {
+      zona.classList.toggle("hidden", !d);
+      if (!d) return;
+      if (!zona.firstChild) zona.innerHTML = "<div class='cobro-importes' aria-hidden='true'><span class='es-cobrado'></span><span class='es-pendiente'></span></div><div class='cobro-barra' role='img'><i></i></div><p class='datos'></p>";
+      const barra = zona.children[1];
+      barra.setAttribute("aria-label", d.dicho);
+      barra.title = zona.firstChild.title = d.dicho;
+      barra.firstChild.style.transform = "scaleX(" + d.parte + ")";
+      ponerHtml(zona.querySelector(".es-cobrado"), d.hecho);
+      ponerHtml(zona.querySelector(".es-pendiente"), d.falta);
+      ponerHtml(zona.lastChild, d.datos);
     }
-    function pintarResumen(zona, datos) {
-      zona.classList.toggle("hidden", !datos.length);
-      conciliar(zona, datos, function (d) { return d[0]; }, function (d) {
-        const caja = document.createElement("div");
-        const nombre = document.createElement("dt");
-        nombre.textContent = d[0];
-        caja.append(nombre, document.createElement("dd"));
-        return caja;
-      }, function (nodo, d) { ponerTexto(nodo.lastElementChild, d[1]); });
+    /** A group as the heading of its people: initial, name, how many, and one button at most. */
+    function crearSeccionDeGrupo() {
+      const nodo = document.createElement("section");
+      nodo.className = "grupos-seccion es-grupo";
+      nodo.innerHTML = "<header><span class='avatar' aria-hidden='true'></span><h2></h2><p class='datos'></p></header><ul class='personas'></ul>";
+      return nodo;
+    }
+    function pintarSeccionDeGrupo(nodo, titulo, datos) {
+      ponerAvatar(nodo.querySelector(".avatar"), titulo);
+      ponerTexto(nodo.querySelector("h2"), titulo);
+      ponerHtml(nodo.querySelector(".datos"), datos);
     }
     function pintarEntradas() {
       if (superficieActual() !== "entries") return;
       const todos = (currentSheetGroupsModel() || {}).groups || [];
       const groups = gruposConEntradas();
       const gente = groups.reduce(function (lista, g) { return lista.concat(buildTicketPeopleFromGroup(g)); }, []);
-      const partes = gentePorEstado(gente);
-      const dentro = partes[2].gente.length;
-      pintarResumen(document.getElementById("entradasResumen"), !gente.length ? [] : [
-        ["Personas", String(gente.length)], ["Enviadas", String(partes[1].gente.length + dentro)], ["Sin enviar", String(partes[0].gente.length)]
-      ].concat(dentro ? [["Han entrado", String(dentro)]] : []));
+      const con = gente.filter(tieneEntrada).length;
+      const dentro = gente.filter(function (p) { return p.status === "HA ENTRADO"; }).length;
+      const sinCorreo = gente.filter(FILTROS_ENTRADAS.entradasFiltroCorreo).length;
+      if (!sinCorreo && filtroEntradas === "entradasFiltroCorreo") filtroEntradas = "";
+      pintarBarra(document.getElementById("entradasResumen"), gente.length && {
+        parte: con / gente.length,
+        dicho: "Enviadas " + con + ", sin enviar " + (gente.length - con),
+        hecho: trazo("mark_email_read-fill") + "<span>" + con + "</span>",
+        falta: gente.length > con ? "<span>" + (gente.length - con) + "</span>" + trazo("mail") : "",
+        datos: (sinCorreo ? dato("unsubscribe", String(sinCorreo), cuantos(sinCorreo, "persona", "personas") + " sin correo", "es-mal") : "") +
+          (dentro ? dato("confirmation_number", dentro + "/" + gente.length, "Han entrado " + dentro + " de " + gente.length) : "")
+      });
       document.getElementById("entradasEnviarBtn").disabled = !gente.length;
       document.getElementById("entradasPdfBtn").disabled = !gente.length;
-      document.getElementById("entradasBuscar").classList.toggle("hidden", !gente.length);
+      document.getElementById("entradasBarra").classList.toggle("sin-gente", !gente.length);
+      Object.keys(FILTROS_ENTRADAS).forEach(function (id) { document.getElementById(id).setAttribute("aria-pressed", filtroEntradas === id ? "true" : "false"); });
+      document.getElementById("entradasFiltroCorreo").classList.toggle("hidden", !sinCorreo);
       const palabras = normalizeCompareText(document.getElementById("entradasBuscar").value).split(/\s+/).filter(Boolean);
-      const coinciden = function (p) {
-        const texto = normalizeCompareText([p.name, p.email, p.dni, p.groupTitle, p.guardado ? p.code : ""].join(" "));
-        return palabras.every(function (t) { return texto.indexOf(t) !== -1; });
-      };
-      const secciones = partes.map(function (s) { return Object.assign(s, { gente: s.gente.filter(coinciden) }); }).filter(function (s) { return s.gente.length; });
-      conciliar(document.getElementById("entradasLista"), secciones, function (s) { return s.clave; }, function () {
-        const nodo = document.createElement("section");
-        nodo.className = "grupos-seccion";
-        nodo.innerHTML = "<header><h2></h2><p></p></header><ul class='personas'></ul>";
+      const secciones = groups.map(function (group) {
+        return { group: group, gente: buildTicketPeopleFromGroup(group).filter(function (p) {
+          const texto = normalizeCompareText([p.name, p.email, p.dni, p.groupTitle, p.guardado ? p.code : ""].join(" "));
+          return (!filtroEntradas || FILTROS_ENTRADAS[filtroEntradas](p)) && palabras.every(function (t) { return texto.indexOf(t) !== -1; });
+        }) };
+      }).filter(function (s) { return s.gente.length; });
+      conciliar(document.getElementById("entradasLista"), secciones, function (s) { return s.group.id; }, function () {
+        const nodo = crearSeccionDeGrupo();
+        nodo.firstElementChild.insertAdjacentHTML("beforeend", "<button type='button' class='icono edit-only' title='Enviar las entradas a este grupo'>" + trazo("send") + "</button>");
+        nodo.querySelector("button").addEventListener("click", function () {
+          const group = findSheetGroupById(nodo.dataset.clave);
+          if (group) abrirEnvioEntradas([group]);
+        });
         return nodo;
       }, function (nodo, s) {
-        ponerTexto(nodo.querySelector("h2"), s.titulo);
-        ponerTexto(nodo.querySelector("header p"), cuantos(s.gente.length, "persona", "personas"));
+        pintarSeccionDeGrupo(nodo, s.group.title, dato("group", String(s.group.attendeeCount), cuantos(s.group.attendeeCount, "persona", "personas")));
+        nodo.querySelector("header button").setAttribute("aria-label", "Enviar las entradas al grupo de " + s.group.title);
         conciliar(nodo.lastElementChild, s.gente, function (p) { return p.key; }, crearFilaEntrada, pintarFilaEntrada);
       });
       const peticiones = todos.length - groups.length;
-      ponerTexto(document.getElementById("entradasNota"), !gente.length || !peticiones ? "" : (peticiones === 1 ? "Un grupo es todavía una petición" : peticiones + " grupos son todavía peticiones") + ": tendrán entradas cuando los aceptes en Grupos.");
+      ponerTexto(document.getElementById("entradasNota"), !gente.length || !peticiones ? "" : (peticiones === 1 ? "Falta un grupo por aceptar" : "Faltan " + peticiones + " grupos por aceptar") + ": sin eso no tienen entrada.");
       const vacia = document.getElementById("entradasVacia");
       vacia.classList.toggle("hidden", !!secciones.length);
       if (!secciones.length) {
-        vacia.innerHTML = "<p class='vacio-texto'></p><p></p>";
-        vacia.firstElementChild.textContent = palabras.length ? "Nadie coincide con esa búsqueda" : "Todavía no hay entradas";
-        vacia.lastElementChild.textContent = palabras.length ? "" : (todos.length ? "Acepta algún grupo en Grupos y aquí aparecerá su gente." : "Cuando haya grupos apuntados, aquí aparecerá su gente.");
+        const busca = palabras.length || filtroEntradas;
+        vacia.innerHTML = (busca ? "" : "<img class='vacio-dibujo' src='paella.svg' alt=''>") + "<p class='vacio-texto'></p><p></p>";
+        vacia.querySelector(".vacio-texto").textContent = busca ? "Nadie coincide" : "Todavía no hay entradas";
+        vacia.lastElementChild.textContent = busca || !todos.length ? "" : "Acepta algún grupo en Grupos.";
       }
     }
     function crearFilaEntrada() {
@@ -5948,8 +5982,12 @@
     function pintarFilaEntrada(li, p) {
       li.persona = p;
       ponerTexto(li.querySelector(".persona-nombre"), p.name);
-      ponerTexto(li.querySelector(".persona-detalle"), "Grupo de " + p.groupTitle);
-      ponerTexto(li.querySelector(".persona-estado"), p.status === "HA ENTRADO" && p.scannedAt ? horaCorta(p.scannedAt) : (p.email ? "" : "Sin correo"));
+      const correo = looksLikeEmailValue(p.email);
+      ponerTexto(li.querySelector(".persona-detalle"), p.email || "Sin correo");
+      li.classList.toggle("sin-correo", !correo);
+      ponerHtml(li.querySelector(".persona-estado"), p.status === "HA ENTRADO" ? dato("confirmation_number-fill", horaCorta(p.scannedAt), "Ha entrado", "es-bien")
+        : (p.status === "Enviada" ? dato("mark_email_read-fill", "", "Entrada enviada", "es-bien")
+        : (correo ? dato("mail", "", "Sin enviar") : dato("unsubscribe", "", p.email ? "El correo está mal escrito" : "Sin correo", "es-mal"))));
       li.lastElementChild.setAttribute("aria-label", "Opciones de la entrada de " + p.name);
     }
     function verGrupo(groupId) {
@@ -5961,6 +5999,9 @@
     document.getElementById("entradasPdfBtn").addEventListener("click", function () { descargarEntradas(gruposConEntradas(), null, this); });
     document.getElementById("entradasDisenoBtn").addEventListener("click", function () { setSpreadsheetViewMode("design"); });
     document.getElementById("entradasBuscar").addEventListener("input", pintarEntradas);
+    Object.keys(FILTROS_ENTRADAS).forEach(function (id) {
+      document.getElementById(id).addEventListener("click", function () { filtroEntradas = filtroEntradas === id ? "" : id; pintarEntradas(); });
+    });
     document.getElementById("envioConfirmarBtn").addEventListener("click", enviarMarcadas);
     document.getElementById("envioCancelBtn").addEventListener("click", cerrarEnvio);
     document.getElementById("envioLista").addEventListener("change", pintarEnvio);
@@ -5993,7 +6034,7 @@
     /** The door is one more section of the paella. The camera waits to be asked for. */
     function abrirPuerta() {
       if (lector && lector.id === state.spreadsheetId) { pintarLector(); return; }
-      lector = { id: state.spreadsheetId, title: pestanaDeGrupos.title, pestanas: null, gente: [], registro: [], leido: 0, fallos: 0, turno: Promise.resolve(), porEscribir: new Map(), persona: null };
+      lector = { id: state.spreadsheetId, title: pestanaDeGrupos.title, pestanas: null, gente: [], registro: [], leido: 0, fallos: 0, turno: Promise.resolve(), porEscribir: new Map(), marcando: new Set(), persona: null };
       lec("Buscar").value = "";
       lec("Lista").innerHTML = "";
       cerrarFichaLector();
@@ -6164,23 +6205,29 @@
       const dentro = este.gente.filter(function (p) { return p.dentro; }).length;
       // The people of a group still to be accepted are in the list, but nobody waits for them.
       const esperados = este.gente.filter(function (p) { return p.dentro || canEmitTicketsForPaymentStatus(p.pago.status); }).length;
-      ponerTexto(lec("Cuenta"), este.leido && este.gente.length ? "Han entrado " + dentro + " de " + esperados : (este.leido ? "" : "Cargando la lista…"));
+      const cuenta = lec("Cuenta");
+      if (!cuenta.firstChild) cuenta.innerHTML = "<svg viewBox='0 0 120 120' aria-hidden='true'><circle cx='60' cy='60' r='54'/><circle class='anillo-hecho' cx='60' cy='60' r='54' pathLength='100'/></svg><p aria-hidden='true'></p><span class='sr-only' aria-live='polite'></span>";
+      cuenta.style.setProperty("--parte", esperados ? Math.round(dentro / esperados * 1000) / 10 : 0);
+      cuenta.classList.toggle("sin-nadie", !dentro);
+      cuenta.classList.toggle("completo", esperados > 0 && dentro === esperados);
+      ponerTexto(cuenta.children[1], este.leido ? dentro + "/" + esperados : "…");
+      ponerTexto(cuenta.lastElementChild, este.leido ? "Han entrado " + dentro + " de " + esperados : "Cargando la lista");
       const consulta = normalizeCompareText(lec("Buscar").value.trim());
       const palabras = consulta.split(/\s+/).filter(Boolean);
       const lista = !este.leido ? [] : este.gente.filter(function (p) {
         const texto = normalizeCompareText([p.name, p.dni, p.email, p.phone, p.code, p.groupTitle].join(" "));
         return palabras.every(function (t) { return texto.indexOf(t) !== -1; });
       });
-      conciliar(lec("Lista"), lista, function (p) { return p.key + "/" + p.name; }, function () {
-        const fila = document.createElement("li");
-        fila.innerHTML = "<button type='button' class='persona-fila'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span></span><span class='persona-estado'></span></button>";
-        return fila;
-      }, function (fila, p) {
-        fila.persona = p;
-        ponerTexto(fila.querySelector(".persona-nombre"), p.name);
-        ponerTexto(fila.querySelector(".persona-detalle"), ["Grupo de " + p.groupTitle, p.dni].filter(Boolean).join(", "));
-        ponerTexto(fila.querySelector(".persona-estado"), p.dentro ? "Ha entrado" : "");
-        fila.classList.toggle("ha-entrado", p.dentro);
+      const grupos = [];
+      lista.forEach(function (p) {
+        const ultimo = grupos[grupos.length - 1];
+        if (ultimo && ultimo.id === p.groupId) ultimo.gente.push(p); else grupos.push({ id: p.groupId, title: p.groupTitle, gente: [p] });
+      });
+      conciliar(lec("Lista"), grupos, function (g) { return g.id; }, crearSeccionDeGrupo, function (nodo, g) {
+        const pasados = g.gente.filter(function (p) { return p.dentro; }).length;
+        const debe = deudaDe(g.gente[0]);
+        pintarSeccionDeGrupo(nodo, g.title, dato("group", pasados ? pasados + "/" + g.gente.length : String(g.gente.length), cuantos(g.gente.length, "persona", "personas") + (pasados ? ", dentro " + pasados : "")) + (debe ? dato("payments", debe.corto, debe.titulo, "es-aviso") : ""));
+        conciliar(nodo.lastElementChild, g.gente, function (p) { return p.key + "/" + p.name; }, crearFilaPuerta, function (fila, p) { pintarFilaPuerta(este, fila, p); });
       });
       ponerTexto(lec("Nada"), este.leido && consulta && !lista.length ? "Nadie coincide con «" + lec("Buscar").value.trim() + "»." : "");
       if (este.persona && !este.ocupado && !este.resuelto) {
@@ -6188,11 +6235,82 @@
         if (ahora && ahora.dentro !== este.persona.dentro) abrirFichaLector(ahora);
       }
     }
+    /** What is missing in the payment of their group, or nothing. */
+    function deudaDe(p) {
+      const pago = normalizePaymentStatus(p.pago.status);
+      if (pago === GROUP_PAYMENT_STATUS_PAID) return null;
+      const importe = parseEuroAmount(p.pago.amount);
+      return { titulo: pago === GROUP_PAYMENT_STATUS_REQUEST ? "Grupo sin aceptar" : (pago === GROUP_PAYMENT_STATUS_PARTIAL ? "Ha pagado una parte" : "No ha pagado"), corto: importe ? euros(importe) : "" };
+    }
+    function crearFilaPuerta() {
+      const fila = document.createElement("li");
+      fila.className = "fila-persona";
+      fila.innerHTML = "<button type='button' class='persona-fila'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span></span><span class='persona-estado'></span></button><button type='button' class='icono cobro'></button>";
+      fila.firstElementChild.addEventListener("click", function () { if (lector && !lector.ocupado) abrirFichaLector(fila.persona); });
+      fila.lastElementChild.addEventListener("click", function () { entrarDesdeFila(fila.persona); });
+      return fila;
+    }
+    function pintarFilaPuerta(este, fila, p) {
+      const ahora = este.marcando.has(p.clave);
+      const dentro = p.dentro && !ahora; // Until our own line is confirmed it is not said.
+      fila.persona = p;
+      ponerTexto(fila.querySelector(".persona-nombre"), p.name);
+      ponerTexto(fila.querySelector(".persona-detalle"), p.dni || "Sin DNI");
+      ponerTexto(fila.querySelector(".persona-estado"), dentro ? horaCorta(p.hora) : "");
+      const boton = fila.lastElementChild;
+      const dicho = dentro ? "Ha entrado" : (este.canEdit ? "Dejar entrar" : "Sin entrar");
+      boton.classList.toggle("recien", !!boton.dataset.html && dentro && !boton.classList.contains("es-hecho"));
+      boton.classList.toggle("es-hecho", dentro);
+      boton.classList.toggle("es-parcial", !p.dentro && !!deudaDe(p));
+      boton.classList.toggle("en-marcha", ahora);
+      ponerHtml(boton, trazo(ahora ? "sync" : (dentro ? "check_circle-fill" : "check_circle")));
+      boton.disabled = ahora || (!p.dentro && !este.canEdit);
+      boton.title = dicho;
+      boton.setAttribute("aria-label", dicho + ": " + p.name);
+    }
+    /** From the list, without opening anything unless there is something to look at. Several
+        people can be marked in a row: they are written one after another. */
+    async function entrarDesdeFila(p) {
+      const este = lector;
+      if (!este || este.marcando.has(p.clave)) return;
+      if (p.dentro || !este.canEdit || deudaDe(p)) { if (!este.ocupado) abrirFichaLector(p); return; }
+      este.marcando.add(p.clave);
+      haptic("tap");
+      pintarLector();
+      try {
+        const resultado = await apuntarEntrada(este, p);
+        este.marcando.delete(p.clave);
+        if (este !== lector) return;
+        pintarLector();
+        if (resultado.bien) {
+          avisar(p.name + " ha entrado.", { clave: "puerta", accion: { texto: "Deshacer", fn: function () { deshacerEntrada(este, p); } } });
+          ponerEstadosPendientes(este);
+        } else if (resultado.ya && !este.ocupado) abrirFichaLector(Object.assign({}, resultado.ya, { dentro: true }));
+        else avisar(p.name + ": " + (resultado.ya ? "ya había entrado." : resultado.titulo.toLowerCase() + ". " + resultado.detalle), { tono: "error", clave: "puerta" });
+      } catch (err) {
+        console.warn("No se ha podido validar:", err);
+        este.marcando.delete(p.clave);
+        if (este !== lector) return;
+        pintarLector();
+        playScanBeep("error");
+        avisar("No se sabe si la entrada de " + p.name + " ha quedado apuntada. " + messageFromError(err, "Google no responde."), { tono: "error", clave: "puerta", fija: true, accion: { texto: "Comprobar", fn: function () { if (este === lector && !este.ocupado) comprobarDeNuevo(p); } } });
+      }
+    }
+    async function deshacerEntrada(este, p) {
+      try {
+        await quitarEntrada(este, p);
+        if (este === lector) pintarLector();
+        ponerEstadosPendientes(este);
+        avisar(p.name + " puede volver a entrar.", { clave: "puerta" });
+      } catch (err) {
+        console.warn(err);
+        avisar("No se ha podido deshacer la entrada de " + p.name + ". " + messageFromError(err, ""), { tono: "error", clave: "puerta", fija: true, accion: { texto: "Reintentar", fn: function () { deshacerEntrada(este, p); } } });
+      }
+    }
     function buscarEnLector(este, codigo) {
       const limpio = PaellasNucleo.limpiarCodigo(codigo);
       return limpio ? este.gente.find(function (p) { return p.clave === limpio; }) || null : null;
     }
-    function filaFicha(nombre, valor) { return valor ? "<div><dt>" + escapeHtml(nombre) + "</dt><dd>" + escapeHtml(valor) + "</dd></div>" : ""; }
     function horaCorta(texto) { const m = /(\d{1,2}:\d{2})/.exec(texto || ""); return m ? m[1] : texto || ""; }
     /* The person that has been scanned or picked. tono: "bien" | "mal" | "aviso". */
     function fichaLector(titulo, tono, detalle, persona, botones) {
@@ -6201,9 +6319,12 @@
       ponerTexto(lec("FichaTitulo"), titulo);
       ponerTexto(lec("FichaDetalle"), detalle || "");
       lec("FichaDatos").innerHTML = persona
-        ? "<div class='es-nombre'><dt>Persona</dt><dd>" + escapeHtml(persona.name) + "</dd></div>" + filaFicha("Grupo", persona.groupTitle) + filaFicha("DNI", persona.dni) + filaFicha("Nota", persona.info)
+        ? "<strong>" + escapeHtml(persona.name) + "</strong>" + [["group", persona.groupTitle, "Grupo de "], ["badge", persona.dni, "DNI "], ["description", persona.info, "Nota: "]].filter(function (d) { return d[1]; }).map(function (d) {
+          return "<span title='" + escapeHtml(d[2] + d[1]) + "'>" + trazo(d[0]) + "<span class='sr-only'>" + d[2] + "</span>" + escapeHtml(d[1]) + "</span>";
+        }).join("")
         : "";
       const config = botones || {};
+      ponerHtml(lec("FichaIcono"), trazo(config.icono || { bien: "check_circle", hecho: "check_circle-fill", mal: "cancel-fill", aviso: "warning-fill" }[tono] || "sync"));
       const si = lec("ConfirmarBtn"), no = lec("SeguirBtn"), anular = lec("AnularBtn");
       si.classList.toggle("hidden", !config.si);
       if (config.si) { si.textContent = config.si; si.onclick = config.alSi; si.disabled = !!config.espera; }
@@ -6226,15 +6347,14 @@
       if (p.dentro) {
         playScanBeep("error");
         haptic("reject");
-        fichaLector("Ya ha entrado", "mal", [p.hora ? "A las " + horaCorta(p.hora) : "", p.por ? "la dejó pasar " + p.por : ""].filter(Boolean).join(", ") + (p.hora || p.por ? "." : ""), p, { no: "Seguir", anular: este.canEdit ? function () { anularEntrada(p); } : null });
+        fichaLector("Ya ha entrado", "aviso", [p.hora ? "A las " + horaCorta(p.hora) : "", p.por].filter(Boolean).join(", "), p, { icono: "history", no: "Seguir", anular: este.canEdit ? function () { anularEntrada(p); } : null });
         return;
       }
-      const pago = normalizePaymentStatus(p.pago.status);
-      const importe = parseEuroAmount(p.pago.amount);
-      const debe = pago === GROUP_PAYMENT_STATUS_PAID ? "" : (pago === GROUP_PAYMENT_STATUS_REQUEST ? "Su grupo es solo una petición, sin confirmar." : (pago === GROUP_PAYMENT_STATUS_PARTIAL ? "Su grupo solo ha pagado una parte" : "Su grupo no ha pagado") + (importe ? " (" + euros(importe) + " en total)." : "."));
-      const aviso = [debe, p.code ? "" : "No tiene entrada emitida.", este.canEdit ? "" : "Tu cuenta solo puede consultar la lista."].filter(Boolean).join(" ");
-      if (debe) playScanBeep("error"); else playScanBeep("valid");
-      fichaLector(debe || !p.code ? "Puede entrar, pero mira esto" : "Puede entrar", debe || !p.code ? "aviso" : "bien", aviso, p, este.canEdit ? { si: "Dejar entrar", alSi: function () { dejarEntrar(p); } } : { no: "Seguir" });
+      const debe = deudaDe(p);
+      const pega = debe ? debe.titulo : (p.code ? "" : "Sin entrada emitida");
+      playScanBeep(debe ? "error" : "valid");
+      fichaLector(pega || "Puede entrar", pega ? "aviso" : "bien", [debe && debe.corto ? debe.corto + " en total" : "", este.canEdit ? "" : "Tu cuenta solo puede consultar la lista."].filter(Boolean).join(". "), p,
+        Object.assign({ icono: debe ? "payments-fill" : "" }, este.canEdit ? { si: "Dejar entrar", alSi: function () { dejarEntrar(p); } } : { no: "Seguir" }));
     }
     function cerrarFichaLector() {
       const origen = lector && lector.origenFicha;
@@ -6253,7 +6373,7 @@
       const este = lector;
       if (!este || este.persona || este.ocupado) return;
       const codigo = codigoLeido(texto);
-      if (!codigo) { playScanBeep("error"); fichaLector("No es una entrada", "mal", "Ese código no es de una entrada de Paellas.", null, { no: "Seguir" }); este.persona = {}; este.resuelto = true; return; }
+      if (!codigo) { playScanBeep("error"); fichaLector("No es una entrada", "mal", "Ese código es de otra cosa.", null, { no: "Seguir" }); este.persona = {}; este.resuelto = true; return; }
       este.persona = {};
       este.resuelto = true;
       haptic("tap");
@@ -6276,7 +6396,7 @@
       if (p) { abrirFichaLector(p); return; }
       playScanBeep("error");
       haptic("reject");
-      fichaLector("No está en la lista", "mal", "El código " + codigo + " no es de ninguna persona de esta hoja. Puede ser de otra paella o de alguien que ya no va.", null, { no: "Seguir" });
+      fichaLector("No está en la lista", "mal", "Puede ser de otra paella o de alguien que ya no va.", null, { no: "Seguir" });
     }
     /** Appends one line to the log and returns once it is known to be there (or not). */
     async function apuntarEnRegistro(este, p, que) {
@@ -6304,24 +6424,36 @@
       }
       throw fallo || errorGoogle("Google no ha guardado la entrada.", {});
     }
+    /** Read again, write, and read again: { bien } only if our line is the one that counts. */
+    function apuntarEntrada(este, p) {
+      return enTurnoLector(este, async function () {
+        await leerLector(este);
+        await prepararUnaVez(este);
+        const ahora = buscarEnLector(este, p.clave);
+        if (!ahora) return { titulo: "Ya no está en la lista", detalle: "Alguien ha cambiado su grupo hace un momento." };
+        if (ahora.dentro) return { ya: ahora };
+        const linea = await apuntarEnRegistro(este, ahora, PaellasNucleo.ENTRA);
+        const vigente = PaellasNucleo.entradaVigente(este.registro, p.clave);
+        if (!vigente || vigente.marca !== linea.marca) return { ya: buscarEnLector(este, p.clave) || ahora };
+        este.porEscribir.set(p.clave, { status: "HA ENTRADO", scannedAt: linea.hora });
+        return { bien: true };
+      });
+    }
+    function quitarEntrada(este, p) {
+      return enTurnoLector(este, async function () {
+        await leerLector(este);
+        await prepararUnaVez(este);
+        await apuntarEnRegistro(este, p, PaellasNucleo.ANULADA);
+        este.porEscribir.set(p.clave, { status: p.code ? "Emitida" : "", scannedAt: "" });
+      });
+    }
     async function dejarEntrar(p) {
       const este = lector;
       if (!este || este.ocupado || !este.canEdit) return;
       este.ocupado = true;
       fichaLector("Un momento…", "", "", p, { si: "Dejar entrar", alSi: null, espera: true });
       try {
-        const resultado = await enTurnoLector(este, async function () {
-          await leerLector(este);
-          await prepararUnaVez(este);
-          const ahora = buscarEnLector(este, p.clave);
-          if (!ahora) return { titulo: "Ya no está en la lista", detalle: "Alguien ha cambiado su grupo hace un momento." };
-          if (ahora.dentro) return { ya: ahora };
-          const linea = await apuntarEnRegistro(este, ahora, PaellasNucleo.ENTRA);
-          const vigente = PaellasNucleo.entradaVigente(este.registro, p.clave);
-          if (!vigente || vigente.marca !== linea.marca) return { ya: buscarEnLector(este, p.clave) || ahora };
-          este.porEscribir.set(p.clave, { status: "HA ENTRADO", scannedAt: linea.hora });
-          return { bien: true };
-        });
+        const resultado = await apuntarEntrada(este, p);
         if (este !== lector) return;
         if (resultado.ya) abrirFichaLector(Object.assign({}, resultado.ya, { dentro: true }));
         else if (!resultado.bien) { este.resuelto = true; playScanBeep("error"); fichaLector(resultado.titulo, "mal", resultado.detalle, p, { no: "Seguir" }); }
@@ -6339,7 +6471,7 @@
         if (este !== lector) return;
         este.resuelto = true;
         playScanBeep("error");
-        fichaLector("Sin confirmar", "mal", messageFromError(err, "Google no responde.") + " No se sabe si ha quedado apuntada: compruébalo antes de dejarla pasar.", p, { si: "Comprobar", alSi: function () { comprobarDeNuevo(p); }, no: "Cancelar" });
+        fichaLector("Sin confirmar", "mal", messageFromError(err, "Google no responde.") + " Compruébalo antes de dejar pasar.", p, { si: "Comprobar", alSi: function () { comprobarDeNuevo(p); }, no: "Cancelar" });
       } finally {
         este.ocupado = false;
       }
@@ -6366,18 +6498,13 @@
       if (!este || este.ocupado) return;
       if (!este.persona.seguro) {
         este.persona = Object.assign({}, p, { seguro: true });
-        fichaLector("¿Anular esta entrada?", "aviso", "Si se marcó por error, " + p.name + " podrá volver a entrar con el mismo código.", p, { si: "Anular", alSi: function () { anularEntrada(p); }, no: "Dejarla como está" });
+        fichaLector("¿Anular esta entrada?", "aviso", "Podrá volver a entrar con el mismo código.", p, { si: "Anular", alSi: function () { anularEntrada(p); }, no: "Cancelar" });
         return;
       }
       este.ocupado = true;
       fichaLector("Un momento…", "", "", p, { si: "Anular", espera: true });
       try {
-        await enTurnoLector(este, async function () {
-          await leerLector(este);
-          await prepararUnaVez(este);
-          await apuntarEnRegistro(este, p, PaellasNucleo.ANULADA);
-          este.porEscribir.set(p.clave, { status: p.code ? "Emitida" : "", scannedAt: "" });
-        });
+        await quitarEntrada(este, p);
         if (este !== lector) return;
         este.resuelto = true;
         fichaLector("Anulada", "hecho", p.name + " puede volver a entrar.", null, { no: "Seguir" });
@@ -6453,7 +6580,7 @@
       const viva = !!(camara && camara.stream);
       lec("Camara").classList.toggle("encendida", viva);
       document.getElementById("puertaView").classList.toggle("con-camara", !!camara);
-      lec("CamaraBtn").textContent = camara ? "Parar la cámara" : "Escanear entradas";
+      ponerHtml(lec("CamaraBtn"), camara ? trazo("close") + "<span>Parar</span>" : trazo("qr_code_scanner") + "<span>Escanear</span>");
       if (texto !== undefined) ponerTexto(lec("CamaraTexto"), texto);
     }
     function soltarCamara(stream) { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); }
@@ -6803,23 +6930,17 @@
       const fuegos = groups.map(fuegoDeGrupo);
       const piden = fuegos.filter(function (f) { return f.pide; }).length;
       const dentro = groups.reduce(function (n, g) { return n + entradasDeGrupo(g).dentro; }, 0);
-      const zona = document.getElementById("gruposResumen");
-      zona.classList.toggle("hidden", !groups.length);
-      if (!groups.length) return;
-      if (!zona.firstChild) zona.innerHTML = "<div class='cobro-importes' aria-hidden='true'><span class='es-cobrado'></span><span class='es-pendiente'></span></div><div class='cobro-barra' role='img'><i></i></div><p class='datos'></p>";
       const cobrado = suma("paid"), falta = suma("pending");
-      const barra = zona.children[1];
-      const dicho = "Cobrado " + euros(cobrado) + ", por cobrar " + euros(falta) + (parciales ? ", con " + cuantos(parciales, "pago parcial", "pagos parciales") : "");
-      barra.setAttribute("aria-label", dicho);
-      barra.title = zona.firstChild.title = dicho;
-      barra.classList.toggle("llena", !falta && cobrado > 0);
-      barra.firstChild.style.transform = "scaleX(" + (cobrado + falta ? cobrado / (cobrado + falta) : 0) + ")";
-      ponerHtml(zona.querySelector(".es-cobrado"), trazo("check_circle-fill") + "<span>" + euros(cobrado) + "</span>");
-      ponerHtml(zona.querySelector(".es-pendiente"), falta ? "<span>" + euros(falta) + "</span>" + trazo("check_circle") : "");
       const concedidos = fuegos.filter(function (f) { return f.concedido; }).length;
-      ponerHtml(zona.lastChild, dato("group", String(personas), cuantos(personas, "persona", "personas") + " en " + cuantos(groups.length, "grupo", "grupos")) +
-        (piden ? dato("local_fire_department", concedidos + "/" + piden, concedidos + " de " + piden + " fuegos concedidos") : "") +
-        (dentro ? dato("confirmation_number", dentro + "/" + personas, "Han entrado " + dentro + " de " + personas) : ""));
+      pintarBarra(document.getElementById("gruposResumen"), groups.length && {
+        parte: cobrado + falta ? cobrado / (cobrado + falta) : 0,
+        dicho: "Cobrado " + euros(cobrado) + ", por cobrar " + euros(falta) + (parciales ? ", con " + cuantos(parciales, "pago parcial", "pagos parciales") : ""),
+        hecho: trazo("check_circle-fill") + "<span>" + euros(cobrado) + "</span>",
+        falta: falta ? "<span>" + euros(falta) + "</span>" + trazo("check_circle") : "",
+        datos: dato("group", String(personas), cuantos(personas, "persona", "personas") + " en " + cuantos(groups.length, "grupo", "grupos")) +
+          (piden ? dato("local_fire_department", concedidos + "/" + piden, concedidos + " de " + piden + " fuegos concedidos") : "") +
+          (dentro ? dato("confirmation_number", dentro + "/" + personas, "Han entrado " + dentro + " de " + personas) : "")
+      });
     }
     let gruposPintados = null;
     function crearFilaGrupo(group) {
@@ -7519,12 +7640,18 @@
     function gruposPorRecalcular(groups) {
       return groups.filter(function (g) { return seccionDeGrupo(g) !== "paid" || !parseEuroAmount(g.payment.amount); });
     }
+    /** What the amounts in the sheet say: one price, several, or none yet. */
+    function preciosPorPersona() {
+      const precios = ((currentSheetGroupsModel() || {}).groups || []).filter(function (g) { return g.payment.amount && g.attendeeCount; })
+        .map(function (g) { return Math.round(parseEuroAmount(g.payment.amount) / g.attendeeCount * 100) / 100; }).filter(function (n) { return n > 0; });
+      return precios.filter(function (n, i) { return precios.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
+    }
     function abrirPrecioPorPersona() {
       if (!estaEditandoGrupos()) return false;
       return abrirFormulario({
         titulo: "Precio por persona",
         texto: "Calcula el importe de cada grupo según cuántas personas tiene. Los grupos pagados se quedan como están.",
-        campos: [{ clave: "precio", etiqueta: "Euros por persona", modo: "decimal", ejemplo: "0,00", entero: true, obligatorio: true, valor: state.sheetGroupsBulkPrice, falta: "Pon el precio por persona." }],
+        campos: [{ clave: "precio", etiqueta: "Euros por persona", modo: "decimal", ejemplo: "0,00", entero: true, obligatorio: true, valor: state.sheetGroupsBulkPrice || (preciosPorPersona().length === 1 ? String(preciosPorPersona()[0]).replace(".", ",") : ""), falta: "Pon el precio por persona." }],
         nota: function (v) {
           const precio = tryParseEuroAmount(v.precio);
           if (!v.precio) return "";
@@ -8449,6 +8576,7 @@
       if (!aviso || (clave && aviso.clave !== clave)) return;
       avisoActual = null;
       clearTimeout(aviso.reloj);
+      aviso.nodo.inert = true; // The one leaving must not take the tap meant for the next.
       aviso.nodo.classList.add("se-va");
       setTimeout(function () { aviso.nodo.remove(); }, 180);
     }
@@ -8857,35 +8985,31 @@
       const conHoja = isSpreadsheetDocumentActive();
       const edita = paella ? puedeEditarPaella() : state.canEdit;
       const ficha = state.paellaAbierta || {};
-      const gente = state.activePaellaPermissions.length;
+      const gente = state.activePaellaPermissions;
       const cargando = !!paella && state.activePaellaLoading && !state.activePaellaItems.length;
+      const precios = preciosPorPersona();
+      const comparte = edita && (ficha.capabilities || {}).canShare !== false;
       const secciones = [
-        { titulo: "Inscripción", filas: !paella || cargando ? [] : (formulario ? [
-          { titulo: "Copiar el enlace", detalle: "Para mandarlo a quien quiera apuntarse.", fn: function () { copiarInscripcion(formulario); } },
-          { titulo: "Abrir el formulario", detalle: "Tal como lo ve quien se apunta.", fn: function () { verInscripcion(formulario); } },
-          itemCanEdit(formulario) && { titulo: "Editar las preguntas", detalle: "Preguntas, respuestas recibidas y hoja a la que llegan.", fn: function () { openForm(formulario); } }
-        ] : [edita ? { titulo: "Crear la inscripción", detalle: "Un formulario para que se apunten los grupos.", fn: abrirNuevaInscripcion } : { titulo: "Sin formulario", detalle: "Esta paella no tiene inscripción por internet." }]) },
-        { titulo: "Dinero", filas: [conHoja && estaEditandoGrupos() && { titulo: "Precio por persona", detalle: "Calcula lo que debe cada grupo según cuántos son.", fn: abrirPrecioPorPersona }] },
-        { titulo: "Paella", filas: !paella ? [] : [
-          edita && { titulo: "Nombre", detalle: paella.name, fn: function () { openRenameItemModal(Object.assign({}, ficha, paella)); } },
-          edita && (ficha.capabilities || {}).canShare !== false
-            ? { titulo: "Compartir", detalle: !gente ? "Quién puede entrar en esta paella." : (gente === 1 ? "Solo tú tienes acceso." : cuantos(gente, "persona tiene", "personas tienen") + " acceso."), fn: compartirPaella }
-            : (gente ? { titulo: "Quién tiene acceso", detalle: state.activePaellaPermissions.map(function (p) { return p.displayName || p.emailAddress; }).filter(Boolean).join(", ") } : null)
+        { titulo: "Inscripción", filas: !paella || cargando || formulario ? [] : [edita ? { icono: "qr_code_2", titulo: "Crear la inscripción", fn: abrirNuevaInscripcion } : { icono: "qr_code_2", titulo: "Sin inscripción por internet" }] },
+        { titulo: "Paella", filas: [
+          conHoja && estaEditandoGrupos() && { icono: "euro", titulo: "Precio por persona", valor: !precios.length ? "" : (precios.length === 1 ? euros(precios[0]) : euros(precios[0]) + " – " + euros(precios[precios.length - 1])), fn: abrirPrecioPorPersona },
+          paella && edita && { icono: "edit", titulo: "Nombre", valor: paella.name, fn: function () { openRenameItemModal(Object.assign({}, ficha, paella)); } },
+          paella && (comparte || gente.length > 0) && { icono: "person_add", titulo: comparte ? "Compartir" : "Con acceso", gente: gente, fn: comparte ? compartirPaella : null }
         ] },
         { titulo: "Datos", filas: [
-          conHoja && { titulo: "Historial de cambios", detalle: "Quién ha cambiado qué, y cuándo.", fn: function () { setSpreadsheetViewMode("history"); } },
-          conHoja && { titulo: "Tabla", detalle: "La hoja de los grupos, celda a celda.", fn: function () { setSpreadsheetViewMode("table"); } },
-          conHoja && { titulo: "Abrir en Google Sheets", detalle: state.spreadsheetTitle || "La hoja de los grupos.", fn: openCurrentDocumentInGoogle },
-          paella && { titulo: "Archivos", detalle: "Los formularios, hojas y carpetas de esta paella, y su papelera.", fn: function () { setSpreadsheetViewMode("files"); } },
-          paella && edita && (ficha.capabilities || {}).canTrash !== false && { titulo: "Enviar la paella a la papelera", detalle: "Se puede recuperar durante 30 días.", peligro: true, fn: function () { openTrashModal(Object.assign({}, ficha, paella, { mimeType: DRIVE_FOLDER_MIME, appProperties: PAELLA_APP_PROPERTIES })); } }
+          conHoja && { icono: "history", titulo: "Historial de cambios", fn: function () { setSpreadsheetViewMode("history"); } },
+          conHoja && { icono: "table_chart", titulo: "Tabla", fn: function () { setSpreadsheetViewMode("table"); } },
+          conHoja && { icono: "open_in_new", titulo: "Abrir en Google Sheets", fn: openCurrentDocumentInGoogle },
+          paella && { icono: "folder", titulo: "Archivos", fn: function () { setSpreadsheetViewMode("files"); } },
+          paella && edita && (ficha.capabilities || {}).canTrash !== false && { icono: "delete", titulo: "Enviar a la papelera", peligro: true, fn: function () { openTrashModal(Object.assign({}, ficha, paella, { mimeType: DRIVE_FOLDER_MIME, appProperties: PAELLA_APP_PROPERTIES })); } }
         ] }
       ];
       secciones.forEach(function (s) { s.filas = s.filas.filter(Boolean); });
-      conciliar(document.getElementById("ajustesView"), secciones.filter(function (s) { return s.filas.length; }), function (s) { return s.titulo; }, function (s) {
+      pintarInscripcion(paella && formulario);
+      conciliar(document.getElementById("ajustesFilas"), secciones.filter(function (s) { return s.filas.length; }), function (s) { return s.titulo; }, function (s) {
         const nodo = document.createElement("section");
-        nodo.className = "grupos-seccion";
-        nodo.innerHTML = "<header><h2></h2></header><ul></ul>";
-        nodo.querySelector("h2").textContent = s.titulo;
+        nodo.setAttribute("aria-label", s.titulo);
+        nodo.innerHTML = "<ul></ul>";
         return nodo;
       }, function (nodo, s) {
         conciliar(nodo.lastElementChild, s.filas, function (f) { return f.titulo + (f.fn ? "" : "-"); }, function (f) {
@@ -8893,15 +9017,88 @@
           const fila = document.createElement(f.fn ? "button" : "div");
           if (f.fn) { fila.type = "button"; fila.addEventListener("click", function () { li.datos.fn(); }); }
           fila.className = "ajuste" + (f.peligro ? " es-peligro" : "");
-          fila.innerHTML = "<span class='ajuste-titulo'></span><span class='ajuste-detalle'></span>";
+          fila.innerHTML = trazo(f.icono) + "<span class='ajuste-titulo'></span><span class='ajuste-valor'></span>";
           li.appendChild(fila);
           return li;
         }, function (li, f) {
           li.datos = f;
           ponerTexto(li.querySelector(".ajuste-titulo"), f.titulo);
-          ponerTexto(li.querySelector(".ajuste-detalle"), f.detalle);
+          const valor = li.querySelector(".ajuste-valor");
+          if (f.gente) pintarGente(valor, f.gente); else ponerTexto(valor, f.valor || "");
         });
       });
+    }
+    /** Up to four initials; all the names for whoever listens or hovers. */
+    function pintarGente(nodo, gente) {
+      const nombre = function (p) { return p.displayName || p.emailAddress || "Cualquiera con el enlace"; };
+      const nombres = gente.map(nombre).join(", ");
+      if (nodo.dataset.gente === nombres) return;
+      nodo.dataset.gente = nombres;
+      nodo.title = nombres;
+      nodo.innerHTML = "";
+      gente.slice(0, 4).forEach(function (p) {
+        const cara = document.createElement("span");
+        cara.className = "avatar";
+        cara.setAttribute("aria-hidden", "true");
+        ponerAvatar(cara, nombre(p));
+        nodo.appendChild(cara);
+      });
+      nodo.insertAdjacentHTML("beforeend", (gente.length > 4 ? "<span aria-hidden='true'>+" + (gente.length - 4) + "</span>" : "") + "<span class='sr-only'>" + escapeHtml(nombres) + "</span>");
+    }
+    /* The form as people will meet it: its code to scan, and its link. The code is only
+       shown when Google says the form is open, so nobody scans a dead one. */
+    const inscripciones = new Map(); // form id → { enlace, abierta, pidiendo }
+    async function mirarInscripcion(id) {
+      const ficha = inscripciones.get(id) || {};
+      if (ficha.pidiendo) return;
+      inscripciones.set(id, Object.assign(ficha, { pidiendo: true, fallo: false }));
+      try {
+        const form = await fetchJson("https://forms.googleapis.com/v1/forms/" + encodeURIComponent(id));
+        const estado = extractFormPublishState(form);
+        ficha.enlace = form.responderUri || "";
+        ficha.abierta = !!ficha.enlace && (!estado.supportsPublishing || (estado.isPublished && estado.isAcceptingResponses));
+        await loadLocalLibrary("qrcode.js", "qrcode");
+      } catch (err) { console.warn("Sin datos del formulario:", err); ficha.fallo = true; }
+      ficha.mirada = true;
+      ficha.pidiendo = false;
+      if (superficieActual() === "settings") pintarAjustes();
+    }
+    function pintarInscripcion(formulario) {
+      const zona = document.getElementById("ajustesInscripcion");
+      zona.classList.toggle("hidden", !formulario);
+      if (!formulario) return;
+      const ficha = inscripciones.get(formulario.id) || {};
+      if (!ficha.mirada && !ficha.pidiendo) mirarInscripcion(formulario.id);
+      if (zona.dataset.form !== formulario.id) {
+        zona.dataset.form = formulario.id;
+        zona.innerHTML = "<div class='inscripcion-qr' role='img' aria-label='Código para apuntarse'></div><div class='inscripcion-lado'><h2></h2><p></p><div class='inscripcion-botones'><button type='button' class='btn primary' data-hacer='copiar'>" + trazo("content_copy") + "Copiar enlace</button>" +
+          [["compartir", "share", "Compartir el enlace"], ["ver", "open_in_new", "Abrir el formulario"], ["editar", "edit", "Editar las preguntas"]].map(function (b) { return "<button type='button' class='icono' data-hacer='" + b[0] + "' aria-label='" + b[2] + "' title='" + b[2] + "'>" + trazo(b[1]) + "</button>"; }).join("") + "</div></div>";
+      }
+      const qr = zona.firstChild;
+      const pinta = ficha.abierta && window.qrcode ? ficha.enlace : "";
+      if (qr.dataset.enlace !== pinta) {
+        qr.dataset.enlace = pinta;
+        qr.innerHTML = "";
+        if (pinta) { const codigo = window.qrcode(0, "M"); codigo.addData(pinta); codigo.make(); qr.innerHTML = codigo.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
+      }
+      qr.classList.toggle("espera", !pinta);
+      if (!pinta) ponerHtml(qr, ficha.mirada ? trazo("lock") : ""); else delete qr.dataset.html;
+      ponerTexto(zona.querySelector("h2"), formulario.name || "Inscripción");
+      ponerTexto(zona.querySelector("p"), ficha.mirada && !ficha.abierta ? (ficha.fallo ? "No se ha podido leer el formulario." : "Cerrada: se abre al copiar el enlace.") : "");
+      zona.querySelector("[data-hacer='editar']").classList.toggle("hidden", !itemCanEdit(formulario));
+      zona.querySelector("[data-hacer='compartir']").classList.toggle("hidden", !navigator.share);
+      zona.formulario = formulario;
+    }
+    document.getElementById("ajustesInscripcion").addEventListener("click", function (event) {
+      const boton = event.target.closest("[data-hacer]");
+      const formulario = this.formulario;
+      if (boton) ({ copiar: copiarInscripcion, compartir: compartirInscripcion, ver: verInscripcion, editar: openForm })[boton.dataset.hacer](formulario);
+    });
+    async function compartirInscripcion(formulario) {
+      const enlace = await enlaceDeInscripcion(formulario);
+      if (!enlace) return;
+      try { await navigator.share({ title: formulario.name, url: enlace }); }
+      catch (err) { if (err.name !== "AbortError") copiarInscripcion(formulario); }
     }
     function compartirPaella() {
       const raiz = currentActivePaellaRoot();
@@ -8912,7 +9109,12 @@
     async function enlaceDeInscripcion(formulario) {
       if (pidiendoEnlace) return "";
       pidiendoEnlace = true;
-      try { return await ensureFormPublishedForResponses(formulario.id); }
+      try {
+        const enlace = await ensureFormPublishedForResponses(formulario.id);
+        const ficha = inscripciones.get(formulario.id);
+        if (ficha && !ficha.abierta) { inscripciones.delete(formulario.id); if (superficieActual() === "settings") pintarAjustes(); }
+        return enlace;
+      }
       catch (err) {
         console.warn("Sin enlace del formulario:", err);
         avisar("No se ha podido preparar el enlace del formulario. " + messageFromError(err, ""), { tono: "error" });
@@ -10961,6 +11163,7 @@
       gruposPintados = null;
       pestanaDeGrupos = { id: "", title: "" };
       document.getElementById("entradasBuscar").value = "";
+      filtroEntradas = "";
       personaAbierta = "";
       olvidarHojas();
       resetRegisteredEditState();

@@ -155,9 +155,49 @@ module.exports = (prueba) => {
     await lector(p);
     await lista(p);
     await elegir(p, "Paula Navarro Gisbert");
-    await ficha(p, "Puede entrar, pero mira esto");
-    assert.match(await p.textContent("#lectorFichaDetalle"), /no ha pagado \(48/);
+    await ficha(p, "No ha pagado");
+    assert.match(await p.textContent("#lectorFichaDetalle"), /^48\s€ en total/);
     limpio(p);
+  });
+
+  prueba("desde la lista: marca varias entradas seguidas, enseña la hora y se puede deshacer", async (e) => {
+    const d = crearDelegacion({ latencia: 150 });
+    const p = await abrir(e, d);
+    await irA(p, "door");
+    await lista(p);
+    const boton = (nombre) => p.locator("#lectorLista li:has-text('" + nombre + "') .cobro");
+    await boton(LUCIA).click();
+    await boton(HUGO).click();
+    await boton(HUGO).click({ force: true }).catch(() => {});
+    await p.waitForFunction(() => document.querySelectorAll("#lectorLista .es-hecho").length === 2);
+    assert.deepStrictEqual(accesos(d).map((f) => [f[2], f[4]]), [[LUCIA, "Entra"], [HUGO, "Entra"]]);
+    assert.match(await p.textContent("#lectorLista li:has-text('" + HUGO + "') .persona-estado"), /^\d{1,2}:\d{2}$/);
+    assert.match(await p.textContent("#lectorCuenta"), /Han entrado 2 de 23/);
+    await p.click(".aviso-accion:has-text('Deshacer')");
+    await p.waitForFunction(() => document.querySelectorAll("#lectorLista .es-hecho").length === 1);
+    await hasta(() => grupo(d, LUCIA)["Asistente 02 - entrada estado"] === "Emitida" || !grupo(d, LUCIA)["Asistente 02 - entrada estado"], "la hoja vuelve atrás: " + grupo(d, LUCIA)["Asistente 02 - entrada estado"]);
+    await boton(LUCIA).click();
+    await ficha(p, "Ya ha entrado");
+    await p.click("#lectorSeguirBtn");
+    await boton("Paula Navarro Gisbert").click();
+    await ficha(p, "No ha pagado");
+    assert.strictEqual(accesos(d).length, 3);
+    limpio(p);
+  });
+
+  prueba("desde la lista: si Google no contesta, no da la entrada por buena y se puede comprobar", async (e) => {
+    const d = crearDelegacion();
+    const p = await abrir(e, d);
+    await irA(p, "door");
+    await lista(p);
+    d.google.fallar({ si: /v4\/spreadsheets/, cortar: true });
+    await p.locator("#lectorLista li:has-text('" + HUGO + "') .cobro").click();
+    await p.waitForSelector("text=/No se sabe si la entrada/");
+    assert.strictEqual(await p.locator("#lectorLista .es-hecho").count(), 0);
+    d.google.sinFallos();
+    await p.click(".aviso-accion:has-text('Comprobar')");
+    await ficha(p, "Puede entrar");
+    assert.strictEqual(accesos(d).length, 0);
   });
 
   // ── La cámara nunca se queda encendida y una lectura tardía no marca nada ──
@@ -265,6 +305,6 @@ module.exports = (prueba) => {
     await irA(p, "door");
     await p.evaluate(() => camaraFalsa.pendientes.forEach((x) => x.permitir()));
     await apagada(p);
-    assert.strictEqual(await p.textContent("#lectorCamaraBtn"), "Escanear entradas");
+    assert.strictEqual(await p.textContent("#lectorCamaraBtn"), "Escanear");
   });
 };
