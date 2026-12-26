@@ -5228,20 +5228,32 @@
         }
         este.pestanas = null;
       }
-      const antiguos = este.model.conCodigos ? [] : este.gente.filter(function (p) { return p.code && canEmitTicketsForPaymentStatus(p.pago.status); }).map(function (p) { return { clave: p.key, codigo: p.code, nombre: p.name }; });
+      const modeloInicial = este.model;
+      const admitida = p => canEmitTicketsForPaymentStatus(p.pago.status);
+      const antiguos = modeloInicial.conCodigos ? [] : este.gente.filter(p => p.code && admitida(p));
       for (let intento = 0; intento < 3; intento += 1) {
         const columnas = este.pestana.gridProperties?.columnCount || 26;
         if (!await completarColumnasQR(este, este.model, este.pestana.sheetId, columnas)) break;
         este.pestanas = null;
         await leerLector(este);
       }
-      if (antiguos.length && !este.model.conCodigos) {
-        await escribirLector(este, antiguos.map(function (a) {
-          const p = este.gente.find(function (q) { return q.key === a.clave && q.name === a.nombre; });
-          return p ? { row: p.sheetRow, col: p.codeCol, value: a.codigo } : { col: -1 };
-        }));
+      if (!este.pestanas || (antiguos.length && este.model === modeloInicial)) await leerLector(este);
+      if (antiguos.length && !este.model.conCodigos && este.canEdit) {
+        // La posición de una fila puede cambiar y un mismo nombre no identifica a una persona.
+        const orden = PaellasNucleo.seguirFilas(modeloInicial.rows, este.model.rows);
+        const anteriores = new Map(antiguos.map(p => [orden[p.sheetRow] + ":" + p.number, p]));
+        const usados = new Set(antiguos.map(p => p.code));
+        const celdas = este.gente.filter(admitida).map(p => {
+          const anterior = anteriores.get(p.sheetRow + ":" + p.number);
+          const codigo = mismoDestinatario(anterior, p) ? anterior.code : PaellasNucleo.codigoNuevo(usados);
+          usados.add(codigo);
+          return { row: p.sheetRow, col: p.codeCol, value: codigo };
+        });
+        if (celdas.length) {
+          await escribirLector(este, celdas);
+          await leerLector(este);
+        }
       }
-      if (!este.pestanas || antiguos.length) await leerLector(este);
     }
     function pintarLector() {
       if (!lector) return;
