@@ -5669,12 +5669,54 @@
         if (boton) { boton.disabled = false; boton.classList.remove("esperando"); refreshGroupsScreen(); }
       }
     }
+    function rutaPermisosEntrada(id) {
+      return "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id) + "/permissions";
+    }
+    async function permisosEntrada(id) {
+      const todos = [];
+      const vistas = new Set();
+      let pagina;
+      do {
+        if (vistas.has(pagina)) throw errorGoogle("No se han podido comprobar todos los permisos del PDF.", {});
+        vistas.add(pagina);
+        const url = rutaPermisosEntrada(id) + "?supportsAllDrives=true&pageSize=100&fields=nextPageToken,permissions(id,type,role,emailAddress,deleted,permissionDetails(inherited))";
+        const datos = await fetchJson(url + (pagina ? "&pageToken=" + encodeURIComponent(pagina) : ""));
+        if (!Array.isArray(datos.permissions) || datos.permissions.some(p => !p.id)) throw errorGoogle("No se han podido comprobar los permisos del PDF.", {});
+        todos.push(...datos.permissions.filter(p => !p.deleted));
+        pagina = datos.nextPageToken;
+      } while (pagina);
+      return todos;
+    }
+    /** Who has this PDF, looked at before touching it: { suyo } or { anterior }. Exactly one other
+        reader means the address was corrected in the sheet; anything else was shared by hand. */
+    async function permisoAnteriorEntrada(archivo, carpeta, email) {
+      const [permisos, equipo] = await Promise.all([permisosEntrada(archivo), permisosEntrada(carpeta)]);
+      const propios = permisos.filter(p => {
+        if (p.role === "owner") return false;
+        if (p.permissionDetails && p.permissionDetails.length) return p.permissionDetails.some(d => !d.inherited);
+        return !equipo.some(h => h.id === p.id && h.role === p.role);
+      });
+      const lector = function (p) { return (p.type || "user") === "user" && p.role === "reader"; };
+      const suyos = propios.filter(function (p) { return lector(p) && String(p.emailAddress || "").toLowerCase() === email; });
+      if (propios.length === 1 && !suyos.length && lector(propios[0])) return { anterior: propios[0] };
+      if (propios.length !== suyos.length) throw errorGoogle("El PDF de esta entrada está compartido con más gente. Revisa su acceso en Drive.", { revisarEntrada: true });
+      return { suyo: suyos[0] };
+    }
     /** Shares one ticket with its owner; Google sends the e-mail with the link. */
     async function enviarEntrada(persona, design, carpeta, evento, texto) {
       const blob = await dibujarEntradas([persona], design);
       const nombre = "Entrada de " + persona.name + " - " + evento + ".pdf";
       const query = encodeURIComponent("'" + carpeta + "' in parents and trashed=false and appProperties has { key='paellasEntrada' and value='" + persona.code + "' }");
-      const previa = ((await fetchJson("https://www.googleapis.com/drive/v3/files?q=" + query + "&fields=files(id)&supportsAllDrives=true&includeItemsFromAllDrives=true")).files || [])[0];
+      const encontrados = await fetchJson("https://www.googleapis.com/drive/v3/files?q=" + query + "&fields=nextPageToken,incompleteSearch,files(id)&supportsAllDrives=true&includeItemsFromAllDrives=true");
+      if (!Array.isArray(encontrados.files) || encontrados.incompleteSearch || encontrados.nextPageToken || encontrados.files.length > 1 || encontrados.files.some(f => !f.id)) {
+        throw errorGoogle(encontrados.files && encontrados.files.length > 1 ? "Hay más de un PDF de esta entrada en Drive. Deja solo uno y vuelve a enviarla." : "No se ha podido buscar el PDF de esta entrada.", { revisarEntrada: true });
+      }
+      const previa = encontrados.files[0];
+      const email = persona.email.trim().toLowerCase();
+      const previo = previa ? await permisoAnteriorEntrada(previa.id, carpeta, email) : {};
+      const suyo = previo.suyo;
+      // The address was corrected: whoever got it by mistake loses it before anything else.
+      if (previo.anterior) await authFetch(rutaPermisosEntrada(previa.id) + "/" + encodeURIComponent(previo.anterior.id) + "?supportsAllDrives=true", { method: "DELETE" });
       const limite = "-----paellas" + PaellasNucleo.codigoNuevo().slice(4);
       const ficha = previa ? { name: nombre } : { name: nombre, parents: [carpeta], mimeType: "application/pdf", appProperties: { paellasEntrada: persona.code } };
       const archivo = await fetchJson("https://www.googleapis.com/upload/drive/v3/files" + (previa ? "/" + encodeURIComponent(previa.id) : "") + "?uploadType=multipart&fields=id&supportsAllDrives=true", {
@@ -5682,19 +5724,42 @@
         headers: { "Content-Type": "multipart/related; boundary=" + limite },
         body: new Blob(["--" + limite + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(ficha) + "\r\n--" + limite + "\r\nContent-Type: application/pdf\r\n\r\n", blob, "\r\n--" + limite + "--"])
       });
-      const permisos = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(archivo.id) + "/permissions";
-      if (previa) {
-        // Google only writes to people it is newly shared with.
-        const quienes = (await fetchJson(permisos + "?fields=permissions(id,emailAddress,role)&supportsAllDrives=true")).permissions || [];
-        const suyo = quienes.find(function (p) { return String(p.emailAddress || "").toLowerCase() === persona.email.toLowerCase() && p.role === "reader"; });
-        if (suyo) await fetchJson(permisos + "/" + encodeURIComponent(suyo.id) + "?supportsAllDrives=true", { method: "DELETE" });
-      }
-      await fetchJson(permisos + "?supportsAllDrives=true&sendNotificationEmail=true&fields=id&emailMessage=" + encodeURIComponent(texto), {
+      if (!archivo.id || (previa && previa.id !== archivo.id)) throw errorGoogle("No se ha podido confirmar el PDF de la entrada.", {});
+      const permisos = rutaPermisosEntrada(archivo.id);
+      const compartir = conCorreo => fetchJson(permisos + "?supportsAllDrives=true&fields=id&sendNotificationEmail=" + conCorreo + (conCorreo ? "&emailMessage=" + encodeURIComponent(texto) : ""), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "user", role: "reader", emailAddress: persona.email }),
+        body: JSON.stringify({ type: "user", role: "reader", emailAddress: email }),
         reintentos: 0
       });
+      // Google solo notifica permisos nuevos. DELETE devuelve 204, sin JSON.
+      if (suyo) {
+        try {
+          await authFetch(permisos + "/" + encodeURIComponent(suyo.id) + "?supportsAllDrives=true", { method: "DELETE" });
+        } catch (err) {
+          if (!esFalloPasajero(err)) throw err;
+          // La respuesta se puede perder antes o después del cambio. Solo avisar si se retiró.
+          const anterior = await permisoAnteriorEntrada(archivo.id, carpeta, email).catch(async fallo => {
+            if (!fallo.revisarEntrada) await compartir(false);
+            throw fallo;
+          });
+          if (anterior.suyo) throw err;
+        }
+      }
+      try {
+        await compartir(true);
+      } catch (err) {
+        // Si Drive ya compartió el archivo pero se perdió la respuesta, no repetir la invitación.
+        if (esFalloPasajero(err)) {
+          const confirmado = await permisoAnteriorEntrada(archivo.id, carpeta, email).catch(fallo => {
+            if (fallo.revisarEntrada) throw fallo;
+            return {};
+          });
+          if (confirmado.suyo) return;
+        }
+        if (suyo) await compartir(false);
+        throw err;
+      }
     }
     let envio = null;
     function filasEnvio() { return Array.prototype.slice.call(document.querySelectorAll("#envioLista li")); }
