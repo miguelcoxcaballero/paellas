@@ -14,14 +14,14 @@
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-  <meta name="app-build" content="20261227-0400">
+  <meta name="app-build" content="20261227-0500">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://accounts.google.com; connect-src 'self' https://*.googleapis.com https://accounts.google.com https://script.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <script>
     (function () {
-      var build = "20261227-0400";
+      var build = "20261227-0500";
       try {
         var u = new URL(location.href);
         if (u.searchParams.has("_v")) {
@@ -227,15 +227,6 @@
     .btn.primary:hover { opacity: 0.88; }
     .btn.small { padding: 8px 14px; border-radius: var(--radius-sm); font-size: 0.82rem; }
     .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
-    .pill {
-      padding: 8px 12px;
-      border-radius: var(--radius-md);
-      border: 1px solid var(--line);
-      background: var(--paper);
-      white-space: nowrap;
-      font-size: 0.8rem;
-      color: var(--muted);
-    }
     .login {
       min-height: 0;
       height: 100%;
@@ -411,45 +402,6 @@
       text-transform: uppercase;
       letter-spacing: 0.06em;
     }
-    .picker-shell {
-      min-height: 0;
-      display: grid;
-      grid-template-rows: auto auto auto minmax(0, 1fr) auto;
-      gap: 12px;
-      overflow: hidden;
-    }
-    .picker-list {
-      min-height: 200px;
-      overflow: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding-right: 4px;
-    }
-    .picker-item {
-      width: 100%;
-      text-align: left;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 14px;
-      padding: 12px 14px;
-      border-radius: 12px;
-      border: 1px solid var(--line);
-      background: var(--bg2);
-      color: var(--ink);
-      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-      transition: box-shadow .15s ease, transform .15s ease;
-    }
-    .picker-item:hover { box-shadow: 0 6px 16px rgba(0,0,0,0.08); transform: translateY(-1px); }
-    .picker-item.is-active {
-      border-color: rgba(185, 90, 0, 0.22);
-      background: rgba(255, 249, 240, 0.96);
-      box-shadow: 0 6px 16px rgba(185, 90, 0, 0.08);
-    }
-    .picker-main { min-width: 0; display: grid; gap: 3px; }
-    .picker-title { font-size: 0.9rem; font-weight: 500; line-height: 1.2; word-break: break-word; }
-    .picker-subtitle { font-size: 0.76rem; color: var(--muted); }
     .modal-form { display: grid; gap: 12px; }
     .modal-actions { justify-content: flex-end; }
     .modal-actions .btn { min-width: 110px; }
@@ -472,463 +424,6 @@
       color: var(--ink);
     }
     .hidden-panel { display: none !important; }
-    .form-toolbar {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: start;
-      gap: 10px 12px;
-      min-height: 36px;
-    }
-    .form-toolbar-group {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-      min-width: 0;
-    }
-    .form-toolbar-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      min-width: 0;
-    }
-    .form-toolbar-meta {
-      font-size: 0.76rem;
-      color: var(--muted);
-      white-space: normal;
-      padding: 0 4px;
-    }
-    .form-template-btn {
-      background: linear-gradient(180deg, rgba(255,240,191,.92) 0%, rgba(255,228,150,.88) 100%);
-      border-color: rgba(185,90,0,.18);
-      color: #7a4605;
-      font-weight: 700;
-    }
-    .form-template-btn:hover { opacity: 0.88; }
-    .form-people-stepper {
-      display: inline-flex;
-      align-items: center;
-      gap: 0;
-      border: 1px solid rgba(185,90,0,.15);
-      border-radius: var(--radius-sm);
-      background: rgba(255,248,227,.92);
-      overflow: hidden;
-    }
-    .form-people-stepper.hidden { display: none; }
-    .form-stepper-btn {
-      width: 32px;
-      height: 32px;
-      border: none;
-      background: transparent;
-      color: var(--accent2);
-      font-size: 1.1rem;
-      font-weight: 700;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-      transition: background .15s ease;
-    }
-    .form-stepper-btn:hover { background: rgba(185,90,0,.08); }
-    .form-stepper-btn:disabled { opacity: .35; cursor: not-allowed; }
-    .form-stepper-value {
-      width: 40px;
-      text-align: center;
-      border: none;
-      border-left: 1px solid rgba(185,90,0,.1);
-      border-right: 1px solid rgba(185,90,0,.1);
-      background: transparent;
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--ink);
-      padding: 4px 0;
-      -moz-appearance: textfield;
-      appearance: textfield;
-    }
-    .form-stepper-value::-webkit-inner-spin-button,
-    .form-stepper-value::-webkit-outer-spin-button { -webkit-appearance: none; appearance: none; margin: 0; }
-    .form-stepper-apply {
-      height: 32px;
-      border: none;
-      border-left: 1px solid rgba(185,90,0,.1);
-      background: rgba(185,90,0,.06);
-      color: var(--accent2);
-      font-size: 0.72rem;
-      font-weight: 700;
-      padding: 0 10px;
-      cursor: pointer;
-      transition: background .15s ease;
-      white-space: nowrap;
-    }
-    .form-stepper-apply:hover { background: rgba(185,90,0,.12); }
-    .form-stepper-apply:disabled { opacity: .35; cursor: not-allowed; }
-    .form-template-select { display: none; }
-    .form-shell {
-      min-height: 0;
-      overflow: auto;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 12px;
-      align-content: start;
-      padding: 2px;
-    }
-    .form-column {
-      display: grid;
-      gap: 10px;
-      align-content: start;
-    }
-    .form-card {
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: var(--bg2);
-      box-shadow: 0 1px 4px rgba(0,0,0,0.03);
-      padding: 12px;
-      display: grid;
-      gap: 8px;
-    }
-    .form-card-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .form-card-title {
-      font-size: 0.82rem;
-      font-weight: 700;
-      line-height: 1.2;
-    }
-    .form-textarea {
-      min-height: 64px;
-      resize: vertical;
-      font: inherit;
-    }
-    .form-question-list {
-      display: grid;
-      gap: 8px;
-    }
-    .form-question {
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background: rgba(255,252,243,.95);
-      padding: 10px 12px;
-      display: grid;
-      gap: 8px;
-      position: relative;
-      overflow: hidden;
-    }
-    .form-question.is-section {
-      background: linear-gradient(135deg, rgba(255, 239, 166, 0.95), rgba(255, 228, 118, 0.88));
-      border-color: rgba(212, 122, 24, 0.25);
-      border-left: 3px solid #d97b1d;
-    }
-    .form-question.is-section.is-collapsed {
-      gap: 4px;
-    }
-    .form-question.is-section.is-collapsed .form-question-grid {
-      display: none;
-    }
-    .section-collapse-summary {
-      display: none;
-      font-size: 0.74rem;
-      color: var(--muted);
-      padding-left: 30px;
-    }
-    .form-question.is-section.is-collapsed .section-collapse-summary {
-      display: block;
-    }
-    .form-question-head {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
-    }
-    .form-question-number {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 22px;
-      height: 22px;
-      border-radius: 6px;
-      background: var(--accent);
-      color: #fff8eb;
-      font-size: 0.68rem;
-      font-weight: 700;
-      flex: 0 0 22px;
-    }
-    .form-question-number.section-number {
-      background: #9a5b10;
-    }
-    .form-question-title-preview {
-      flex: 1;
-      min-width: 0;
-      font-size: 0.84rem;
-      font-weight: 600;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .form-question-type-badge {
-      flex: 0 0 auto;
-      padding: 2px 7px;
-      border-radius: 999px;
-      font-size: 0.64rem;
-      font-weight: 700;
-      color: var(--muted);
-      background: rgba(0,0,0,0.04);
-      text-transform: uppercase;
-      letter-spacing: 0.02em;
-      white-space: nowrap;
-    }
-    .form-question-required-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #d97b1d;
-      flex: 0 0 7px;
-    }
-    .form-question-required-dot.is-off {
-      background: rgba(0,0,0,0.08);
-    }
-    .form-question-section-label {
-      font-size: 0.64rem;
-      font-weight: 700;
-      color: #9a5b10;
-      background: rgba(255, 233, 180, 0.65);
-      border-radius: 999px;
-      padding: 2px 7px;
-      display: inline-flex;
-      flex: 0 0 auto;
-      white-space: nowrap;
-      text-transform: uppercase;
-      letter-spacing: 0.02em;
-    }
-    .form-question-actions {
-      display: flex;
-      align-items: center;
-      gap: 2px;
-      flex: 0 0 auto;
-    }
-    .form-icon-btn {
-      width: 26px;
-      height: 26px;
-      border-radius: 6px;
-      display: grid;
-      place-items: center;
-      color: var(--muted);
-      cursor: pointer;
-      border: none;
-      background: none;
-      padding: 0;
-      font-size: 0.85rem;
-      transition: background .15s ease, color .15s ease;
-    }
-    .form-icon-btn:hover { background: rgba(0,0,0,0.06); color: var(--ink); }
-    .form-icon-btn.danger:hover { color: var(--bad); }
-    .form-icon-btn:disabled { opacity: .35; cursor: not-allowed; }
-    .form-question-grid {
-      display: grid;
-      gap: 6px;
-    }
-    .form-question-row {
-      display: grid;
-      gap: 4px;
-    }
-    .form-question-row .search {
-      padding: 7px 10px;
-      font-size: 0.84rem;
-    }
-    .form-inline-row {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-    .form-inline-row .search {
-      flex: 1 1 auto;
-      min-width: 120px;
-      padding: 6px 10px;
-      font-size: 0.82rem;
-    }
-    .form-options-wrap {
-      display: grid;
-      gap: 6px;
-    }
-    .form-options-list {
-      display: grid;
-      gap: 4px;
-    }
-    .form-option-row {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
-    .form-option-row .search {
-      flex: 1;
-      padding: 6px 10px;
-      font-size: 0.82rem;
-    }
-    .form-switch {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.78rem;
-      color: var(--muted);
-      cursor: pointer;
-      white-space: nowrap;
-      flex: 0 0 auto;
-    }
-    .form-switch input[type="checkbox"] {
-      accent-color: var(--accent);
-    }
-    .form-responses-list {
-      display: grid;
-      gap: 12px;
-      max-height: min(60vh, 600px);
-      overflow: auto;
-      padding-right: 4px;
-    }
-    .form-response-item {
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: rgba(255,255,255,.92);
-      padding: 12px;
-      display: grid;
-      gap: 10px;
-      min-width: 0;
-      overflow: hidden;
-    }
-    .form-response-head {
-      display: grid;
-      gap: 4px;
-      font-size: 0.76rem;
-      color: var(--muted);
-      min-width: 0;
-    }
-    .form-response-head strong {
-      color: var(--ink);
-      font-size: 0.88rem;
-      line-height: 1.2;
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-    .form-response-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px 10px;
-      min-width: 0;
-    }
-    .form-response-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
-      max-width: 100%;
-      padding: 5px 9px;
-      border-radius: 999px;
-      background: rgba(255,240,191,.55);
-      color: #7a4605;
-      font-size: 0.72rem;
-      font-weight: 600;
-    }
-    .form-response-chip span {
-      min-width: 0;
-      max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .form-response-sections {
-      display: grid;
-      gap: 10px;
-      min-width: 0;
-    }
-    .form-response-section {
-      display: grid;
-      gap: 8px;
-      padding: 10px;
-      border-radius: 12px;
-      background: rgba(255, 248, 227, 0.42);
-      border: 1px solid rgba(185,90,0,.08);
-      min-width: 0;
-    }
-    .form-response-section-head {
-      display: grid;
-      gap: 2px;
-      min-width: 0;
-    }
-    .form-response-section-title {
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--ink);
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-    .form-response-section-desc {
-      font-size: 0.73rem;
-      color: var(--muted);
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-    .form-response-answer {
-      display: grid;
-      gap: 4px;
-      min-width: 0;
-    }
-    .form-response-question {
-      font-size: 0.72rem;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-    .form-response-value {
-      font-size: 0.84rem;
-      line-height: 1.42;
-      word-break: break-word;
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-    .form-response-lines {
-      display: grid;
-      gap: 6px;
-      min-width: 0;
-    }
-    .form-response-line {
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-    .form-link-meta {
-      display: grid;
-      gap: 3px;
-    }
-    .form-link-meta .title {
-      font-size: 0.84rem;
-      font-weight: 600;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .form-link-meta .meta {
-      font-size: 0.72rem;
-    }
-    .form-link-actions {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      flex-wrap: wrap;
-    }
-    .form-link-actions .btn { font-size: 0.76rem; padding: 5px 9px; }
-    .form-empty {
-      border: 1px dashed var(--line);
-      border-radius: 10px;
-      padding: 12px;
-      text-align: center;
-      color: var(--muted);
-      font-size: 0.8rem;
-      background: rgba(255,255,255,.48);
-    }
     .presence-avatars {
       display: flex;
       align-items: center;
@@ -1490,14 +985,6 @@
       .modal-overlay { padding: 10px; }
       .profile-menu { left: auto; right: 0; max-width: min(92vw, 280px); }
       table { width: max(100%, 760px); min-width: 760px; }
-      .form-shell { grid-template-columns: 1fr; }
-      .form-toolbar {
-        grid-template-columns: 1fr;
-        gap: 8px;
-      }
-      .form-toolbar-actions {
-        justify-content: flex-start;
-      }
       .grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
       
       /* Mobile Scanner Layout fixes */
@@ -1535,34 +1022,8 @@
       }
       #sheetTabs { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; flex: 1 1 auto; }
       #sheetTabs::-webkit-scrollbar { display: none; }
-      .form-card { padding: 10px; gap: 6px; }
-      .form-card-title { font-size: 0.8rem; }
-      .form-question { padding: 8px 10px; gap: 6px; border-radius: 8px; }
-      .form-question-list { gap: 6px; }
-      .form-question-number { width: 20px; height: 20px; flex: 0 0 20px; font-size: 0.64rem; }
-      .form-question-title-preview { font-size: 0.8rem; }
-      .form-question-type-badge { font-size: 0.6rem; padding: 2px 5px; }
-      .form-question-section-label { font-size: 0.6rem; padding: 2px 5px; }
-      .form-icon-btn { width: 30px; height: 30px; }
-      .form-question-grid { gap: 5px; }
-      .form-question-row .search { padding: 6px 8px; font-size: 0.82rem; }
-      .form-inline-row .search { padding: 5px 8px; font-size: 0.8rem; min-width: 100px; }
-      .form-option-row .search { padding: 5px 8px; font-size: 0.8rem; }
-      .form-template-btn { font-size: 0.78rem; padding: 6px 10px; }
-      .form-people-stepper { border-radius: 8px; }
-      .form-stepper-btn { width: 30px; height: 30px; }
-      .form-stepper-value { width: 36px; font-size: 0.78rem; }
-      .form-stepper-apply { font-size: 0.68rem; padding: 0 8px; height: 30px; }
-      .form-toolbar-meta { font-size: 0.7rem; }
-      .form-link-actions .btn { font-size: 0.72rem; padding: 5px 8px; }
-      .form-responses-list { max-height: min(50vh, 400px); }
-      .form-response-item { padding: 8px; gap: 5px; border-radius: 8px; }
-      .form-response-head { font-size: 0.72rem; }
-      .form-response-question { font-size: 0.68rem; }
-      .form-response-value { font-size: 0.8rem; }
       .tab { padding: 5px 10px; font-size: 0.78rem; white-space: nowrap; flex-shrink: 0; }
       .profile-menu { min-width: 220px; padding: 12px; }
-      .form-template-select { min-width: 120px; font-size: 0.76rem; }
 
       /* ── Groups view mobile: reduce all chrome above groups ─────── */
       .tab { padding: 5px 10px; font-size: 0.8rem; }
@@ -1577,7 +1038,7 @@
       /* Groups view extreme compact */
     }
   </style>
-  <link rel="stylesheet" href="theme-mercado.css?v=20261227-0400">
+  <link rel="stylesheet" href="theme-mercado.css?v=20261227-0500">
 </head>
 <body>
   <div class="app">
@@ -1674,29 +1135,10 @@
             <button class="view-tab" type="button" role="tab" data-view="door" aria-selected="false">Puerta</button>
             <button class="view-tab" type="button" role="tab" data-view="settings" aria-selected="false">Ajustes</button>
           </nav>
-          <div id="formToolbar" class="form-toolbar hidden-panel">
-            <div class="form-toolbar-group">
-              <select id="formTemplateSelect" class="search form-template-select" aria-label="Plantilla" style="display:none">
-                <option value="paella">Paella</option>
-              </select>
-              <button id="formApplyTemplateBtn" class="btn small form-template-btn" type="button" title="Aplicar plantilla de paella"><span data-ic="description"></span> Plantilla</button>
-              <div id="formPeopleStepper" class="form-people-stepper hidden">
-                <button id="formPeopleMinusBtn" class="form-stepper-btn" type="button" title="Menos personas" aria-label="Menos personas">&minus;</button>
-                <input id="formTemplatePeopleInput" class="form-stepper-value" type="number" min="2" max="40" step="1" value="8" aria-label="Personas" title="Personas">
-                <button id="formPeoplePlusBtn" class="form-stepper-btn" type="button" title="Más personas" aria-label="Más personas">+</button>
-                <button id="formResizeTemplateBtn" class="form-stepper-apply" type="button" title="Aplicar cambio de personas">Aplicar</button>
-              </div>
-            </div>
-            <div class="form-toolbar-actions">
-              <span id="formToolbarMeta" class="form-toolbar-meta"></span>
-              <button id="formAddSectionBtn" class="btn small" type="button"><span data-ic="add"></span> Sección</button>
-              <button id="formAddQuestionBtn" class="btn small primary" type="button"><span data-ic="add"></span> Pregunta</button>
-            </div>
-          </div>
           <nav id="formViewSwitch" class="view-tabs form-tabs hidden-panel" role="tablist" aria-label="Secciones del formulario">
             <button id="formViewMainBtn" class="view-tab form-view-btn active" type="button" role="tab">Preguntas</button>
             <button id="formViewResponsesBtn" class="view-tab form-view-btn" type="button" role="tab">Respuestas</button>
-            <button id="formViewSettingsBtn" class="view-tab form-view-btn" type="button" role="tab">Hoja vinculada</button>
+            <button id="formViewSettingsBtn" class="view-tab form-view-btn" type="button" role="tab">Hoja</button>
           </nav>
         </div>
       </section>
@@ -1898,62 +1340,32 @@
             </div>
           </div>
         </div>
-        <div id="formEditor" class="form-shell hidden-panel">
-          <aside id="formOutlineRail" class="form-rail" aria-label="Índice del formulario">
-            <nav id="formRailNav" class="form-rail-nav"></nav>
-            <div class="form-rail-sheet">
-              <div id="formRailSheetName" class="form-rail-sheet-name">Sin hoja vinculada</div>
-              <div id="formRailSheetStatus" class="form-rail-sheet-status">Sin sincronizar</div>
-              <button id="formRailOpenSheetBtn" class="form-rail-link-btn hidden" type="button">Ver los grupos</button>
-              <button id="formRailCopyLinkBtn" class="form-rail-link-btn" type="button">Copiar el enlace</button>
+        <div id="formEditor" class="vista formu hidden-panel">
+          <div id="formPanelMain">
+            <textarea id="formTituloInput" class="formu-titulo" rows="1" autocomplete="off" spellcheck="false" aria-label="Nombre del formulario" placeholder="Nombre del formulario"></textarea>
+            <textarea id="formDescriptionInput" class="formu-texto" rows="1" aria-label="Descripción" placeholder="Descripción"></textarea>
+            <div class="barra">
+              <div id="formPersonas" class="contador hidden" role="group" aria-label="Personas por grupo, como mucho" title="Personas por grupo, como mucho">
+                <span data-ic="group"></span>
+                <button id="formMenosBtn" class="icono" type="button" aria-label="Una persona menos por grupo"><span data-ic="remove"></span></button>
+                <output id="formPersonasNumero"></output>
+                <button id="formMasBtn" class="icono" type="button" aria-label="Una persona más por grupo"><span data-ic="add"></span></button>
+              </div>
+              <button id="formPlantillaBtn" class="btn hidden" type="button">Usar las de paella</button>
+              <span class="hueco"></span>
+              <button id="formCopiarBtn" class="icono" type="button" aria-label="Copiar el enlace del formulario" title="Copiar el enlace del formulario"><span data-ic="content_copy"></span></button>
+              <button id="formVerBtn" class="icono" type="button" aria-label="Abrir el formulario" title="Abrir el formulario"><span data-ic="open_in_new"></span></button>
+              <button id="formAddSectionBtn" class="icono edit-only" type="button" aria-label="Añadir una sección" title="Añadir una sección"><span data-ic="splitscreen_add"></span></button>
+              <button id="formAddQuestionBtn" class="btn primary principal edit-only" type="button"><span data-ic="add"></span>Pregunta</button>
             </div>
-          </aside>
-          <div id="formPanelMain" class="form-column">
-            <section class="form-card">
-              <label class="campo es-entero"><span>Nombre del formulario</span><input id="formTituloInput" type="text" autocomplete="off" spellcheck="false"></label>
-              <div class="form-card-head">
-                <div class="form-card-title">Descripción</div>
-              </div>
-              <textarea id="formDescriptionInput" class="search form-textarea" placeholder="Descripción del formulario..."></textarea>
-            </section>
-            <section class="form-card">
-              <div class="form-card-head">
-                <div class="form-card-title">Preguntas</div>
-              </div>
-              <div id="formQuestionsList" class="form-question-list"></div>
-              <div id="formQuestionsEmpty" class="form-empty hidden">Sin preguntas</div>
-            </section>
+            <ul id="formQuestionsList" class="preguntas"></ul>
+            <div id="formVacio" class="vacio hidden"></div>
           </div>
-          <div id="formPanelSide" class="form-column hidden-panel">
-            <section id="formPanelSettings" class="form-card hidden-panel">
-              <div class="form-card-head">
-                <div class="form-card-title">Hoja vinculada</div>
-              </div>
-              <div id="formLinkedSheetMeta" class="form-link-meta"></div>
-              <div class="form-link-actions">
-                <button id="formCopyLinkBtn" class="btn small" type="button">
-                  <span data-ic="content_copy"></span>
-                  Enlace
-                </button>
-                <button id="formLinkSheetBtn" class="btn small" type="button">
-                  <span data-ic="link"></span>
-                  Vincular
-                </button>
-                <button id="formCreateLinkedSheetBtn" class="btn small" type="button">+ Hoja</button>
-                <button id="formUnlinkSheetBtn" class="btn small" type="button">
-                  <span data-ic="link_off"></span>
-                </button>
-              </div>
-              <div id="formSyncStatus" class="status"></div>
-            </section>
-            <section id="formPanelResponses" class="form-card hidden-panel">
-              <div class="form-card-head">
-                <div class="form-card-title">Respuestas</div>
-              </div>
-              <div id="formResponsesList" class="form-responses-list"></div>
-              <div id="formResponsesEmpty" class="form-empty hidden">Sin respuestas</div>
-            </section>
+          <div id="formPanelResponses" class="hidden-panel">
+            <ul id="formRespuestas" class="preguntas"></ul>
+            <div id="formSinRespuestas" class="vacio hidden"></div>
           </div>
+          <div id="formPanelSettings" class="hidden-panel"></div>
         </div>
       </section>
       <aside id="grupoPanel" class="grupo-panel hidden" aria-labelledby="grupoPanelTitulo"></aside>
@@ -2093,27 +1505,6 @@
     <div id="presencePopupList" class="presence-popup-list"></div>
   </div>
 
-  <div id="formLinkModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="formLinkModalTitle">
-    <section id="formLinkModalCard" class="card modal-card">
-      <div class="head">
-        <div class="modal-copy">
-          <div id="formLinkModalTitle" class="title">Vincular spreadsheet</div>
-          <div id="formLinkModalSubtitle" class="meta">Elige una hoja disponible para sincronizar respuestas.</div>
-        </div>
-        <button id="formLinkModalCloseBtn" class="btn small" type="button" aria-label="Cerrar">Cerrar</button>
-      </div>
-      <div class="picker-shell">
-        <div id="formLinkModalStatus" class="status"></div>
-        <div id="formLinkModalTargetMeta" class="pill">Carpeta actual</div>
-        <div id="formLinkModalList" class="picker-list"></div>
-        <p id="formLinkModalEmpty" class="meta hidden">No hay spreadsheets disponibles aquí.</p>
-      </div>
-      <div class="row modal-actions">
-        <button id="formLinkModalCancelBtn" class="btn small" type="button">Cancelar</button>
-      </div>
-    </section>
-  </div>
-
   <div id="formularioModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="formularioTitulo">
     <form id="formularioCard" class="card modal-card formulario" novalidate>
       <h2 id="formularioTitulo" class="formulario-titulo"></h2>
@@ -2180,8 +1571,8 @@
     </section>
   </div>
 
-  <script src="iconos.js?v=20261227-0400"></script>
-  <script src="paellas-nucleo.js?v=20261227-0400"></script>
+  <script src="iconos.js?v=20261227-0500"></script>
+  <script src="paellas-nucleo.js?v=20261227-0500"></script>
   <script>
     const GOOGLE_CLIENT_ID = "435784295430-cmug30o42f1vu4ijgor9sjb0ro4oo37o.apps.googleusercontent.com";
     // Registered Android client for com.inhouse.paellas; old APKs retain their web redirect.
@@ -2425,7 +1816,6 @@
       sharedEmptyState: document.getElementById("sharedEmptyState"),
       driveScroll: document.querySelector("#driveView .drive-scroll"),
       sharedSection: document.getElementById("sharedSection"),
-      editorShell: document.getElementById("editorShell"),
       saveIndicator: document.getElementById("saveIndicator"),
       presenceAvatars: document.getElementById("presenceAvatars"),
       presencePopup: document.getElementById("presencePopup"),
@@ -2452,17 +1842,6 @@
       entriesPreviewLogos: document.getElementById("entriesPreviewLogos"),
       entriesPreviewQrImg: document.getElementById("entriesPreviewQrImg"),
       entriesPreviewFooter: document.getElementById("entriesPreviewFooter"),
-      formToolbar: document.getElementById("formToolbar"),
-      formToolbarMeta: document.getElementById("formToolbarMeta"),
-      formTemplateSelect: document.getElementById("formTemplateSelect"),
-      formApplyTemplateBtn: document.getElementById("formApplyTemplateBtn"),
-      formTemplatePeopleInput: document.getElementById("formTemplatePeopleInput"),
-      formResizeTemplateBtn: document.getElementById("formResizeTemplateBtn"),
-      formPeopleStepper: document.getElementById("formPeopleStepper"),
-      formPeopleMinusBtn: document.getElementById("formPeopleMinusBtn"),
-      formPeoplePlusBtn: document.getElementById("formPeoplePlusBtn"),
-      formAddSectionBtn: document.getElementById("formAddSectionBtn"),
-      formAddQuestionBtn: document.getElementById("formAddQuestionBtn"),
       sheetWrap: document.getElementById("sheetWrap"),
       sheetSpacer: document.getElementById("sheetSpacer"),
       sheetGrid: document.getElementById("sheetGrid"),
@@ -2478,25 +1857,11 @@
       sheetChangeHistoryEmpty: document.getElementById("sheetChangeHistoryEmpty"),
       sheetChangeHistorySearchInput: null,
       formEditor: document.getElementById("formEditor"),
-      formViewSwitch: document.getElementById("formViewSwitch"),
       formViewMainBtn: document.getElementById("formViewMainBtn"),
       formViewResponsesBtn: document.getElementById("formViewResponsesBtn"),
       formViewSettingsBtn: document.getElementById("formViewSettingsBtn"),
-      formPanelMain: document.getElementById("formPanelMain"),
-      formPanelSide: document.getElementById("formPanelSide"),
-      formPanelSettings: document.getElementById("formPanelSettings"),
-      formPanelResponses: document.getElementById("formPanelResponses"),
       formDescriptionInput: document.getElementById("formDescriptionInput"),
       formQuestionsList: document.getElementById("formQuestionsList"),
-      formQuestionsEmpty: document.getElementById("formQuestionsEmpty"),
-      formLinkedSheetMeta: document.getElementById("formLinkedSheetMeta"),
-      formCopyLinkBtn: document.getElementById("formCopyLinkBtn"),
-      formLinkSheetBtn: document.getElementById("formLinkSheetBtn"),
-      formCreateLinkedSheetBtn: document.getElementById("formCreateLinkedSheetBtn"),
-      formUnlinkSheetBtn: document.getElementById("formUnlinkSheetBtn"),
-      formSyncStatus: document.getElementById("formSyncStatus"),
-      formResponsesList: document.getElementById("formResponsesList"),
-      formResponsesEmpty: document.getElementById("formResponsesEmpty"),
       appDialogModal: document.getElementById("appDialogModal"),
       appDialogCard: document.getElementById("appDialogCard"),
       appDialogTitle: document.getElementById("appDialogTitle"),
@@ -2524,19 +1889,8 @@
       moveModalConfirmBtn: document.getElementById("moveModalConfirmBtn"),
       driveTrashList: document.getElementById("driveTrashList"),
       driveTrashEmpty: document.getElementById("driveTrashEmpty"),
-      formLinkModal: document.getElementById("formLinkModal"),
-      formLinkModalCard: document.getElementById("formLinkModalCard"),
-      formLinkModalTitle: document.getElementById("formLinkModalTitle"),
-      formLinkModalSubtitle: document.getElementById("formLinkModalSubtitle"),
-      formLinkModalStatus: document.getElementById("formLinkModalStatus"),
-      formLinkModalTargetMeta: document.getElementById("formLinkModalTargetMeta"),
-      formLinkModalList: document.getElementById("formLinkModalList"),
-      formLinkModalEmpty: document.getElementById("formLinkModalEmpty"),
-      formLinkModalCloseBtn: document.getElementById("formLinkModalCloseBtn"),
-      formLinkModalCancelBtn: document.getElementById("formLinkModalCancelBtn"),
       shareModal: document.getElementById("shareModal"),
       shareModalTitle: document.getElementById("shareModalTitle"),
-      shareModalCard: document.getElementById("shareModalCard"),
       shareEmailInput: document.getElementById("shareEmailInput"),
       shareRoleSelect: document.getElementById("shareRoleSelect"),
       shareStatus: document.getElementById("shareStatus"),
@@ -2763,8 +2117,6 @@
     function setShareStatus(text, tone) {
       setStatusOnElement(els.shareStatus, text, tone);
     }
-    function setFormSyncStatus(text, tone) { setStatusOnElement(els.formSyncStatus, text, tone); }
-    function setFormLinkStatus(text, tone) { setStatusOnElement(els.formLinkModalStatus, text, tone); }
     function setAppDialogStatus(text, tone) { setStatusOnElement(els.appDialogStatus, text, tone); }
     function setBusy(el, on) { el.classList.toggle("loading", !!on); }
     function currentFolderId() { return state.folderStack[state.folderStack.length - 1].id; }
@@ -3151,31 +2503,12 @@
     function currentTitle() {
       return isFormDocumentActive() ? normalizeTitle(state.formTitle || "Formulario") : normalizeTitle(state.spreadsheetTitle || "Hoja");
     }
+    function idLocal() { return "local-" + Math.random().toString(36).slice(2, 10); }
     function createLocalFormQuestion(type) {
-      const safeType = type === "paragraph" || type === "checkbox" || type === "choice" ? type : "short";
-      return {
-        kind: "question",
-        localId: "local-" + Math.random().toString(36).slice(2, 10),
-        itemId: "",
-        questionId: "",
-        templateKey: "",
-        title: "Pregunta",
-        description: "",
-        type: safeType,
-        required: false,
-        options: safeType === "choice" || safeType === "checkbox" ? ["Opcion 1", "Opcion 2"] : []
-      };
+      return { kind: "question", localId: idLocal(), itemId: "", questionId: "", templateKey: "", title: "", description: "", type: type || "short", required: false, options: [] };
     }
     function createLocalFormSection() {
-      return {
-        kind: "section",
-        localId: "local-" + Math.random().toString(36).slice(2, 10),
-        itemId: "",
-        templateKey: "",
-        title: "Nueva seccion",
-        description: "",
-        collapsed: true
-      };
+      return { kind: "section", localId: idLocal(), itemId: "", templateKey: "", title: "", description: "", collapsed: false };
     }
     function isFormSectionEntry(item) {
       return !!(item && item.kind === "section");
@@ -3195,7 +2528,7 @@
     function createPaellaTemplateSection(title, description, templateKey) {
       const section = createLocalFormSection();
       section.templateKey = String(templateKey || "");
-      section.title = String(title || "Seccion");
+      section.title = String(title || "Sección");
       section.description = String(description || "");
       return section;
     }
@@ -3248,7 +2581,7 @@
       return [
         createPaellaTemplateSection(
           "Responsable",
-          "Datos de la persona que centraliza la inscripcion de la paella.",
+          "Datos de la persona que centraliza la inscripción de la paella.",
           "section:responsable"
         ),
         createPaellaTemplateQuestion({
@@ -3271,13 +2604,13 @@
         }),
         createPaellaTemplateQuestion({
           templateKey: "q:responsable:telefono",
-          title: "Responsable - telefono",
+          title: "Responsable - teléfono",
           type: "short",
           required: true
         }),
         createPaellaTemplateSection(
           "Grupo y paella",
-          "Configuracion del grupo, del punto de fuego y del concurso.",
+          "El punto de fuego y el concurso.",
           "section:grupo"
         ),
         createPaellaTemplateQuestion({
@@ -3286,10 +2619,10 @@
           type: "choice",
           required: true,
           options: [
-            "🥘 Sí, para paella",
-            "🔥 Sí, para torrá",
-            "🤝 Comparto punto de fuego con otro grupo",
-            "❌ No"
+            "Sí, para paella",
+            "Sí, para torrà",
+            "Comparto punto de fuego con otro grupo",
+            "No"
           ]
         }),
         createPaellaTemplateQuestion({
@@ -3297,26 +2630,26 @@
           title: "Paella - responsable del otro grupo",
           type: "short",
           required: true,
-          description: "Si no compartis fuego, escribe NO."
+          description: "Si no compartís fuego, escribe NO."
         }),
         createPaellaTemplateQuestion({
           templateKey: "q:paella:concurso",
           title: "Paella - participa en concurso",
           type: "choice",
           required: true,
-          options: ["Si", "No"]
+          options: ["Sí", "No"]
         })
       ].concat(
         buildPaellaAttendeeSectionItems(safeMax),
         [
           createPaellaTemplateSection(
-            "Confirmacion final",
-            "Ultimas comprobaciones antes de enviar el formulario.",
+            "Confirmación final",
+            "Últimas comprobaciones antes de enviar el formulario.",
             "section:confirmacion"
           ),
           createPaellaTemplateQuestion({
             templateKey: "q:grupo:completo",
-            title: "Grupo - declaracion de grupo completo",
+            title: "Grupo - declaración de grupo completo",
             type: "checkbox",
             required: true,
             description: "Marca esta casilla cuando hayas incluido a todas las personas del grupo.",
@@ -3324,10 +2657,10 @@
           }),
           createPaellaTemplateQuestion({
             templateKey: "q:normativa:convivencia",
-            title: "Normativa - aceptacion de convivencia",
+            title: "Normativa - aceptación de convivencia",
             type: "checkbox",
             required: true,
-            description: "Marca esta casilla para confirmar que aceptais la normativa.",
+            description: "Marca esta casilla para confirmar que aceptáis la normativa.",
             options: ["Acepto"]
           })
         ]
@@ -3335,12 +2668,12 @@
     }
     function getPaellaTemplateDescription(maxAttendees) {
       const safeMax = sanitizePaellaPeopleCount(maxAttendees);
-      return "Formulario de inscripcion para grupos de hasta " + safeMax + " personas.";
+      return "Formulario de inscripción para grupos de hasta " + safeMax + " personas.";
     }
     function getPaellaTemplateItemKey(item) {
       if (!item) return "";
       if (item.templateKey) return String(item.templateKey);
-      const title = String(item.title || "").trim();
+      const title = normalizeCompareText(item.title);
       if (isFormSectionEntry(item)) {
         if (/^Responsable$/i.test(title)) return "section:responsable";
         if (/^Grupo y paella$/i.test(title)) return "section:grupo";
@@ -3364,49 +2697,6 @@
       }
       return "";
     }
-    function mergeFormItemWithTemplate(existingItem, templateItem) {
-      if (!existingItem) return templateItem;
-      if (isFormSectionEntry(templateItem)) {
-        return {
-          kind: "section",
-          localId: existingItem.localId || templateItem.localId,
-          itemId: existingItem.itemId || "",
-          templateKey: existingItem.templateKey || templateItem.templateKey || "",
-          title: existingItem.title || templateItem.title,
-          description: existingItem.description || templateItem.description,
-          collapsed: !!existingItem.collapsed
-        };
-      }
-      return {
-        kind: "question",
-        localId: existingItem.localId || templateItem.localId,
-        itemId: existingItem.itemId || "",
-        questionId: existingItem.questionId || "",
-        templateKey: existingItem.templateKey || templateItem.templateKey || "",
-        title: existingItem.title || templateItem.title,
-        description: existingItem.description || templateItem.description,
-        type: normalizeFormQuestionType(existingItem),
-        required: typeof existingItem.required === "boolean" ? existingItem.required : templateItem.required,
-        options: Array.isArray(existingItem.options) && existingItem.options.length ? existingItem.options.slice() : templateItem.options.slice()
-      };
-    }
-    function mergePaellaTemplateItems(existingItems, maxAttendees) {
-      const currentItems = Array.isArray(existingItems) ? existingItems : [];
-      const desiredItems = buildPaellaTemplateItems(maxAttendees);
-      const templateMap = new Map();
-      const customItems = [];
-      currentItems.forEach(function (item) {
-        const key = getPaellaTemplateItemKey(item);
-        if (key) {
-          if (!templateMap.has(key)) templateMap.set(key, item);
-          return;
-        }
-        customItems.push(item);
-      });
-      return desiredItems.map(function (item) {
-        return mergeFormItemWithTemplate(templateMap.get(getPaellaTemplateItemKey(item)), item);
-      }).concat(customItems);
-    }
     function isPaellaTemplateForm() {
       return state.formItems.some(function (item) {
         return !!getPaellaTemplateItemKey(item);
@@ -3422,17 +2712,46 @@
       });
       return Math.max(2, maxNumber);
     }
-    function syncPaellaTemplateToolbar() {
-      const isTemplate = isPaellaTemplateForm();
-      const count = isTemplate ? getPaellaPeopleCountFromForm() : sanitizePaellaPeopleCount(els.formTemplatePeopleInput.value);
-      els.formTemplatePeopleInput.value = String(count);
-      const editing = state.canEdit;
-      els.formResizeTemplateBtn.disabled = !editing || !isTemplate;
-      if (els.formPeopleStepper) {
-        els.formPeopleStepper.classList.toggle("hidden", !isTemplate);
+    const DESCRIPCION_PLANTILLA = /^Formulario de inscripci[oó]n para grupos de hasta \d+ personas\.$/;
+    /** Makes room for more people in each group, or for fewer. Nothing else in the form
+        moves, so each question keeps its column in the sheet. */
+    function cambiarPersonasDelFormulario(cuantas) {
+      const ahora = getPaellaPeopleCountFromForm();
+      const antes = cloneFormItemList(state.formItems);
+      const descripcion = state.formDescription;
+      const numero = function (item) { const m = getPaellaTemplateItemKey(item).match(/^q:attendee:(\d{2}):/); return m ? Number(m[1]) : 0; };
+      if (cuantas < ahora) state.formItems = state.formItems.filter(function (item) { return numero(item) <= cuantas; });
+      else {
+        let donde = -1;
+        state.formItems.forEach(function (item, i) { if (numero(item) || getPaellaTemplateItemKey(item) === "section:attendees") donde = i; });
+        const nuevas = buildPaellaAttendeeSectionItems(cuantas).filter(function (item) { return numero(item) > ahora || (donde < 0 && item.kind === "section"); });
+        state.formItems.splice.apply(state.formItems, [donde < 0 ? state.formItems.length : donde + 1, 0].concat(nuevas));
       }
-      if (els.formPeopleMinusBtn) els.formPeopleMinusBtn.disabled = !editing || count <= 2;
-      if (els.formPeoplePlusBtn) els.formPeoplePlusBtn.disabled = !editing || count >= 40;
+      state.formItems.forEach(function (item) { if (isFormSectionEntry(item) && /^Integrantes \(\d+\)$/.test(item.title)) item.title = "Integrantes (" + (cuantas - 1) + ")"; });
+      if (DESCRIPCION_PLANTILLA.test(state.formDescription)) state.formDescription = getPaellaTemplateDescription(cuantas);
+      renderFormQuestions();
+      markFormDirty();
+      if (cuantas > ahora) { quitarAviso("personas"); return; }
+      const documento = state.formId;
+      avisar("Hasta " + cuantas + " personas por grupo.", { clave: "personas", accion: { texto: "Deshacer", fn: function () {
+        if (documento !== state.formId) return;
+        // What Google has already deleted has to be created again.
+        const vivas = new Set(state.formItems.concat(state.loadedFormItems).map(function (i) { return i.itemId; }).filter(Boolean));
+        state.formItems = antes.map(function (item) { return !item.itemId || vivas.has(item.itemId) ? item : Object.assign(item, { itemId: "", questionId: "", crudo: null }); });
+        state.formDescription = descripcion;
+        renderFormQuestions();
+        markFormDirty();
+      } } });
+    }
+    function aplicarPlantilla() {
+      const poner = function () {
+        state.formItems = buildPaellaTemplateItems(8);
+        if (!state.formDescription.trim()) state.formDescription = getPaellaTemplateDescription(8);
+        renderFormQuestions();
+        markFormDirty();
+      };
+      if (!state.formItems.length) { poner(); return; }
+      confirmar({ titulo: "Cambiar a las preguntas de paella", texto: "Se eliminan las preguntas que hay ahora. Las respuestas que ya han llegado se conservan en la hoja.", confirmar: "Cambiar", alEnviar: poner });
     }
     function resetAppDialog() {
       setBusy(els.appDialogCard, false);
@@ -3543,163 +2862,58 @@
         setAppDialogStatus(messageFromError(err, "No se ha podido completar la acción."), "error");
       });
     }
-    async function applyPaellaTemplateSelection() {
-      const promptResult = await openAppDialog({
-        title: "Plantilla de paella",
-        subtitle: "Configura la plantilla antes de aplicarla.",
-        body: "Cuantas personas quieres incluir por defecto en el formulario?",
-        input: true,
-        inputType: "number",
-        inputLabel: "Personas del grupo",
-        inputValue: String(isPaellaTemplateForm() ? getPaellaPeopleCountFromForm() : sanitizePaellaPeopleCount(els.formTemplatePeopleInput.value)),
-        inputPlaceholder: "Entre 2 y 40",
-        confirmText: "Aplicar"
-      });
-      if (!promptResult || promptResult.action !== "confirm") return;
-      const initialCount = sanitizePaellaPeopleCount(promptResult.value);
-      els.formTemplatePeopleInput.value = String(initialCount);
-      if (state.formItems.length && !isPaellaTemplateForm()) {
-        const confirmResult = await openAppDialog({
-          title: "Sustituir preguntas",
-          subtitle: "Se reemplazara el contenido actual del formulario.",
-          body: "Esta plantilla sustituira las preguntas actuales del formulario. Quieres continuar?",
-          confirmText: "Sustituir"
-        });
-        if (!confirmResult || confirmResult.action !== "confirm") return;
-      }
-      state.formItems = isPaellaTemplateForm()
-        ? mergePaellaTemplateItems(state.formItems, initialCount)
-        : buildPaellaTemplateItems(initialCount);
-      state.formDescription = getPaellaTemplateDescription(initialCount);
-      els.formDescriptionInput.value = state.formDescription;
-      renderFormQuestions();
-      markFormDirty();
-    }
-    function resizePaellaTemplatePeople() {
-      if (!isPaellaTemplateForm()) {
-        setFormSyncStatus("Aplica primero la plantilla de paella.", "error");
-        return;
-      }
-      const nextCount = sanitizePaellaPeopleCount(els.formTemplatePeopleInput.value);
-      els.formTemplatePeopleInput.value = String(nextCount);
-      state.formItems = mergePaellaTemplateItems(state.formItems, nextCount);
-      state.formDescription = getPaellaTemplateDescription(nextCount);
-      els.formDescriptionInput.value = state.formDescription;
-      renderFormQuestions();
-      markFormDirty();
-    }
-    function cloneFormItem(item) {
-      if (isFormSectionEntry(item)) {
-        return {
-          kind: "section",
-          localId: item.localId || ("local-" + Math.random().toString(36).slice(2, 10)),
-          itemId: item.itemId || "",
-          templateKey: item.templateKey || "",
-          title: item.title || "",
-          description: item.description || "",
-          collapsed: !!item.collapsed
-        };
-      }
-      return {
-        kind: "question",
-        localId: item.localId || ("local-" + Math.random().toString(36).slice(2, 10)),
-        itemId: item.itemId || "",
-        questionId: item.questionId || "",
-        templateKey: item.templateKey || "",
-        title: item.title || "",
-        description: item.description || "",
-        type: item.type || "short",
-        required: !!item.required,
-        options: Array.isArray(item.options) ? item.options.slice() : []
-      };
-    }
-    function normalizeFormQuestionType(item) {
-      if (!item || isFormSectionEntry(item)) return "short";
-      if (item.type === "paragraph" || item.type === "choice" || item.type === "checkbox") return item.type;
-      return "short";
-    }
+    function cloneFormItem(item) { return Object.assign({}, item, { options: (item.options || []).slice() }); }
+    function normalizeFormQuestionType(item) { return item && /^(paragraph|choice|checkbox|otro)$/.test(item.type) ? item.type : "short"; }
     function getFormQuestionItems() {
       return state.formItems.filter(isFormQuestionEntry);
     }
-    function buildFormsItemFromLocal(itemEntry) {
-      if (isFormSectionEntry(itemEntry)) {
-        const sectionItem = {
-          title: normalizeDriveItemName(itemEntry.title, "Seccion"),
-          description: String(itemEntry.description || ""),
-          pageBreakItem: {}
-        };
-        if (itemEntry.itemId) sectionItem.itemId = itemEntry.itemId;
-        return sectionItem;
-      }
-      const type = normalizeFormQuestionType(itemEntry);
-      const item = {
-        title: normalizeDriveItemName(itemEntry.title, "Pregunta"),
-        description: String(itemEntry.description || "")
-      };
-      if (itemEntry.itemId) item.itemId = itemEntry.itemId;
-      const payloadQuestion = {
-        required: !!itemEntry.required
-      };
-      if (itemEntry.questionId) payloadQuestion.questionId = itemEntry.questionId;
+    /** The item for Google. What this editor does not show (a drop-down, its images, the
+        "Other" option) stays as it was. */
+    function buildFormsItemFromLocal(local) {
+      const crudo = local.crudo ? JSON.parse(JSON.stringify(local.crudo)) : {};
+      const item = Object.assign(crudo, { title: normalizeDriveItemName(local.title, isFormSectionEntry(local) ? "Sección" : "Pregunta"), description: String(local.description || "") });
+      if (local.itemId) item.itemId = local.itemId; else delete item.itemId;
+      if (isFormSectionEntry(local)) { item.pageBreakItem = item.pageBreakItem || {}; return item; }
+      const antes = (item.questionItem && item.questionItem.question) || {};
+      const type = normalizeFormQuestionType(local);
+      if (type === "otro") { if (item.questionItem) antes.required = !!local.required; return item; }
+      const question = Object.assign({}, antes, { required: !!local.required });
+      if (local.questionId) question.questionId = local.questionId; else delete question.questionId;
       if (type === "choice" || type === "checkbox") {
-        payloadQuestion.choiceQuestion = {
-          type: type === "checkbox" ? "CHECKBOX" : "RADIO",
-          options: (Array.isArray(itemEntry.options) ? itemEntry.options : [])
-            .map(function (value) { return String(value || "").trim(); })
-            .filter(Boolean)
-            .map(function (value) { return { value: value }; })
-        };
+        const eleccion = antes.choiceQuestion || {};
+        const habia = eleccion.options || [];
+        // Google takes neither repeated options nor none.
+        const textos = local.options.map(function (o) { return String(o || "").trim(); }).filter(function (o, i, todas) { return o && todas.indexOf(o) === i; });
+        const opciones = textos.map(function (texto) { return habia.find(function (o) { return o.value === texto; }) || { value: texto }; }).concat(habia.filter(function (o) { return o.isOther; }));
+        question.choiceQuestion = Object.assign({}, eleccion, {
+          type: type === "checkbox" ? "CHECKBOX" : (eleccion.type === "DROP_DOWN" ? "DROP_DOWN" : "RADIO"),
+          options: opciones.length ? opciones : [{ value: "Opción 1" }]
+        });
+        delete question.textQuestion;
       } else {
-        payloadQuestion.textQuestion = {
-          paragraph: type === "paragraph"
-        };
+        question.textQuestion = { paragraph: type === "paragraph" };
+        delete question.choiceQuestion;
       }
-      item.questionItem = { question: payloadQuestion };
+      item.questionItem = Object.assign({}, item.questionItem, { question: question });
       return item;
     }
     function parseLocalFormItem(item) {
-      if (item && item.pageBreakItem) {
-        return {
-          kind: "section",
-          localId: item.itemId || ("local-" + Math.random().toString(36).slice(2, 10)),
-          itemId: item.itemId || "",
-          templateKey: "",
-          title: item.title || "Seccion",
-          description: item.description || "",
-          collapsed: true
-        };
-      }
-      if (!item || !item.questionItem) return null;
-      const question = item.questionItem.question || {};
-      let type = "short";
-      let options = [];
-      if (question.choiceQuestion) {
-        type = question.choiceQuestion.type === "CHECKBOX" ? "checkbox" : "choice";
-        options = (question.choiceQuestion.options || []).map(function (option) {
-          return String(option && option.value || "").trim();
-        }).filter(Boolean);
-      } else if (question.textQuestion && question.textQuestion.paragraph) {
-        type = "paragraph";
-      }
-      return {
+      if (!item) return null;
+      const comun = { localId: item.itemId || idLocal(), itemId: item.itemId || "", templateKey: "", title: item.title || "", description: item.description || "", crudo: item };
+      if (item.pageBreakItem) return Object.assign(comun, { kind: "section" });
+      const question = (item.questionItem && item.questionItem.question) || {};
+      const eleccion = question.choiceQuestion;
+      return Object.assign(comun, {
         kind: "question",
-        localId: item.itemId || ("local-" + Math.random().toString(36).slice(2, 10)),
-        itemId: item.itemId || "",
         questionId: question.questionId || "",
-        templateKey: "",
-        title: item.title || "Pregunta",
-        description: item.description || "",
-        type: type,
+        type: eleccion ? (eleccion.type === "CHECKBOX" ? "checkbox" : "choice") : (question.textQuestion ? (question.textQuestion.paragraph ? "paragraph" : "short") : "otro"),
         required: !!question.required,
-        options: options
-      };
+        options: eleccion ? (eleccion.options || []).map(function (o) { return String(o.value || "").trim(); }).filter(Boolean) : []
+      });
     }
     function markFormDirty() {
       state.formDirty = true;
       queueAutosave();
-    }
-    function getQuestionLabel(question, index) {
-      return normalizeDriveItemName(question && question.title, "Pregunta " + (index + 1));
     }
     function parseFormAnswerList(answer) {
       if (!answer) return [];
@@ -3729,6 +2943,7 @@
       if (!nombre || !state.canEdit) return;
       state.formTitle = nombre;
       state.titleDirty = nombre !== state.savedFormTitle;
+      state.formTituloPendiente = true; // People read this one; the file has its own.
       queueAutosave();
     });
     document.getElementById("formTituloInput").addEventListener("blur", function () { setTimeout(syncEditorTitle, 0); });
@@ -3737,7 +2952,7 @@
     }
     function hasPendingChanges() {
       if (isFormDocumentActive()) {
-        return !!state.titleDirty || !!state.formDirty;
+        return !!state.titleDirty || !!state.formDirty || !!state.formTituloPendiente;
       }
       return !!state.titleDirty || hasPendingSheetChanges() || hasPendingRegisteredHistoryLogs();
     }
@@ -3800,55 +3015,6 @@
       }
       return true;
     }
-    function inheritLocalFormIdentity(remoteItem, localItem) {
-      const next = cloneFormItem(remoteItem);
-      if (localItem && localItem.localId) next.localId = localItem.localId;
-      if (localItem && localItem.templateKey) next.templateKey = localItem.templateKey;
-      if (isFormSectionEntry(next) && localItem && typeof localItem.collapsed === "boolean") {
-        next.collapsed = !!localItem.collapsed;
-      }
-      return next;
-    }
-    function formSectionMatchKeys(item) {
-      if (!isFormSectionEntry(item)) return [];
-      const keys = [];
-      if (item.itemId) keys.push("id:" + item.itemId);
-      if (item.templateKey) keys.push("template:" + item.templateKey);
-      if (item.localId) keys.push("local:" + item.localId);
-      keys.push("text:" + (item.title || "") + "\n" + (item.description || ""));
-      return keys;
-    }
-    function preserveFormSectionCollapsed(sourceItems, targetItems) {
-      const collapsedByKey = new Map();
-      const fallbackCollapsed = [];
-      (sourceItems || []).forEach(function (item) {
-        if (!isFormSectionEntry(item)) return;
-        const collapsed = !!item.collapsed;
-        formSectionMatchKeys(item).forEach(function (key) {
-          if (!collapsedByKey.has(key)) collapsedByKey.set(key, collapsed);
-        });
-        fallbackCollapsed.push(collapsed);
-      });
-      let sectionIndex = 0;
-      return (targetItems || []).map(function (item) {
-        const next = cloneFormItem(item);
-        if (!isFormSectionEntry(next)) return next;
-        const matchKeys = formSectionMatchKeys(next);
-        let matched = false;
-        for (let index = 0; index < matchKeys.length; index += 1) {
-          const key = matchKeys[index];
-          if (!collapsedByKey.has(key)) continue;
-          next.collapsed = collapsedByKey.get(key);
-          matched = true;
-          break;
-        }
-        if (!matched && sectionIndex < fallbackCollapsed.length) {
-          next.collapsed = fallbackCollapsed[sectionIndex];
-        }
-        sectionIndex += 1;
-        return next;
-      });
-    }
     function extractFormPublishState(form) {
       const publishSettings = form && form.publishSettings ? form.publishSettings : null;
       const publishState = publishSettings && publishSettings.publishState ? publishSettings.publishState : null;
@@ -3888,60 +3054,55 @@
         isAcceptingResponses: publishState.isAcceptingResponses
       };
     }
+    /** The items as Google has them now, with what only this page knows about each one.
+        A section seen for the first time is open unless it is long. */
+    function heredarLocal(previos, items) {
+      const antes = new Map((previos || []).filter(function (i) { return i.itemId; }).map(function (i) { return [i.itemId, i]; }));
+      return items.map(function (item, i) {
+        const previo = antes.get(item.itemId);
+        const nuevo = cloneFormItem(item);
+        if (previo) { nuevo.localId = previo.localId; nuevo.templateKey = previo.templateKey || ""; }
+        if (isFormSectionEntry(nuevo)) {
+          const sigue = items.findIndex(function (otro, j) { return j > i && isFormSectionEntry(otro); });
+          nuevo.collapsed = previo ? !!previo.collapsed : (sigue < 0 ? items.length : sigue) - i > 7;
+        }
+        return nuevo;
+      });
+    }
+    /** What somebody else has done to the form plus what is not saved here yet. */
     function mergeFormDraftWithRemote(baseItems, localItems, remoteItems) {
-      const baseById = new Map();
-      const localById = new Map();
-      const remoteById = new Map();
-      cloneFormItemList(baseItems).forEach(function (item) {
-        if (item.itemId) baseById.set(item.itemId, item);
+      const porId = function (lista) { return new Map(lista.filter(function (i) { return i.itemId; }).map(function (i) { return [i.itemId, i]; })); };
+      const base = porId(baseItems), remoto = porId(remoteItems);
+      const texto = function (item) { return formItemSignature(Object.assign({}, item, { itemId: "", questionId: "", title: normalizeDriveItemName(item.title, isFormSectionEntry(item) ? "Sección" : "Pregunta") })); };
+      // A save whose answer never came back: what it created is what is still new here.
+      const sinPareja = remoteItems.filter(function (item) { return !base.has(item.itemId) && !localItems.some(function (i) { return i.itemId === item.itemId; }); });
+      localItems = localItems.map(function (item) {
+        const cual = item.itemId ? -1 : sinPareja.findIndex(function (otro) { return texto(otro) === texto(item); });
+        if (cual < 0) return item;
+        const suya = sinPareja.splice(cual, 1)[0];
+        return Object.assign(cloneFormItem(item), { itemId: suya.itemId, questionId: suya.questionId || "", crudo: suya.crudo });
       });
-      cloneFormItemList(localItems).forEach(function (item) {
-        if (item.itemId) localById.set(item.itemId, item);
+      const local = porId(localItems);
+      const cambiado = function (item) { const b = base.get(item.itemId); return !b || formItemSignature(b) !== formItemSignature(item); };
+      const junto = [];
+      heredarLocal(localItems, remoteItems).forEach(function (item) {
+        const aqui = local.get(item.itemId);
+        if (!aqui && base.has(item.itemId)) return; // Deleted here.
+        junto.push(aqui && cambiado(aqui) ? Object.assign(cloneFormItem(aqui), { crudo: item.crudo }) : item);
       });
-      cloneFormItemList(remoteItems).forEach(function (item) {
-        if (item.itemId) remoteById.set(item.itemId, item);
+      localItems.forEach(function (item, i) {
+        if (item.itemId && (remoto.has(item.itemId) || !cambiado(item))) return;
+        // New here, or changed here and deleted by somebody else: right after the one it had before.
+        const nuevo = cloneFormItem(item);
+        if (nuevo.itemId) Object.assign(nuevo, { itemId: "", questionId: "", crudo: null });
+        let donde = -1;
+        for (let j = i - 1; j >= 0 && donde < 0; j -= 1) donde = junto.findIndex(function (otro) { return otro.localId === localItems[j].localId; });
+        junto.splice(donde + 1, 0, nuevo);
       });
-      const merged = [];
-      remoteItems.forEach(function (remoteItem) {
-        const itemId = remoteItem && remoteItem.itemId ? remoteItem.itemId : "";
-        if (!itemId) {
-          merged.push(cloneFormItem(remoteItem));
-          return;
-        }
-        const baseItem = baseById.get(itemId);
-        const localItem = localById.get(itemId);
-        if (baseItem && !localItem) {
-          return;
-        }
-        if (baseItem && localItem && formItemSignature(localItem) !== formItemSignature(baseItem)) {
-          merged.push(cloneFormItem(localItem));
-          return;
-        }
-        merged.push(inheritLocalFormIdentity(remoteItem, localItem || baseItem || null));
-      });
-      baseItems.forEach(function (baseItem) {
-        const itemId = baseItem && baseItem.itemId ? baseItem.itemId : "";
-        if (!itemId || remoteById.has(itemId)) return;
-        const localItem = localById.get(itemId);
-        if (!localItem) return;
-        if (formItemSignature(localItem) === formItemSignature(baseItem)) return;
-        const recreated = cloneFormItem(localItem);
-        recreated.itemId = "";
-        if (isFormQuestionEntry(recreated)) recreated.questionId = "";
-        merged.push(recreated);
-      });
-      localItems.forEach(function (localItem) {
-        if (localItem && localItem.itemId) return;
-        const created = cloneFormItem(localItem);
-        created.itemId = "";
-        if (isFormQuestionEntry(created)) created.questionId = "";
-        merged.push(created);
-      });
-      return merged;
+      return junto;
     }
     function rebaseFormDraftWithRemoteMeta(meta) {
       const snapshot = extractRemoteFormSnapshot(meta);
-      const previousItems = cloneFormItemList(state.formItems);
       const baseTitle = normalizeTitle(state.loadedFormTitle || state.savedFormTitle || snapshot.title);
       const baseDescription = String(state.loadedFormDescription || state.savedFormDescription || "");
       const baseItems = Array.isArray(state.loadedFormItems) ? cloneFormItemList(state.loadedFormItems) : [];
@@ -3955,10 +3116,7 @@
         : snapshot.description;
       state.formTitle = mergedTitle;
       state.formDescription = mergedDescription;
-      state.formItems = preserveFormSectionCollapsed(
-        previousItems,
-        mergeFormDraftWithRemote(baseItems, state.formItems, snapshot.items)
-      );
+      state.formItems = mergeFormDraftWithRemote(baseItems, state.formItems, snapshot.items);
       var prevResponseCount = state.formResponses.length;
       state.formResponses = snapshot.responses;
       var responsesChanged = snapshot.responses.length !== prevResponseCount;
@@ -3971,7 +3129,6 @@
       state.loadedFormTitle = snapshot.title;
       state.loadedFormDescription = snapshot.description;
       state.loadedFormItems = cloneFormItemList(snapshot.items);
-      state._loadedFormItemIds = snapshot.items.map(function (item) { return item.itemId; }).filter(Boolean);
       updateKnownDriveMeta(snapshot.file);
       state.lastKnownFileName = snapshot.title;
       if (snapshot.file.appProperties) updatePresenceFromProps(snapshot.file.appProperties);
@@ -4126,7 +3283,6 @@
     function applyFormDocumentMeta(meta, options) {
       const config = options || {};
       const snapshot = extractRemoteFormSnapshot(meta);
-      const previousItems = cloneFormItemList(state.formItems);
       const file = snapshot.file || {};
       const remoteTitle = snapshot.title;
       state.loadedFormTitle = snapshot.title;
@@ -4135,15 +3291,14 @@
       if (!config.preserveDirtyTitle || !state.titleDirty) {
         state.formTitle = remoteTitle;
         state.savedFormTitle = remoteTitle;
-        state.titleDirty = false;
+        state.titleDirty = state.formTituloPendiente = false;
       }
       if (!config.preserveDirtyForm || !state.formDirty) {
         state.formDescription = snapshot.description;
         state.savedFormDescription = state.formDescription;
-        state.formItems = preserveFormSectionCollapsed(previousItems, snapshot.items);
+        state.formItems = heredarLocal(state.formItems, snapshot.items);
         state.formDirty = false;
       }
-      state._loadedFormItemIds = snapshot.items.map(function (item) { return item.itemId; }).filter(Boolean);
       state.formResponses = snapshot.responses;
       state.formLinkedSheetId = snapshot.linkedSheetId;
       state.formResponderUri = snapshot.responderUri;
@@ -8259,17 +7414,7 @@
       const edita = state.canEdit && !(isSpreadsheetDocumentActive() && currentSheetIsChangeHistorySheet());
       els.editorView.classList.toggle("read-only", !edita);
       document.getElementById("formTituloInput").disabled = !edita;
-      els.formTemplateSelect.disabled = !edita;
-      els.formApplyTemplateBtn.disabled = !edita;
-      els.formTemplatePeopleInput.disabled = !edita;
-      els.formResizeTemplateBtn.disabled = !edita;
-      els.formAddSectionBtn.disabled = !edita;
-      els.formAddQuestionBtn.disabled = !edita;
       els.formDescriptionInput.disabled = !edita;
-      els.formCopyLinkBtn.disabled = !state.formId;
-      els.formLinkSheetBtn.disabled = !edita;
-      els.formCreateLinkedSheetBtn.disabled = !edita;
-      els.formUnlinkSheetBtn.disabled = !edita || !state.formLinkedSheetId;
       Array.prototype.forEach.call(els.sheetGrid.querySelectorAll(".cell"), function (cell) { cell.readOnly = !edita; });
       syncEditorSurface();
       refreshGroupsScreen();
@@ -8358,7 +7503,6 @@
       els.profileBox.classList.toggle("hidden", name === "login" || !state.accessToken);
       if (name !== "drive") closeProfileMenu();
       if (name !== "editor") closePresencePopup();
-      if (name !== "editor") closeFormLinkModal();
       if (name !== "login") saveStoredUiSession();
     }
     function escapeHtml(value) {
@@ -10064,82 +9208,6 @@
         return permisos;
       }).catch(function (err) { console.warn("No se ha podido ver quién tiene acceso:", err); return []; });
     }
-    function renderFormLinkedSheetMeta() {
-      const hasLink = !!state.formLinkedSheetId;
-      const safeName = state.formLinkedSheetName || "Spreadsheet vinculada";
-      els.formLinkedSheetMeta.innerHTML = hasLink
-        ? "<div class='title'>" + escapeHtml(safeName) + "</div>"
-        : "<div class='meta'>Sin hoja vinculada</div>";
-      els.formCopyLinkBtn.disabled = !state.formId;
-      els.formUnlinkSheetBtn.disabled = !hasLink || !state.canEdit;
-      const railName = document.getElementById("formRailSheetName");
-      const railStatus = document.getElementById("formRailSheetStatus");
-      const railOpen = document.getElementById("formRailOpenSheetBtn");
-      const railCopy = document.getElementById("formRailCopyLinkBtn");
-      if (railName) railName.textContent = hasLink ? safeName : "Sin hoja vinculada";
-      if (railStatus) {
-        railStatus.textContent = hasLink ? "Hoja vinculada · Al día" : "Vincula una hoja en Ajustes";
-        railStatus.classList.toggle("is-linked", hasLink);
-      }
-      if (railOpen) railOpen.classList.toggle("hidden", !hasLink);
-      if (railCopy) railCopy.disabled = !state.formId;
-    }
-    function renderFormOutlineRail() {
-      const nav = document.getElementById("formRailNav");
-      const rail = document.getElementById("formOutlineRail");
-      if (!nav || !rail) return;
-      nav.innerHTML = "";
-      const entries = [{ label: "Descripción", num: "0.", targetSelector: "#formDescriptionInput", sectionIndex: -1 }];
-      let secCount = 0;
-      (state.formItems || []).forEach(function (item, idx) {
-        if (!isFormSectionEntry(item)) return;
-        secCount += 1;
-        entries.push({
-          label: item.title || ("Sección " + secCount),
-          num: secCount + ".",
-          sectionIndex: idx
-        });
-      });
-      entries.forEach(function (entry, i) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "form-rail-item" + (i === 0 ? " is-active" : "");
-        btn.innerHTML =
-          "<span class='form-rail-num'>" + escapeHtml(entry.num) + "</span>" +
-          "<span class='form-rail-label'>" + escapeHtml(entry.label) + "</span>";
-        btn.addEventListener("click", function () {
-          if (state.formPanelView !== "main") setFormPanelView("main");
-          Array.prototype.forEach.call(nav.querySelectorAll(".form-rail-item"), function (n) {
-            n.classList.toggle("is-active", n === btn);
-          });
-          const target = entry.sectionIndex >= 0
-            ? els.formQuestionsList.querySelector("[data-form-section-index='" + entry.sectionIndex + "']")
-            : document.querySelector(entry.targetSelector);
-          if (target && typeof target.scrollIntoView === "function") {
-            target.scrollIntoView({ behavior: "smooth", block: "start" });
-          }
-        });
-        nav.appendChild(btn);
-      });
-      const railOpen = document.getElementById("formRailOpenSheetBtn");
-      if (railOpen && !railOpen._bound) {
-        railOpen._bound = true;
-        railOpen.addEventListener("click", function () {
-          if (!state.formLinkedSheetId) return;
-          openSpreadsheet({
-            id: state.formLinkedSheetId,
-            name: state.formLinkedSheetName || "Respuestas"
-          });
-        });
-      }
-      const railCopy = document.getElementById("formRailCopyLinkBtn");
-      if (railCopy && !railCopy._bound) {
-        railCopy._bound = true;
-        railCopy.addEventListener("click", function () {
-          if (els.formCopyLinkBtn && !els.formCopyLinkBtn.disabled) els.formCopyLinkBtn.click();
-        });
-      }
-    }
     function ensureFormPublishedForResponses(formId) {
       const targetFormId = String(formId || state.formId || "").trim();
       if (!targetFormId) return Promise.resolve("");
@@ -10211,433 +9279,280 @@
         }
       });
     }
-    function copyFormShareLink() {
-      if (!state.formId) {
-        setFormSyncStatus("No se ha podido obtener el enlace publico del formulario.", "error");
-        return;
-      }
-      setFormSyncStatus("Preparando enlace del formulario...", "");
-      ensureFormPublishedForResponses(state.formId).then(function (shareUrl) {
-        if (!shareUrl) {
-          throw new Error("No se ha podido obtener el enlace publico del formulario.");
-        }
-        return copyTextToClipboard(shareUrl).then(function () {
-          setFormSyncStatus("Enlace del formulario copiado.", "good");
-        }).catch(function () {
-          openAppDialog({
-            title: "Enlace del formulario",
-            subtitle: "Copia el enlace desde este popup interno.",
-            readonlyValue: shareUrl,
-            readonlyLabel: "Enlace publico",
-            confirmText: "Cerrar",
-            showCancel: false,
-            secondaryText: "Copiar",
-            onSecondary: function (value) {
-              return copyTextToClipboard(value).then(function () {
-                setAppDialogStatus("Enlace copiado.", "good");
-                setFormSyncStatus("Enlace del formulario copiado.", "good");
-                return false;
-              }).catch(function () {
-                setAppDialogStatus("No se ha podido copiar automáticamente. Puedes copiarlo a mano.", "error");
-                return false;
-              });
-            }
-          });
-        });
-      }).catch(function (err) {
-        setFormSyncStatus(messageFromError(err, "No se ha podido preparar el enlace publico del formulario."), "error");
+    /* ── The form's own screen: a list of lines; the one you touch opens to be written ── */
+    const TIPOS_PREGUNTA = [["short", "short_text", "Corta"], ["paragraph", "notes", "Larga"], ["choice", "radio_button_checked", "Una"], ["checkbox", "check_box", "Varias"]];
+    let preguntaAbierta = "";
+    function itemDelFormulario(nodo) {
+      const li = nodo.closest("[data-clave]");
+      return li && state.formItems.find(function (item) { return item.localId === li.dataset.clave; });
+    }
+    function nodoDePregunta(item) { return els.formQuestionsList.querySelector(":scope > [data-clave='" + item.localId + "']"); }
+    /** What the person is writing is never replaced by what arrives. */
+    function ponerEscrito(campo, valor) { if (document.activeElement !== campo && campo.value !== valor) campo.value = valor; }
+    function botonIcono(hacer, icono, dicho, clase) { return "<button type='button' class='icono" + (clase ? " " + clase : "") + "' data-hacer='" + hacer + "' aria-label='" + dicho + "' title='" + dicho + "'>" + trazo(icono) + "</button>"; }
+    function crearPregunta(item) {
+      const li = document.createElement("li");
+      const seccion = isFormSectionEntry(item);
+      li.className = seccion ? "pregunta es-seccion" : "pregunta";
+      li.innerHTML = "<button type='button' class='pregunta-fila' data-hacer='abrir'><span class='pregunta-icono'></span><span class='pregunta-nombre'></span><span class='datos'></span></button>" +
+        "<div class='pregunta-editor'><div class='pregunta-cima'>" + (seccion ? botonIcono("abrir", "keyboard_arrow_up", "Cerrar la sección") : "") +
+        "<textarea class='pregunta-titulo' rows='1' data-dato='title' aria-label='" + (seccion ? "Nombre de la sección" : "Pregunta") + "' placeholder='" + (seccion ? "Sección" : "Pregunta") + "'></textarea>" + (seccion ? botonIcono("eliminar", "delete", "Eliminar la sección") : "") + "</div>" +
+        "<textarea class='pregunta-ayuda' rows='1' data-dato='description' aria-label='Aclaración' placeholder='Aclaración'></textarea>" +
+        (seccion ? "" : "<div class='opciones' role='group' aria-label='Tipo de respuesta'>" + TIPOS_PREGUNTA.map(function (t) { return "<button type='button' data-tipo='" + t[0] + "'>" + trazo(t[1]) + "<span>" + t[2] + "</span></button>"; }).join("") + "</div>" +
+          "<ul class='pregunta-opciones'></ul><button type='button' class='enlace' data-hacer='opcion'>" + trazo("add") + "Opción</button>" +
+          "<footer>" + botonIcono("obligatoria", "emergency", "Obligatoria", "conmutador") + botonIcono("eliminar", "delete", "Eliminar la pregunta") + "<button type='button' class='btn' data-hacer='abrir'>Listo</button></footer>") + "</div>";
+      return li;
+    }
+    function pintarPregunta(li, item) {
+      const seccion = isFormSectionEntry(item);
+      const abierta = state.canEdit && (seccion ? !item.collapsed : preguntaAbierta === item.localId);
+      const fila = li.firstChild;
+      const dentro = seccion ? preguntasDeSeccion(item).length : 0;
+      li.classList.toggle("esta-abierta", abierta);
+      fila.disabled = !state.canEdit && !seccion;
+      fila.setAttribute("aria-expanded", (seccion ? !item.collapsed : abierta) ? "true" : "false");
+      const tipo = TIPOS_PREGUNTA.find(function (t) { return t[0] === item.type; });
+      ponerHtml(fila.querySelector(".pregunta-icono"), seccion ? trazo("keyboard_arrow_down") : trazo(tipo ? tipo[1] : "quiz"));
+      ponerTexto(fila.querySelector(".pregunta-nombre"), item.title || (seccion ? "Sección" : "Pregunta"));
+      ponerHtml(fila.querySelector(".datos"), seccion ? (item.collapsed ? dato("assignment", String(dentro), cuantos(dentro, "pregunta", "preguntas")) : "") : (item.required ? dato("emergency", "", "Obligatoria", "es-mal") : ""));
+      ponerEscrito(li.querySelector("[data-dato='title']"), item.title);
+      ponerEscrito(li.querySelector("[data-dato='description']"), item.description);
+      if (seccion) return;
+      const elige = item.type === "choice" || item.type === "checkbox";
+      Array.prototype.forEach.call(li.querySelectorAll("[data-tipo]"), function (b) { b.setAttribute("aria-pressed", b.dataset.tipo === item.type ? "true" : "false"); });
+      li.querySelector(".opciones").classList.toggle("hidden", item.type === "otro");
+      li.querySelector("[data-hacer='obligatoria']").setAttribute("aria-pressed", item.required ? "true" : "false");
+      li.querySelector("[data-hacer='opcion']").classList.toggle("hidden", !elige);
+      const lista = li.querySelector(".pregunta-opciones");
+      lista.classList.toggle("hidden", !elige);
+      while (lista.children.length > item.options.length) lista.lastChild.remove();
+      item.options.forEach(function (texto, i) {
+        if (!lista.children[i]) lista.insertAdjacentHTML("beforeend", "<li><span></span><input type='text' autocomplete='off' aria-label='Opción " + (i + 1) + "' placeholder='Opción " + (i + 1) + "'>" + botonIcono("quitar", "close", "Quitar la opción") + "</li>");
+        ponerHtml(lista.children[i].firstChild, trazo(item.type === "checkbox" ? "check_box_outline_blank" : "radio_button_unchecked"));
+        ponerEscrito(lista.children[i].children[1], texto);
       });
     }
-    function renderFormResponses() {
-      const responses = (Array.isArray(state.formResponses) ? state.formResponses.slice() : []).sort(function (a, b) {
-        const aTime = Date.parse(a && (a.lastSubmittedTime || a.createTime || "")) || 0;
-        const bTime = Date.parse(b && (b.lastSubmittedTime || b.createTime || "")) || 0;
-        return bTime - aTime;
-      });
-      const questionMap = new Map();
-      const orderedQuestions = getFormQuestionItems();
-      orderedQuestions.forEach(function (question) {
-        if (question.questionId) questionMap.set(question.questionId, question);
-      });
-      els.formResponsesList.innerHTML = "";
-      els.formResponsesEmpty.classList.toggle("hidden", responses.length !== 0);
-      const responseSections = [];
-      let activeSection = {
-        key: "section:general",
-        title: "General",
-        description: "",
-        questions: []
-      };
-      state.formItems.forEach(function (item) {
-        if (isFormSectionEntry(item)) {
-          if (activeSection.questions.length) responseSections.push(activeSection);
-          activeSection = {
-            key: item.itemId || item.templateKey || ("section:" + responseSections.length),
-            title: item.title || "Seccion",
-            description: item.description || "",
-            questions: []
-          };
-          return;
-        }
-        if (!item || !item.questionId) return;
-        activeSection.questions.push(item);
-      });
-      if (activeSection.questions.length) responseSections.push(activeSection);
-      if (!responseSections.length && orderedQuestions.length) {
-        responseSections.push({
-          key: "section:all",
-          title: "Preguntas",
-          description: "",
-          questions: orderedQuestions.slice()
-        });
-      }
-      responses.forEach(function (response, responseIndex) {
-        const card = document.createElement("div");
-        card.className = "form-response-item";
-        const submittedRaw = response && (response.lastSubmittedTime || response.createTime);
-        const createTime = submittedRaw
-          ? new Date(submittedRaw).toLocaleString("es-ES")
-          : "Sin fecha";
-        const responseTitle = "Respuesta " + (responseIndex + 1);
-        card.innerHTML =
-          "<div class='form-response-head'>" +
-            "<strong>" + escapeHtml(responseTitle) + "</strong>" +
-            "<div class='form-response-meta'>" +
-              "<div class='form-response-chip'><span>" + escapeHtml(createTime) + "</span></div>" +
-              (response.respondentEmail ? ("<div class='form-response-chip'><span>" + escapeHtml(response.respondentEmail) + "</span></div>") : "") +
-            "</div>" +
-          "</div>";
-        const answers = response && response.answers ? response.answers : {};
-        const sectionsWrap = document.createElement("div");
-        sectionsWrap.className = "form-response-sections";
-        const renderedAnswerIds = new Set();
-        let renderedBlocks = 0;
-        responseSections.forEach(function (section, sectionIndex) {
-          const answerBlocks = [];
-          const sectionEl = document.createElement("section");
-          sectionEl.className = "form-response-section";
-          section.questions.forEach(function (question, questionIndex) {
-            if (!question || !question.questionId) return;
-            const canonicalQuestion = questionMap.get(question.questionId) || question;
-            const values = parseFormAnswerList(answers[question.questionId]);
-            if (!values.length) return;
-            renderedAnswerIds.add(question.questionId);
-            const block = document.createElement("div");
-            block.className = "form-response-answer";
-            block.innerHTML =
-              "<div class='form-response-question'>" + escapeHtml(getQuestionLabel(canonicalQuestion, questionIndex)) + "</div>";
-            const valueWrap = document.createElement("div");
-            valueWrap.className = "form-response-value";
-            if (values.length === 1) {
-              valueWrap.textContent = values[0];
-            } else {
-              const lines = document.createElement("div");
-              lines.className = "form-response-lines";
-              values.forEach(function (value) {
-                const line = document.createElement("div");
-                line.className = "form-response-line";
-                line.textContent = value;
-                lines.appendChild(line);
-              });
-              valueWrap.appendChild(lines);
-            }
-            block.appendChild(valueWrap);
-            answerBlocks.push(block);
-          });
-          if (!answerBlocks.length) return;
-          sectionEl.innerHTML =
-            "<div class='form-response-section-head'>" +
-              "<div class='form-response-section-title'>" + escapeHtml(section.title || ("Seccion " + (sectionIndex + 1))) + "</div>" +
-              (section.description ? ("<div class='form-response-section-desc'>" + escapeHtml(section.description) + "</div>") : "") +
-            "</div>";
-          answerBlocks.forEach(function (block) {
-            sectionEl.appendChild(block);
-          });
-          sectionsWrap.appendChild(sectionEl);
-          renderedBlocks += answerBlocks.length;
-        });
-        const unmatchedBlocks = [];
-        Object.keys(answers).forEach(function (answerId, answerIndex) {
-          if (!answerId || renderedAnswerIds.has(answerId)) return;
-          const values = parseFormAnswerList(answers[answerId]);
-          if (!values.length) return;
-          const fallbackQuestion = questionMap.get(answerId);
-          const block = document.createElement("div");
-          block.className = "form-response-answer";
-          block.innerHTML =
-            "<div class='form-response-question'>" + escapeHtml(
-              fallbackQuestion ? getQuestionLabel(fallbackQuestion, answerIndex) : ("Pregunta " + (answerIndex + 1))
-            ) + "</div>";
-          const valueWrap = document.createElement("div");
-          valueWrap.className = "form-response-value";
-          if (values.length === 1) {
-            valueWrap.textContent = values[0];
-          } else {
-            const lines = document.createElement("div");
-            lines.className = "form-response-lines";
-            values.forEach(function (value) {
-              const line = document.createElement("div");
-              line.className = "form-response-line";
-              line.textContent = value;
-              lines.appendChild(line);
-            });
-            valueWrap.appendChild(lines);
-          }
-          block.appendChild(valueWrap);
-          unmatchedBlocks.push(block);
-        });
-        if (unmatchedBlocks.length) {
-          const extraSection = document.createElement("section");
-          extraSection.className = "form-response-section";
-          extraSection.innerHTML =
-            "<div class='form-response-section-head'>" +
-              "<div class='form-response-section-title'>Otras respuestas</div>" +
-              "<div class='form-response-section-desc'>Preguntas que ya no coinciden con la estructura actual del formulario.</div>" +
-            "</div>";
-          unmatchedBlocks.forEach(function (block) {
-            extraSection.appendChild(block);
-          });
-          sectionsWrap.appendChild(extraSection);
-          renderedBlocks += unmatchedBlocks.length;
-        }
-        if (!renderedBlocks) {
-          const emptySection = document.createElement("section");
-          emptySection.className = "form-response-section";
-          emptySection.innerHTML =
-            "<div class='form-response-section-head'>" +
-              "<div class='form-response-section-title'>Sin contenido legible</div>" +
-              "<div class='form-response-section-desc'>Esta respuesta no tiene preguntas compatibles con la vista actual.</div>" +
-            "</div>";
-          sectionsWrap.appendChild(emptySection);
-        }
-        card.appendChild(sectionsWrap);
-        els.formResponsesList.appendChild(card);
-      });
-    }
-    function updateFormToolbarMeta() {
-      const count = getFormQuestionItems().length;
-      const responses = state.formResponses.length;
-      els.formToolbarMeta.textContent = count + (count === 1 ? " pregunta" : " preguntas") + " · " + responses + (responses === 1 ? " respuesta" : " respuestas");
-    }
-    function setFormPanelView(view) {
-      const prevView = state.formPanelView;
-      const nextView = view === "responses" || view === "settings" ? view : "main";
-      state.formPanelView = nextView;
-      if (!els.formViewMainBtn) return;
-      els.formViewMainBtn.classList.toggle("active", nextView === "main");
-      els.formViewResponsesBtn.classList.toggle("active", nextView === "responses");
-      els.formViewSettingsBtn.classList.toggle("active", nextView === "settings");
-      els.formViewMainBtn.setAttribute("aria-selected", nextView === "main" ? "true" : "false");
-      els.formViewResponsesBtn.setAttribute("aria-selected", nextView === "responses" ? "true" : "false");
-      els.formViewSettingsBtn.setAttribute("aria-selected", nextView === "settings" ? "true" : "false");
-      els.formPanelMain.classList.toggle("hidden-panel", nextView !== "main");
-      els.formPanelSide.classList.toggle("hidden-panel", nextView === "main");
-      els.formPanelResponses.classList.toggle("hidden-panel", nextView !== "responses");
-      els.formPanelSettings.classList.toggle("hidden-panel", nextView !== "settings");
-      if (prevView && prevView !== nextView) {
-        triggerPanelEnter(nextView === "main" ? els.formPanelMain : els.formPanelSide, "is-tab-fading", 240);
-        triggerPanelEnter(document.getElementById("formOutlineRail"), "is-tab-fading", 240);
-      }
+    function preguntasDeSeccion(seccion) {
+      const desde = state.formItems.indexOf(seccion) + 1;
+      const hasta = state.formItems.findIndex(function (item, i) { return i >= desde && isFormSectionEntry(item); });
+      return state.formItems.slice(desde, hasta < 0 ? undefined : hasta);
     }
     function renderFormQuestions() {
-      els.formQuestionsList.innerHTML = "";
-      els.formQuestionsEmpty.classList.toggle("hidden", state.formItems.length !== 0);
-      let activeSectionTitle = "";
-      let activeSectionCollapsed = false;
-      let questionNumber = 0;
-      let sectionNumber = 0;
-      state.formItems.forEach(function (item, index) {
-        const card = document.createElement("section");
-        const editing = state.canEdit;
-        if (isFormSectionEntry(item)) {
-          sectionNumber += 1;
-          activeSectionTitle = item.title || "Sección";
-          activeSectionCollapsed = !!item.collapsed;
-          let hiddenQuestionCount = 0;
-          for (let pointer = index + 1; pointer < state.formItems.length; pointer += 1) {
-            if (isFormSectionEntry(state.formItems[pointer])) break;
-            hiddenQuestionCount += 1;
-          }
-          card.className = "form-question is-section" + (item.collapsed ? " is-collapsed" : "");
-          card.setAttribute("data-form-section-index", String(index));
-          card.innerHTML =
-            "<div class='form-question-head'>" +
-              "<span class='form-question-number section-number'>S" + sectionNumber + "</span>" +
-              "<span class='form-question-title-preview'>" + escapeHtml(item.title || "Sección") + "</span>" +
-              "<div class='form-question-actions'>" +
-                "<button class='form-icon-btn section-toggle-btn' type='button' title='" + (item.collapsed ? "Expandir" : "Minimizar") + "'>" +
-                  trazo(item.collapsed ? "keyboard_arrow_down" : "keyboard_arrow_up") +
-                "</button>" +
-                "<button class='form-icon-btn danger section-delete-btn' type='button' title='Eliminar sección'>" +
-                  trazo("delete") +
-                "</button>" +
-              "</div>" +
-            "</div>" +
-            "<div class='section-collapse-summary'>" + hiddenQuestionCount + " pregunta" + (hiddenQuestionCount === 1 ? "" : "s") + "</div>" +
-            "<div class='form-question-grid'>" +
-              "<div class='form-question-row'>" +
-                "<input class='search section-title-input' type='text' placeholder='Título de la sección' value='" + escapeHtml(item.title || "") + "'>" +
-              "</div>" +
-              "<div class='form-question-row'>" +
-                "<textarea class='search form-textarea section-description-input' placeholder='Descripción (opcional)'>" + escapeHtml(item.description || "") + "</textarea>" +
-              "</div>" +
-            "</div>";
-          const titleInput = card.querySelector(".section-title-input");
-          const descriptionInput = card.querySelector(".section-description-input");
-          const toggleBtn = card.querySelector(".section-toggle-btn");
-          const deleteBtn = card.querySelector(".section-delete-btn");
-          titleInput.disabled = !editing;
-          descriptionInput.disabled = !editing;
-          deleteBtn.disabled = !editing;
-          toggleBtn.disabled = hiddenQuestionCount === 0;
-          var sectionPreview = card.querySelector(".form-question-title-preview");
-          titleInput.addEventListener("input", function () {
-            item.title = titleInput.value;
-            if (sectionPreview) sectionPreview.textContent = titleInput.value || "Sección";
-            markFormDirty();
-          });
-          descriptionInput.addEventListener("input", function () {
-            item.description = descriptionInput.value;
-            markFormDirty();
-          });
-          toggleBtn.addEventListener("click", function () {
-            item.collapsed = !item.collapsed;
-            renderFormQuestions();
-          });
-          deleteBtn.addEventListener("click", function () {
-            confirmarQuitarDelFormulario(item, true);
-          });
-          els.formQuestionsList.appendChild(card);
-          return;
-        }
-        if (activeSectionCollapsed) {
-          return;
-        }
-        const question = item;
-        questionNumber += 1;
-        card.className = "form-question";
-        const isChoice = question.type === "choice" || question.type === "checkbox";
-        const typeLabels = { short: "Corta", paragraph: "Párrafo", choice: "Opción", checkbox: "Check" };
-        card.innerHTML =
-          "<div class='form-question-head'>" +
-            "<span class='form-question-number'>" + questionNumber + "</span>" +
-            "<span class='form-question-required-dot" + (question.required ? "" : " is-off") + "' title='" + (question.required ? "Obligatoria" : "Opcional") + "'></span>" +
-            "<span class='form-question-title-preview'>" + escapeHtml(question.title || "Sin título") + "</span>" +
-            (activeSectionTitle ? ("<span class='form-question-section-label'>" + escapeHtml(activeSectionTitle) + "</span>") : "") +
-            "<span class='form-question-type-badge'>" + escapeHtml(typeLabels[question.type] || question.type) + "</span>" +
-            "<div class='form-question-actions'>" +
-              "<button class='form-icon-btn danger question-delete-btn' type='button' title='Eliminar pregunta'>" +
-                trazo("delete") +
-              "</button>" +
-            "</div>" +
-          "</div>" +
-          "<div class='form-question-grid'>" +
-            "<div class='form-question-row'>" +
-              "<input class='search question-title-input' type='text' placeholder='Título de la pregunta' value='" + escapeHtml(question.title || "") + "'>" +
-            "</div>" +
-            "<div class='form-question-row'>" +
-              "<input class='search question-description-input' type='text' placeholder='Descripción (opcional)' value='" + escapeHtml(question.description || "") + "'>" +
-            "</div>" +
-            "<div class='form-inline-row'>" +
-              "<select class='search question-type-select'>" +
-                "<option value='short'" + (question.type === "short" ? " selected" : "") + ">Respuesta corta</option>" +
-                "<option value='paragraph'" + (question.type === "paragraph" ? " selected" : "") + ">Párrafo</option>" +
-                "<option value='choice'" + (question.type === "choice" ? " selected" : "") + ">Opción única</option>" +
-                "<option value='checkbox'" + (question.type === "checkbox" ? " selected" : "") + ">Checkbox</option>" +
-              "</select>" +
-              "<label class='form-switch'><input class='question-required-input' type='checkbox'" + (question.required ? " checked" : "") + "> Obligatoria</label>" +
-            "</div>" +
-            "<div class='form-options-wrap" + (isChoice ? "" : " hidden-panel") + "'>" +
-              "<div class='form-options-list'></div>" +
-              "<button class='btn small question-add-option-btn' type='button'>+ Opción</button>" +
-            "</div>" +
-          "</div>";
-        const titleInput = card.querySelector(".question-title-input");
-        const descriptionInput = card.querySelector(".question-description-input");
-        const typeSelect = card.querySelector(".question-type-select");
-        const requiredInput = card.querySelector(".question-required-input");
-        const optionsWrap = card.querySelector(".form-options-wrap");
-        const optionsList = card.querySelector(".form-options-list");
-        const addOptionBtn = card.querySelector(".question-add-option-btn");
-        const deleteBtn = card.querySelector(".question-delete-btn");
-
-        function renderOptions() {
-          optionsList.innerHTML = "";
-          (question.options || []).forEach(function (option, optionIndex) {
-            const row = document.createElement("div");
-            row.className = "form-option-row";
-            row.innerHTML =
-              "<input class='search question-option-input' type='text' value='" + escapeHtml(option || "") + "'>" +
-              "<button class='form-icon-btn danger question-remove-option-btn' type='button' title='Quitar opción'>" + trazo("close") + "</button>";
-            const optionInput = row.querySelector(".question-option-input");
-            const removeOptionBtn = row.querySelector(".question-remove-option-btn");
-            optionInput.disabled = !editing;
-            removeOptionBtn.disabled = !editing;
-            optionInput.addEventListener("input", function () {
-              question.options[optionIndex] = optionInput.value;
-              markFormDirty();
-            });
-            removeOptionBtn.addEventListener("click", function () {
-              question.options.splice(optionIndex, 1);
-              renderFormQuestions();
-              markFormDirty();
-            });
-            optionsList.appendChild(row);
-          });
-        }
-        renderOptions();
-
-        titleInput.disabled = !editing;
-        descriptionInput.disabled = !editing;
-        typeSelect.disabled = !editing;
-        requiredInput.disabled = !editing;
-        addOptionBtn.disabled = !editing;
-        deleteBtn.disabled = !editing;
-        var titlePreview = card.querySelector(".form-question-title-preview");
-        titleInput.addEventListener("input", function () {
-          question.title = titleInput.value;
-          if (titlePreview) titlePreview.textContent = titleInput.value || "Sin título";
-          markFormDirty();
-        });
-        descriptionInput.addEventListener("input", function () {
-          question.description = descriptionInput.value;
-          markFormDirty();
-        });
-        requiredInput.addEventListener("change", function () {
-          question.required = requiredInput.checked;
-          var dot = card.querySelector(".form-question-required-dot");
-          if (dot) dot.classList.toggle("is-off", !question.required);
-          markFormDirty();
-        });
-        typeSelect.addEventListener("change", function () {
-          question.type = typeSelect.value;
-          if (question.type === "choice" || question.type === "checkbox") {
-            if (!Array.isArray(question.options) || !question.options.length) question.options = ["Opcion 1", "Opcion 2"];
-          } else {
-            question.options = [];
-          }
-          renderFormQuestions();
-          markFormDirty();
-        });
-        addOptionBtn.addEventListener("click", function () {
-          if (!Array.isArray(question.options)) question.options = [];
-          question.options.push("Nueva opcion");
-          renderFormQuestions();
-          markFormDirty();
-        });
-        deleteBtn.addEventListener("click", function () {
-          confirmarQuitarDelFormulario(question, false);
-        });
-        if (!(question.type === "choice" || question.type === "checkbox")) {
-          optionsWrap.classList.add("hidden-panel");
-        }
-        els.formQuestionsList.appendChild(card);
+      let cerrada = false;
+      const visibles = state.formItems.filter(function (item) {
+        if (isFormSectionEntry(item)) { cerrada = !!item.collapsed; return true; }
+        return !cerrada;
       });
-      updateFormToolbarMeta();
-      syncPaellaTemplateToolbar();
+      conciliar(els.formQuestionsList, visibles, function (item) { return item.localId; }, crearPregunta, pintarPregunta);
+      ponerEscrito(els.formDescriptionInput, state.formDescription || "");
+      const plantilla = isPaellaTemplateForm();
+      const cuantas = getPaellaPeopleCountFromForm();
+      document.getElementById("formPersonas").classList.toggle("hidden", !plantilla || !state.canEdit);
+      ponerTexto(document.getElementById("formPersonasNumero"), String(cuantas));
+      document.getElementById("formMenosBtn").disabled = cuantas <= 2;
+      document.getElementById("formMasBtn").disabled = cuantas >= 40;
+      document.getElementById("formPlantillaBtn").classList.toggle("hidden", plantilla || !state.canEdit || !state.formItems.length);
+      const vacio = document.getElementById("formVacio");
+      vacio.classList.toggle("hidden", !state.documentoListo || state.formItems.length > 0);
+      if (vacio.dataset.edita !== String(state.canEdit)) {
+        vacio.dataset.edita = String(state.canEdit);
+        pintarLista(document.createElement("ul"), vacio, [], { texto: "Todavía no hay preguntas", accion: state.canEdit ? { texto: "Usar las de paella", fn: aplicarPlantilla } : null });
+        if (state.formItems.length) vacio.classList.add("hidden");
+      }
       renderFormLinkedSheetMeta();
-      renderFormOutlineRail();
       renderFormResponses();
+    }
+    /** Opens a question to write in it; the others close. */
+    function abrirPregunta(item, escribir) {
+      preguntaAbierta = preguntaAbierta === item.localId ? "" : item.localId;
+      renderFormQuestions();
+      const nodo = nodoDePregunta(item);
+      if (!preguntaAbierta) { nodo.firstChild.focus({ preventScroll: true }); return; }
+      if (escribir || matchMedia("(pointer: fine)").matches) nodo.querySelector(".pregunta-titulo").focus({ preventScroll: true });
+      nodo.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }
+    /** After the open question, or at the end of the last open section. */
+    function anadirAlFormulario(item) {
+      let donde = state.formItems.length;
+      if (!isFormSectionEntry(item)) {
+        const abierta = state.formItems.findIndex(function (otro) { return otro.localId === preguntaAbierta; });
+        if (abierta >= 0) donde = abierta + 1;
+        else {
+          const secciones = state.formItems.filter(isFormSectionEntry);
+          if (secciones.length) secciones[secciones.length - 1].collapsed = false;
+        }
+      }
+      state.formItems.splice(donde, 0, item);
+      markFormDirty();
+      if (!isFormSectionEntry(item)) { abrirPregunta(item, true); return; }
+      renderFormQuestions();
+      nodoDePregunta(item).querySelector(".pregunta-titulo").focus();
+    }
+    els.formQuestionsList.addEventListener("click", function (event) {
+      const boton = event.target.closest("button");
+      const item = boton && itemDelFormulario(boton);
+      if (!item) return;
+      const hacer = boton.dataset.hacer;
+      if (hacer === "abrir") {
+        if (!isFormSectionEntry(item)) { abrirPregunta(item); return; }
+        item.collapsed = !item.collapsed;
+        renderFormQuestions();
+        const li = nodoDePregunta(item);
+        (li.classList.contains("esta-abierta") ? li.querySelector("[data-hacer='abrir'].icono") : li.firstChild).focus({ preventScroll: true });
+        return;
+      }
+      if (!state.canEdit) return;
+      if (hacer === "eliminar") { confirmarQuitarDelFormulario(item, isFormSectionEntry(item)); return; }
+      if (hacer === "obligatoria") item.required = !item.required;
+      else if (boton.dataset.tipo) {
+        item.type = boton.dataset.tipo;
+        if ((item.type === "choice" || item.type === "checkbox") && !item.options.length) item.options = ["Opción 1", "Opción 2"];
+      } else if (hacer === "quitar") item.options.splice(Array.prototype.indexOf.call(boton.closest("ul").children, boton.closest("li")), 1);
+      else if (hacer === "opcion") { ponerOpcion(item, item.options.length); return; }
+      else return;
+      renderFormQuestions();
+      markFormDirty();
+    });
+    function ponerOpcion(item, donde) {
+      let n = item.options.length + 1;
+      while (item.options.indexOf("Opción " + n) >= 0) n += 1;
+      item.options.splice(donde, 0, "Opción " + n);
+      if (document.activeElement) document.activeElement.blur(); // so every line below takes its new text
+      renderFormQuestions();
+      markFormDirty();
+      const campo = nodoDePregunta(item).querySelector(".pregunta-opciones").children[donde].children[1];
+      campo.focus();
+      campo.select();
+    }
+    els.formQuestionsList.addEventListener("input", function (event) {
+      const campo = event.target;
+      const item = itemDelFormulario(campo);
+      if (!item || !state.canEdit) return;
+      if (campo.dataset.dato) item[campo.dataset.dato] = campo.value.replace(/\n/g, " ");
+      else item.options[Array.prototype.indexOf.call(campo.closest("ul").children, campo.closest("li"))] = campo.value;
+      if (campo.dataset.dato === "title") ponerTexto(nodoDePregunta(item).querySelector(".pregunta-nombre"), item.title || "Pregunta");
+      markFormDirty();
+    });
+    els.formQuestionsList.addEventListener("keydown", function (event) {
+      const campo = event.target;
+      const item = itemDelFormulario(campo);
+      if (event.isComposing || !item) return;
+      if (event.key === "Enter" && campo.matches("textarea")) event.preventDefault();
+      if (event.key === "Enter" && campo.matches(".pregunta-opciones input")) { event.preventDefault(); ponerOpcion(item, Array.prototype.indexOf.call(campo.closest("ul").children, campo.closest("li")) + 1); }
+      if (event.key === "Escape" && preguntaAbierta === item.localId) { event.stopPropagation(); abrirPregunta(item); }
+    });
+    /* What people have answered, one line each; the line opens to show the rest. */
+    function respuestasDe(respuesta) {
+      const answers = respuesta.answers || {};
+      const lineas = [];
+      const poner = function (id, titulo) {
+        const valores = parseFormAnswerList(answers[id]);
+        if (valores.length) lineas.push([titulo, valores.join(", ")]);
+        delete faltan[id];
+      };
+      const faltan = Object.assign({}, answers);
+      state.formItems.forEach(function (item) {
+        if (item.questionId) poner(item.questionId, item.title);
+        const grupo = item.crudo && item.crudo.questionGroupItem;
+        if (grupo) (grupo.questions || []).forEach(function (q) { poner(q.questionId, item.title + ", " + ((q.rowQuestion || {}).title || "")); });
+      });
+      Object.keys(faltan).forEach(function (id) { poner(id, "Pregunta eliminada"); });
+      return lineas;
+    }
+    function renderFormResponses() {
+      const cuando = function (r) { return Date.parse(r.lastSubmittedTime || r.createTime || "") || 0; };
+      const respuestas = state.formResponses.slice().sort(function (a, b) { return cuando(b) - cuando(a); });
+      const titulares = {};
+      state.formItems.forEach(function (item) { titulares[getPaellaTemplateItemKey(item)] = item.questionId; });
+      conciliar(document.getElementById("formRespuestas"), respuestas, function (r) { return r.responseId; }, function () {
+        const li = document.createElement("li");
+        li.innerHTML = "<details class='respuesta'><summary><span class='avatar' aria-hidden='true'></span><span class='fila-textos'><strong class='fila-nombre'></strong><span class='fila-detalle'></span></span><span class='datos'></span>" + trazo("keyboard_arrow_down") + "</summary><dl></dl></details>";
+        return li;
+      }, function (li, r) {
+        const lineas = respuestasDe(r);
+        const de = function (clave) { return parseFormAnswerList((r.answers || {})[titulares[clave]])[0] || ""; };
+        const nombre = toDisplayTitleCase(de("q:responsable:nombre")) || r.respondentEmail || (lineas[0] || ["", "Sin contestar"])[1];
+        const personas = Object.keys(titulares).filter(function (k) { return /^(q:responsable:nombre|q:attendee:\d\d:nombre)/.test(k) && de(k); }).length;
+        ponerAvatar(li.querySelector(".avatar"), nombre);
+        ponerTexto(li.querySelector(".fila-nombre"), nombre);
+        ponerTexto(li.querySelector(".fila-detalle"), cuando(r) ? new Date(cuando(r)).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+        ponerHtml(li.querySelector(".datos"), personas ? dato("group", String(personas), cuantos(personas, "persona", "personas")) : "");
+        ponerHtml(li.querySelector("dl"), lineas.map(function (l) { return "<div><dt>" + escapeHtml(l[0]) + "</dt><dd>" + escapeHtml(l[1]) + "</dd></div>"; }).join(""));
+      });
+      const vacio = document.getElementById("formSinRespuestas");
+      vacio.classList.toggle("hidden", respuestas.length > 0);
+      if (!respuestas.length && !vacio.firstChild) {
+        pintarLista(document.createElement("ul"), vacio, [], { texto: "Todavía no ha contestado nadie", accion: { texto: "Copiar el enlace", fn: function () { copiarInscripcion(formularioAbierto()); } } });
+      }
+    }
+    function formularioAbierto() { return { id: state.formId, name: currentTitle(), mimeType: DRIVE_FORM_MIME }; }
+    function setFormPanelView(view) {
+      const antes = state.formPanelView;
+      state.formPanelView = view === "responses" || view === "settings" ? view : "main";
+      [["main", els.formViewMainBtn, "formPanelMain"], ["responses", els.formViewResponsesBtn, "formPanelResponses"], ["settings", els.formViewSettingsBtn, "formPanelSettings"]].forEach(function (p) {
+        const puesta = p[0] === state.formPanelView;
+        const panel = document.getElementById(p[2]);
+        p[1].classList.toggle("active", puesta);
+        p[1].setAttribute("aria-selected", puesta ? "true" : "false");
+        panel.classList.toggle("hidden-panel", !puesta);
+        if (puesta && antes !== state.formPanelView) { els.formEditor.scrollTop = 0; triggerPanelEnter(panel, "is-tab-fading", 240); }
+      });
+      window.syncMercadoTopNav();
+    }
+    /* The sheet where the answers go. */
+    function renderFormLinkedSheetMeta() {
+      const zona = document.getElementById("formPanelSettings");
+      const id = state.formLinkedSheetId;
+      const edita = state.canEdit && hasNativeFormLinker();
+      ponerHtml(zona, id
+        ? "<button type='button' class='ajuste' data-hacer='abrir'>" + trazo("table_chart") + "<span class='ajuste-titulo'>" + escapeHtml(state.formLinkedSheetName || "Hoja de respuestas") + "</span><span class='ajuste-valor'>" + trazo("chevron_right") + "</span></button>" +
+          (edita ? "<button type='button' class='ajuste es-peligro' data-hacer='separar'>" + trazo("link_off") + "<span class='ajuste-titulo'>Separar</span></button>" : "")
+        : "<div class='vacio'>" + trazo("link_off", "vacio-icono") + "<p class='vacio-titulo'>Sin hoja</p><p>Lo que contesten no llega a ningún grupo.</p>" +
+          (edita ? "<div class='vacio-botones'><button type='button' class='btn primary' data-hacer='crear'>" + trazo("add") + "Crear hoja</button><button type='button' class='btn' data-hacer='elegir'>" + trazo("link") + "Elegir una</button></div>" : "") + "</div>");
+    }
+    document.getElementById("formPanelSettings").addEventListener("click", function (event) {
+      const boton = event.target.closest("[data-hacer]");
+      if (boton) ({ abrir: abrirHojaDelFormulario, separar: separarHojaDelFormulario, crear: crearHojaDelFormulario, elegir: elegirHojaDelFormulario })[boton.dataset.hacer]();
+    });
+    function abrirHojaDelFormulario() { return openSpreadsheet({ id: state.formLinkedSheetId, name: state.formLinkedSheetName || "Respuestas" }); }
+    function separarHojaDelFormulario() { separarDelFormulario({ id: state.formLinkedSheetId, name: state.formLinkedSheetName || "la hoja" }, Object.assign(formularioAbierto(), { appProperties: {} })); }
+    async function unirHojaAlFormulario(formId, hoja) {
+      await linkFormToSheetNatively(formId, hoja.id);
+      if (formId === state.formId) {
+        state.formLinkedSheetId = hoja.id;
+        state.formLinkedSheetName = hoja.name || "";
+        renderFormLinkedSheetMeta();
+      }
+      aplicarEnListas(formId, { appProperties: { [FORM_LINKED_SHEET_KEY]: hoja.id } });
+      refreshVisibleDriveCollections();
+      avisar("Las respuestas llegarán a «" + hoja.name + "».");
+    }
+    function crearHojaDelFormulario() {
+      const formId = state.formId, folderId = currentFormFolderId(), intento = nuevoIntento();
+      abrirFormulario({
+        titulo: "Crear hoja",
+        campos: [{ clave: "nombre", etiqueta: "Nombre", valor: currentTitle() + " (Respuestas)", obligatorio: true, entero: true, falta: "Ponle un nombre." }],
+        confirmar: "Crear",
+        alEnviar: async function (v) { await unirHojaAlFormulario(formId, await createSpreadsheetFile({ name: normalizeDriveItemName(v.nombre, "Respuestas"), folderId: folderId, intento: intento })); }
+      });
+    }
+    let buscandoHojas = false;
+    async function elegirHojaDelFormulario() {
+      if (buscandoHojas) return;
+      buscandoHojas = true;
+      const formId = state.formId;
+      try {
+        const hojas = await fetchLinkedSheetOptions(currentFormFolderId());
+        if (formId !== state.formId) return;
+        if (!hojas.length) { avisar("No hay ninguna hoja en esta carpeta.", { accion: { texto: "Crear una", fn: crearHojaDelFormulario } }); return; }
+        abrirFormulario({
+          titulo: "Elegir hoja",
+          campos: [{ clave: "hoja", etiqueta: "Hoja", entero: true, opciones: hojas.map(function (h) { return [h.id, h.name]; }), valor: hojas[0].id }],
+          confirmar: "Unir",
+          alEnviar: function (v) { return unirHojaAlFormulario(formId, hojas.find(function (h) { return h.id === v.hoja; })); }
+        });
+      } catch (err) { avisar("No se han podido ver las hojas. " + messageFromError(err, ""), { tono: "error", accion: { texto: "Reintentar", fn: elegirHojaDelFormulario } }); }
+      finally { buscandoHojas = false; }
     }
     let lastActiveEditorSurfaceKey = "";
     function syncEditorSurface() {
@@ -10657,12 +9572,10 @@
       }
       document.querySelector(".sheet-pages").classList.toggle("hidden", cual !== "table" || (getVisibleSpreadsheetSheets().length < 2 && !state.canEdit));
       els.sheetTabs.classList.toggle("hidden", getVisibleSpreadsheetSheets().length < 2);
-      els.formToolbar.classList.toggle("hidden-panel", cual !== "form");
       document.getElementById("formViewSwitch").classList.toggle("hidden-panel", !isFormDocumentActive());
       if (cual === "form") {
-        els.formDescriptionInput.value = state.formDescription || "";
         renderFormQuestions();
-        setFormPanelView(state.formPanelView || "main");
+        setFormPanelView(state.formPanelView);
       }
       syncViewTabs();
     }
@@ -10690,27 +9603,6 @@
         return data.files || [];
       });
     }
-    function openFormLinkModal() {
-      if (!state.formId) return;
-      setFormLinkStatus("", "");
-      els.formLinkModalTargetMeta.textContent = currentFormFolderLabel();
-      els.formLinkModal.classList.add("visible");
-      setBusy(els.formLinkModalCard, true);
-      fetchLinkedSheetOptions(currentFormFolderId()).then(function (items) {
-        renderFormLinkOptions(items.filter(function (item) { return item.id !== state.formId; }));
-      }).catch(function (err) {
-        console.error(err);
-        renderFormLinkOptions([]);
-        setFormLinkStatus(messageFromError(err, "No se han podido cargar las hojas"), "error");
-      }).finally(function () {
-        setBusy(els.formLinkModalCard, false);
-      });
-    }
-    function closeFormLinkModal() {
-      els.formLinkModal.classList.remove("visible");
-      setBusy(els.formLinkModalCard, false);
-      setFormLinkStatus("", "");
-    }
     function setFormLinkMirror(formId, linkedSheetId) {
       const targetFormId = String(formId || state.formId || "").trim();
       if (!targetFormId) return Promise.resolve(false);
@@ -10727,9 +9619,6 @@
       ).then(function () {
         return true;
       });
-    }
-    function persistFormLinkMeta() {
-      return setFormLinkMirror(state.formId, state.formLinkedSheetId);
     }
     function hasNativeFormLinker() {
       return !!currentLinkerDeploymentId();
@@ -10788,83 +9677,6 @@
     }
     function syncFormResponsesToSheet() {
       return Promise.resolve(false);
-    }
-    function renderFormLinkOptions(items) {
-      els.formLinkModalList.innerHTML = "";
-      els.formLinkModalEmpty.classList.toggle("hidden", (items || []).length !== 0);
-      (items || []).forEach(function (item) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "picker-item";
-        btn.disabled = !hasNativeFormLinker();
-        btn.innerHTML =
-          "<div class='picker-main'>" +
-            "<div class='picker-title'>" + escapeHtml(item.name || "Spreadsheet") + "</div>" +
-            "<div class='picker-subtitle'>" + escapeHtml(item.id) + "</div>" +
-          "</div>";
-        btn.addEventListener("click", function () {
-          if (!hasNativeFormLinker()) {
-            setFormLinkStatus("Falta configurar el Apps Script de vinculacion nativa.", "error");
-            return;
-          }
-          setBusy(els.formLinkModalCard, true);
-          setFormLinkStatus("", "");
-          linkFormToSheetNatively(state.formId, item.id).then(function () {
-            state.formLinkedSheetId = item.id;
-            state.formLinkedSheetName = item.name || "";
-            closeFormLinkModal();
-            renderFormLinkedSheetMeta();
-            return refreshVisibleDriveCollections();
-          }).then(function () {
-            setFormSyncStatus("Spreadsheet vinculada de forma nativa", "good");
-          }).catch(function (err) {
-            console.error(err);
-            setFormLinkStatus(messageFromError(err, "No se ha podido crear el vinculo nativo"), "error");
-          }).finally(function () {
-            setBusy(els.formLinkModalCard, false);
-          });
-        });
-        els.formLinkModalList.appendChild(btn);
-      });
-    }
-    function createLinkedSheetForForm() {
-      if (!state.formId) return Promise.resolve(null);
-      if (!hasNativeFormLinker()) {
-        setFormSyncStatus("Falta configurar el Apps Script de vinculacion nativa.", "error");
-        return Promise.resolve(null);
-      }
-      const folderId = currentFormFolderId();
-      const folderStack = state.activePaellaStack && state.activePaellaStack.length
-        ? cloneFolderStack(state.activePaellaStack)
-        : cloneFolderStack(state.folderStack);
-      const name = normalizeDriveItemName(state.formTitle || "Formulario", "Formulario") + " respuestas";
-      setBusy(els.editorShell, true);
-      setFormSyncStatus("Creando hoja vinculada...", "");
-      return createSpreadsheetFile({
-        name: name,
-        folderId: folderId,
-        folderStack: folderStack
-      }).then(function (file) {
-        return linkFormToSheetNatively(state.formId, file.id).then(function () {
-          state.formLinkedSheetId = file.id;
-          state.formLinkedSheetName = file.name || name;
-          renderFormLinkedSheetMeta();
-          return refreshVisibleDriveCollections().then(function () {
-            setFormSyncStatus("Hoja vinculada nativamente", "good");
-            return file;
-          });
-        }).catch(function (err) {
-          console.error(err);
-          setFormSyncStatus(messageFromError(err, "La hoja se ha creado pero Google no ha confirmado el vinculo nativo"), "error");
-          return null;
-        });
-      }).catch(function (err) {
-        console.error(err);
-        setFormSyncStatus(messageFromError(err, "No se ha podido crear la hoja vinculada"), "error");
-        return null;
-      }).finally(function () {
-        setBusy(els.editorShell, false);
-      });
     }
     function unlinkSpreadsheetFromForm(formItem) {
       if (!formItem || !formItem.id) return Promise.resolve(false);
@@ -11187,7 +9999,7 @@
         formId: esForm ? item.id : "", formTitle: esForm ? item.name || "Formulario" : "", savedFormTitle: esForm ? item.name || "Formulario" : "",
         formDescription: "", savedFormDescription: "", formItems: [], formResponses: [], formLinkedSheetId: "", formLinkedSheetName: "",
         formResponderUri: "", formSupportsPublishing: false, formIsPublished: true, formIsAcceptingResponses: true,
-        loadedFormTitle: "", loadedFormDescription: "", loadedFormItems: [], formDirty: false, _loadedFormItemIds: [],
+        loadedFormTitle: "", loadedFormDescription: "", loadedFormItems: [], formDirty: false, formTituloPendiente: false, formRevisionId: "",
         spreadsheetId: tipo === "sheet" ? item.id : "", spreadsheetTitle: tipo === "sheet" ? item.name || "Hoja" : "", savedSpreadsheetTitle: tipo === "sheet" ? item.name || "Hoja" : "",
         ticketDesign: null, entradasParentFolderId: null, ticketDesignSession: null,
         spreadsheetSheets: [], currentSheetTitle: "", sheetWindow: {}, sheetGroupsModel: null, grupoAbierto: "",
@@ -11209,7 +10021,7 @@
       els.sheetGrid.innerHTML = "";
       els.sheetGroupsList.innerHTML = "";
       renderPresenceAvatars([]);
-      setFormSyncStatus("", "");
+      preguntaAbierta = "";
     }
     /** Saves what is pending before leaving. false: the person prefers to stay. */
     async function guardarAntesDeSalir() {
@@ -11663,89 +10475,72 @@
         return true;
       });
     }
-    function persistFormTitle() {
-      const nextTitle = currentTitle();
-      if (!state.titleDirty || !state.formId) return Promise.resolve(false);
-      return fetchJson(
-        "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(state.formId) +
-        "?supportsAllDrives=true&fields=id,name",
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: nextTitle })
-        }
-      ).then(function (file) {
-        state.formTitle = file.name || nextTitle;
-        state.savedFormTitle = state.formTitle;
-        state.lastKnownFileName = state.formTitle;
-        state.titleDirty = false;
-        syncEditorTitle();
-        updateDriveItemTitle(state.formTitle);
-        return true;
+    async function persistFormTitle() {
+      const titulo = currentTitle();
+      if (!state.titleDirty || !state.formId) return;
+      const file = await fetchJson("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(state.formId) + "?supportsAllDrives=true&fields=id,name", {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: titulo })
       });
+      state.savedFormTitle = state.loadedFormTitle = state.lastKnownFileName = file.name || titulo;
+      state.titleDirty = currentTitle() !== state.savedFormTitle; // Somebody may have kept typing.
+      updateDriveItemTitle(state.savedFormTitle);
     }
-    function saveFormDrafts() {
-      if (!state.formId || !state.formDirty) return Promise.resolve(false);
-      const currentItemIds = new Set(state.formItems.map(function (question) { return question.itemId; }).filter(Boolean));
-      const requests = [{
-        updateFormInfo: {
-          info: {
-            title: currentTitle(),
-            description: state.formDescription || ""
-          },
-          updateMask: "title,description"
+    /** Only what has changed since the form was read, in the order Google applies it. */
+    function peticionesDeFormulario() {
+      const requests = [], creados = [], info = {};
+      if (state.formTituloPendiente) info.title = currentTitle();
+      if (state.formDescription !== state.loadedFormDescription) info.description = state.formDescription;
+      if (Object.keys(info).length) requests.push({ updateFormInfo: { info: info, updateMask: Object.keys(info).join(",") } });
+      const antes = new Map(state.loadedFormItems.map(function (item) { return [item.itemId, item]; }));
+      const quedan = new Set(state.formItems.map(function (item) { return item.itemId; }).filter(Boolean));
+      const orden = state.loadedFormItems.map(function (item) { return item.itemId; });
+      for (let i = orden.length - 1; i >= 0; i -= 1) {
+        if (quedan.has(orden[i])) continue;
+        requests.push({ deleteItem: { location: { index: i } } });
+        orden.splice(i, 1);
+      }
+      state.formItems.forEach(function (item, i) {
+        const lugar = { index: i };
+        if (!antes.has(item.itemId)) {
+          creados.push({ peticion: requests.length, localId: item.localId });
+          requests.push({ createItem: { item: buildFormsItemFromLocal(item), location: lugar } });
+          orden.splice(i, 0, item.itemId);
+          return;
         }
-      }];
-      (state._loadedFormItemIds || []).map(function (itemId, index) {
-        return { itemId: itemId, index: index };
-      }).filter(function (entry) {
-        return !currentItemIds.has(entry.itemId);
-      }).sort(function (a, b) {
-        return b.index - a.index;
-      }).forEach(function (entry) {
-        requests.push({
-          deleteItem: {
-            location: { index: entry.index }
-          }
+        const estaba = orden.indexOf(item.itemId);
+        if (estaba !== i) {
+          requests.push({ moveItem: { originalLocation: { index: estaba }, newLocation: lugar } });
+          orden.splice(i, 0, orden.splice(estaba, 1)[0]);
+        }
+        if (formItemSignature(antes.get(item.itemId)) !== formItemSignature(item)) requests.push({ updateItem: { item: buildFormsItemFromLocal(item), location: lugar, updateMask: item.type === "otro" ? "title,description" + (item.questionId ? ",questionItem.question.required" : "") : "*" } });
+      });
+      return { requests: requests, creados: creados };
+    }
+    async function saveFormDrafts() {
+      const documento = state.formId;
+      const enviado = { titulo: currentTitle(), descripcion: state.formDescription, items: cloneFormItemList(state.formItems) };
+      const cambios = peticionesDeFormulario();
+      if (cambios.requests.length) {
+        const hecho = await fetchJson("https://forms.googleapis.com/v1/forms/" + encodeURIComponent(documento) + ":batchUpdate", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ requests: cambios.requests, writeControl: state.formRevisionId ? { requiredRevisionId: state.formRevisionId } : undefined })
         });
-      });
-      state.formItems.forEach(function (question, index) {
-        const item = buildFormsItemFromLocal(question);
-        if (question.itemId) {
-          requests.push({
-            updateItem: {
-              item: item,
-              location: { index: index },
-              updateMask: "*"
-            }
+        if (documento !== state.formId) return;
+        cambios.creados.forEach(function (creado) {
+          const nuevo = (hecho.replies[creado.peticion] || {}).createItem || {};
+          [enviado.items, state.formItems].forEach(function (lista) {
+            const item = lista.find(function (i) { return i.localId === creado.localId; });
+            if (item) Object.assign(item, { itemId: nuevo.itemId, questionId: (nuevo.questionId || [])[0] || "" });
           });
-        } else {
-          requests.push({
-            createItem: {
-              item: item,
-              location: { index: index }
-            }
-          });
-        }
-      });
-      return fetchJson(
-        "https://forms.googleapis.com/v1/forms/" + encodeURIComponent(state.formId) + ":batchUpdate",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ requests: requests })
-        }
-      ).then(function () {
-        state.savedFormDescription = state.formDescription || "";
-        state.formDirty = false;
-        return loadFormMeta(state.formId, {
-          preserveDirtyTitle: false,
-          preserveDirtyForm: false,
-          skipApplyMode: true
-        }).then(function () {
-          return true;
         });
-      });
+        enviado.items.forEach(function (item) { item.crudo = buildFormsItemFromLocal(item); });
+        state.formRevisionId = (hecho.writeControl || {}).requiredRevisionId || "";
+      }
+      // Whatever was typed meanwhile is still pending.
+      state.loadedFormItems = enviado.items;
+      state.loadedFormDescription = enviado.descripcion;
+      if (currentTitle() === enviado.titulo) state.formTituloPendiente = false;
+      state.formDirty = state.formDescription !== enviado.descripcion || !areFormItemsEquivalent(state.formItems, enviado.items);
     }
     /* ─── SAVING ───────────────────────────────────────────────────────── */
     function sheetPayloads(title) {
@@ -11970,14 +10765,25 @@
       }
     }
     async function savePendingForm() {
-      const meta = await fetchFormDocumentMeta(state.formId);
-      if (meta && meta.file && meta.file.appProperties) updatePresenceFromProps(meta.file.appProperties);
-      if (shouldApplyRemoteMeta(meta && meta.file)) await rebaseFormDraftWithRemoteMeta(meta);
-      if (!hasPendingChanges()) return;
-      await persistFormTitle();
-      await saveFormDrafts();
-      await persistFormLinkMeta();
-      updateKnownDriveMeta(await fetchJson(spreadsheetFileMetaUrl()));
+      const documento = state.formId;
+      for (let intento = 0; ; intento += 1) {
+        const meta = await fetchFormDocumentMeta(documento);
+        if (documento !== state.formId) return;
+        if (meta.file.appProperties) updatePresenceFromProps(meta.file.appProperties);
+        if (!state.formRevisionId || meta.form.revisionId !== state.formRevisionId || shouldApplyRemoteMeta(meta.file)) await rebaseFormDraftWithRemoteMeta(meta);
+        if (!hasPendingChanges()) return;
+        try {
+          await persistFormTitle();
+          await saveFormDrafts();
+          break;
+        } catch (err) {
+          // Somebody has saved in between: read it, put both together and try again.
+          if (err.status !== 400 || intento >= 3) throw err;
+          const ahora = await fetchJson("https://forms.googleapis.com/v1/forms/" + encodeURIComponent(documento) + "?fields=revisionId");
+          if (ahora.revisionId === state.formRevisionId) throw err;
+        }
+      }
+      if (documento === state.formId) updateKnownDriveMeta(await fetchJson(spreadsheetFileMetaUrl()));
     }
     async function savePendingSheets() {
       if (state.titleDirty) await persistSpreadsheetTitle();
@@ -13042,90 +11848,17 @@
       state.formDescription = els.formDescriptionInput.value;
       markFormDirty();
     });
-    els.formApplyTemplateBtn.addEventListener("click", function () {
-      applyPaellaTemplateSelection().catch(function (err) {
-        console.error(err);
-        setFormSyncStatus(messageFromError(err, "No se ha podido aplicar la plantilla."), "error");
-      });
-    });
-    els.formResizeTemplateBtn.addEventListener("click", function () {
-      resizePaellaTemplatePeople();
-    });
-    els.formTemplatePeopleInput.addEventListener("change", function () {
-      if (isPaellaTemplateForm()) resizePaellaTemplatePeople();
-    });
-    els.formTemplatePeopleInput.addEventListener("keydown", function (event) {
-      if (event.key !== "Enter") return;
-      event.preventDefault();
-      resizePaellaTemplatePeople();
-    });
-    if (els.formPeopleMinusBtn) {
-      els.formPeopleMinusBtn.addEventListener("click", function () {
-        var current = sanitizePaellaPeopleCount(els.formTemplatePeopleInput.value);
-        if (current <= 2) return;
-        els.formTemplatePeopleInput.value = String(current - 1);
-        resizePaellaTemplatePeople();
-      });
-    }
-    if (els.formPeoplePlusBtn) {
-      els.formPeoplePlusBtn.addEventListener("click", function () {
-        var current = sanitizePaellaPeopleCount(els.formTemplatePeopleInput.value);
-        if (current >= 40) return;
-        els.formTemplatePeopleInput.value = String(current + 1);
-        resizePaellaTemplatePeople();
-      });
-    }
-    els.formAddSectionBtn.addEventListener("click", function () {
-      state.formItems.push(createLocalFormSection());
-      renderFormQuestions();
-      markFormDirty();
-    });
-    els.formCopyLinkBtn.addEventListener("click", function () {
-      copyFormShareLink();
-    });
-    els.formAddQuestionBtn.addEventListener("click", function () {
-      state.formItems.push(createLocalFormQuestion("short"));
-      renderFormQuestions();
-      markFormDirty();
-    });
-    els.formLinkSheetBtn.addEventListener("click", function () {
-      openFormLinkModal();
-    });
-    els.formViewMainBtn.addEventListener("click", function () {
-      setFormPanelView("main");
-    });
-    els.formViewResponsesBtn.addEventListener("click", function () {
-      setFormPanelView("responses");
-    });
-    els.formViewSettingsBtn.addEventListener("click", function () {
-      setFormPanelView("settings");
-    });
-    els.formCreateLinkedSheetBtn.addEventListener("click", function () {
-      createLinkedSheetForForm();
-    });
-    els.formUnlinkSheetBtn.addEventListener("click", function (event) {
-      event.preventDefault();
-      if (!hasNativeFormLinker()) {
-        setFormSyncStatus("Falta configurar el Apps Script de vinculacion nativa.", "error");
-        return;
-      }
-      unlinkFormFromSheetNatively(state.formId).then(function () {
-        state.formLinkedSheetId = "";
-        state.formLinkedSheetName = "";
-        renderFormLinkedSheetMeta();
-        return refreshVisibleDriveCollections();
-      }).then(function () {
-        setFormSyncStatus("Vinculo nativo eliminado", "good");
-      }).catch(function (err) {
-        console.error(err);
-        setFormSyncStatus(messageFromError(err, "No se ha podido quitar el vínculo"), "error");
-      });
-    });
-    els.formLinkModalCloseBtn.addEventListener("click", closeFormLinkModal);
-    els.formLinkModalCancelBtn.addEventListener("click", closeFormLinkModal);
-    els.formLinkModal.addEventListener("click", function (event) {
-      if (event.target === els.formLinkModal) closeFormLinkModal();
-    });
+    document.getElementById("formTituloInput").addEventListener("keydown", function (event) { if (event.key === "Enter" && !event.isComposing) event.preventDefault(); });
+    document.getElementById("formMenosBtn").addEventListener("click", function () { cambiarPersonasDelFormulario(getPaellaPeopleCountFromForm() - 1); });
+    document.getElementById("formMasBtn").addEventListener("click", function () { cambiarPersonasDelFormulario(getPaellaPeopleCountFromForm() + 1); });
+    document.getElementById("formPlantillaBtn").addEventListener("click", aplicarPlantilla);
+    document.getElementById("formCopiarBtn").addEventListener("click", function () { copiarInscripcion(formularioAbierto()); });
+    document.getElementById("formVerBtn").addEventListener("click", function () { verInscripcion(formularioAbierto()); });
+    document.getElementById("formAddSectionBtn").addEventListener("click", function () { anadirAlFormulario(createLocalFormSection()); });
+    document.getElementById("formAddQuestionBtn").addEventListener("click", function () { anadirAlFormulario(createLocalFormQuestion("short")); });
+    els.formViewMainBtn.addEventListener("click", function () { setFormPanelView("main"); });
+    els.formViewResponsesBtn.addEventListener("click", function () { setFormPanelView("responses"); });
+    els.formViewSettingsBtn.addEventListener("click", function () { setFormPanelView("settings"); });
     els.presenceAvatars.addEventListener("click", function (event) {
       event.stopPropagation();
       if (!state.presenceUsers || !state.presenceUsers.length) {
@@ -13176,7 +11909,6 @@
         closePresencePopup();
         closeMoveModal();
         closeShareModal();
-        closeFormLinkModal();
       }
     });
     window.addEventListener("resize", function () {

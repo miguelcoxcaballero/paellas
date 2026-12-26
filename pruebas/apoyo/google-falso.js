@@ -638,7 +638,7 @@ class GoogleFalso {
       });
       form.revisionId = String(Number(form.revisionId) + 1);
       this.tocar(m[1]);
-      return { replies, form: this.vistaForm(m[1]) };
+      return { replies, writeControl: { requiredRevisionId: form.revisionId } };
     }
     throw new ErrorGoogle(501, "Forms falso: " + metodo + " " + camino);
   }
