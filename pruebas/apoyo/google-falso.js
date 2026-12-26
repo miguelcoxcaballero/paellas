@@ -312,7 +312,8 @@ class GoogleFalso {
         if (/modifiedTime desc/.test(orden)) return b.modifiedTime.localeCompare(a.modifiedTime);
         return a.name.localeCompare(b.name, "es", { numeric: true });
       });
-      return { files: lista.slice(0, Number(url.searchParams.get("pageSize")) || 100) };
+      const desde = Number(url.searchParams.get("pageToken") || 0), hasta = desde + Math.min(this.porPagina || 1000, Number(url.searchParams.get("pageSize")) || 100);
+      return Object.assign({ files: lista.slice(desde, hasta) }, hasta < lista.length ? { nextPageToken: String(hasta) } : {});
     }
     if (resto === "" && metodo === "POST") {
       const d = json();

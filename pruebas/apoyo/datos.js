@@ -43,6 +43,17 @@ const GRUPOS = [
   { fecha: "05/03/2027 18:30:27", personas: ["Rubén Esteve Calvo", "Marta Quiles Bernal", "Iker Sempere Olmos", "Gala Torres Amat", "Nil Giner Baeza", "Aina Lluch Morant", "Saúl Peris Donat"], fuego: FUEGO.torra }
 ];
 
+/** Grupos de relleno, con algún nombre larguísimo, para ver la aplicación llena. */
+function muchosGrupos(cuantos) {
+  const NOMBRES = ["Aitana", "Bernat", "Candela", "Dídac", "Elvira", "Ferran", "María del Consuelo Inmaculada", "Gonzalo"];
+  const APELLIDOS = ["Arnau", "Benlloch", "Cebrián", "Doménech", "Escrivà de Romaní y Fernández de Córdoba", "Fuster", "Garrigues"];
+  const nombre = (n) => NOMBRES[n % 8] + " " + APELLIDOS[n % 7] + " " + APELLIDOS[(n * 3 + 1) % 7];
+  return Array.from({ length: cuantos }, (_, i) => ({
+    fecha: "06/03/2027 10:" + num(i % 60) + ":00", personas: Array.from({ length: 1 + i % MAX }, (__, k) => nombre(i * 5 + k * 11)),
+    fuego: Object.values(FUEGO)[i % 4], concurso: i % 3 === 0, pago: ["Pagado", "Pendiente de pago", "Parcial", ""][i % 4], importe: i % 4 === 3 ? undefined : (1 + i % MAX) * 12
+  }));
+}
+
 function preguntas() {
   const p = [{ seccion: true, titulo: "Responsable" }];
   const abierta = (titulo) => p.push({ titulo, obligatoria: true });
@@ -59,7 +70,7 @@ function preguntas() {
   return p;
 }
 
-/** Tres paellas de una delegación: una a medias, una cerrada y una vacía. */
+/** Tres paellas de una delegación: una a medias, una cerrada y una vacía. Con { grupos: 60 }, la primera llega a 60 grupos. */
 function crearDelegacion(opciones = {}) {
   serie = 0;
   const g = new GoogleFalso(opciones);
@@ -76,7 +87,7 @@ function crearDelegacion(opciones = {}) {
 
   const cab = cabecera(true);
   const hoja = g.crearHoja("ana", "Inscripción primavera (Respuestas)", primavera.id, {
-    "Respuestas de formulario 1": [cab].concat(GRUPOS.map((x) => fila(cab, x)))
+    "Respuestas de formulario 1": [cab].concat(GRUPOS.concat(muchosGrupos(Math.max(0, (opciones.grupos || 0) - GRUPOS.length))).map((x) => fila(cab, x)))
   }, { modifiedTime: "2027-03-05T18:31:00.000Z" });
   const form = g.crearFormulario("ana", "Inscripción primavera", primavera.id, preguntas(), { appProperties: { paellasLinkedSheetId: hoja.id } });
   const f = g.formularios.get(form.id);
