@@ -4473,13 +4473,13 @@
       });
       const lector = function (p) { return (p.type || "user") === "user" && p.role === "reader"; };
       const suyos = propios.filter(function (p) { return lector(p) && String(p.emailAddress || "").toLowerCase() === email; });
-      if (propios.length === 1 && !suyos.length && lector(propios[0])) return { anterior: propios[0] };
+      if (propios.length === 1 && !suyos.length && lector(propios[0])) return { anterior: propios[0], permisos };
       if (propios.length !== suyos.length) throw errorGoogle("El PDF de esta entrada está compartido con más gente. Revisa su acceso en Drive.", { revisarEntrada: true });
-      return { suyo: suyos[0] };
+      return { suyo: suyos[0], permisos };
     }
     async function buscarPdfsEntrada(carpeta, codigo) {
       const query = encodeURIComponent("'" + carpeta + "' in parents and trashed=false and appProperties has { key='paellasEntrada' and value='" + codigo + "' }");
-      const datos = await fetchJson("https://www.googleapis.com/drive/v3/files?q=" + query + "&fields=nextPageToken,incompleteSearch,files(id,mimeType,createdTime,headRevisionId)&supportsAllDrives=true&includeItemsFromAllDrives=true");
+      const datos = await fetchJson("https://www.googleapis.com/drive/v3/files?q=" + query + "&fields=nextPageToken,incompleteSearch,files(id,mimeType,createdTime,headRevisionId,driveId)&supportsAllDrives=true&includeItemsFromAllDrives=true");
       if (!Array.isArray(datos.files) || datos.incompleteSearch || datos.nextPageToken || datos.files.some(f => !f.id || f.mimeType !== "application/pdf" || !Number.isFinite(Date.parse(f.createdTime)))) {
         throw errorGoogle("No se ha podido buscar el PDF de esta entrada.", { revisarEntrada: true });
       }
@@ -4508,6 +4508,26 @@
       }
       throw errorGoogle("Otro dispositivo está preparando esta entrada.", { otroEnvio: true });
     }
+    // En un reenvío puede seguir llegando el mismo id aunque ya no sea el mismo PDF.
+    async function comprobarPdfExistente(archivo, carpeta, codigo, esperados, unidad) {
+      const ruta = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(archivo.id);
+      // Mi unidad incluye los permisos en la misma respuesta. En una unidad compartida se piden aparte.
+      const [f, lista] = await Promise.all([
+        fetchJson(ruta + "?supportsAllDrives=true&fields=id,headRevisionId,mimeType,parents,trashed,appProperties,capabilities(canEdit,canShare),permissions(id,type,role,emailAddress,deleted)"),
+        unidad && permisosEntrada(archivo.id)
+      ]);
+      const permisos = lista || (f.permissions?.length ? f.permissions.filter(p => !p.deleted) : await permisosEntrada(archivo.id));
+      const anteriores = new Map(esperados.map(p => [p.id, p]));
+      const mismoAcceso = permisos.length === anteriores.size && permisos.every(p => {
+        const a = anteriores.get(p.id);
+        return a && a.type === p.type && a.role === p.role && a.emailAddress === p.emailAddress;
+      });
+      if (!archivo.headRevisionId || f.id !== archivo.id || f.headRevisionId !== archivo.headRevisionId ||
+          f.mimeType !== "application/pdf" || f.trashed || !f.parents?.includes(carpeta) || f.appProperties?.paellasEntrada !== codigo ||
+          !f.capabilities?.canEdit || !f.capabilities?.canShare || !mismoAcceso) {
+        throw errorGoogle("El PDF o su acceso han cambiado. Revisa la entrada en Drive.", { revisarEntrada: true, cambioPdf: true });
+      }
+    }
     /** Shares one ticket with its owner; Google sends the e-mail with the link. */
     async function enviarEntrada(persona, design, carpeta, evento, texto, comprobar) {
       const nombre = "Entrada de " + persona.name + " - " + evento + ".pdf";
@@ -4519,11 +4539,20 @@
       const suyo = previo.suyo;
       // Drive puede haber enviado el aviso antes de que el otro dispositivo anote el estado.
       if (suyo && !tieneEntrada(persona)) return { yaEnviada: true };
+      const sinLector = previo.permisos?.filter(p => p.id !== (suyo || previo.anterior)?.id);
+      const comprobarAmbos = async (pdf, permisos, restaurar = false) => {
+        const [vigente] = await Promise.all([
+          comprobar(persona, { restaurar }), comprobarPdfExistente(pdf, carpeta, persona.code, permisos, previa.driveId)
+        ]);
+        vigente();
+      };
       const blob = await dibujarEntradas([persona], design);
-      // Si existe un PDF, comprobar el destinatario antes de cambiarlo o retirar permisos.
-      if (previa) await comprobar(persona);
-      // The address was corrected: whoever got it by mistake loses it before anything else.
-      if (previo.anterior) await authFetch(rutaPermisosEntrada(previa.id) + "/" + encodeURIComponent(previo.anterior.id) + "?supportsAllDrives=true", { method: "DELETE" });
+      if (previa) await comprobarAmbos(previa, previo.permisos);
+      // Si se corrigió el correo, comprobar que el permiso anterior ya no está antes de subir nada.
+      if (previo.anterior) {
+        await authFetch(rutaPermisosEntrada(previa.id) + "/" + encodeURIComponent(previo.anterior.id) + "?supportsAllDrives=true", { method: "DELETE" });
+        await comprobarAmbos(previa, sinLector);
+      }
       const limite = "-----paellas" + PaellasNucleo.codigoNuevo().slice(4);
       const ficha = previa ? { name: nombre } : { name: nombre, parents: [carpeta], mimeType: "application/pdf", appProperties: { paellasEntrada: persona.code } };
       const archivo = await fetchJson("https://www.googleapis.com/upload/drive/v3/files" + (previa ? "/" + encodeURIComponent(previa.id) : "") + "?uploadType=multipart&fields=id,headRevisionId&supportsAllDrives=true", {
@@ -4532,12 +4561,15 @@
         body: new Blob(["--" + limite + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(ficha) + "\r\n--" + limite + "\r\nContent-Type: application/pdf\r\n\r\n", blob, "\r\n--" + limite + "--"])
       });
       if (!archivo.id || (previa && previa.id !== archivo.id)) throw errorGoogle("No se ha podido confirmar el PDF de la entrada.", {});
-      if (!previa) await comprobarPdfNuevo(archivo, carpeta, persona.code, email);
-      await comprobar(persona);
+      if (previa) await comprobarAmbos(archivo, suyo ? previo.permisos : sinLector);
+      else {
+        await comprobarPdfNuevo(archivo, carpeta, persona.code, email);
+        await comprobar(persona);
+      }
       const permisos = rutaPermisosEntrada(archivo.id);
       const compartir = async conCorreo => {
         // Un reenvío retira antes el permiso. No restaurarlo a una dirección que ya no corresponde.
-        if (suyo) await comprobar(persona, { restaurar: !conCorreo });
+        if (suyo) await comprobarAmbos(archivo, sinLector, !conCorreo);
         return fetchJson(permisos + "?supportsAllDrives=true&fields=id&sendNotificationEmail=" + conCorreo + (conCorreo ? "&emailMessage=" + encodeURIComponent(texto) : ""), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -4570,7 +4602,7 @@
           });
           if (confirmado.suyo) return;
         }
-        if (suyo && !err.cambioEntrada && !err.sinEdicion) await compartir(false);
+        if (suyo && !err.cambioEntrada && !err.sinEdicion && !err.revisarEntrada) await compartir(false);
         throw err;
       }
     }
@@ -4682,6 +4714,7 @@
         if (!mismaEntradaImpresa(hoy, persona) || !hoy.guardado || hoy.status !== persona.status) {
           throw errorGoogle("Han cambiado los datos de la entrada. Vuelve a abrir la lista.", { cambioEntrada: true });
         }
+        return vigente;
       };
     }
     async function enviarMarcadas() {
@@ -4703,11 +4736,11 @@
         nodo.dataset.tone = tono || "";
       };
       let bien = 0, mal = 0, omitidas = 0, cambios = 0, sinAnotar = false;
-      const revisar = function (fila) {
+      const revisar = function (fila, mensaje = "Los datos han cambiado") {
         cambios += 1;
         fila.casilla = true;
         fila.querySelector("input").checked = false;
-        poner(fila, "Los datos han cambiado", "error");
+        poner(fila, mensaje, "error");
       };
       const pendientes = [];
       const guardar = async function () {
@@ -4770,6 +4803,7 @@
           } catch (err) {
             if (err.envioDetenido) { poner(fila, etiqueta); break; }
             if (err.cambioEntrada) { revisar(fila); continue; }
+            if (err.cambioPdf) { revisar(fila, "Revisa el PDF en Drive"); fila.title = err.message; continue; }
             if (err.sinEdicion) { actual.sinEdicion = true; poner(fila, etiqueta); break; }
             console.warn("No se ha enviado una entrada:", err);
             mal += 1;
