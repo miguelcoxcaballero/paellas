@@ -14,14 +14,14 @@
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-  <meta name="app-build" content="20261227-0700">
+  <meta name="app-build" content="20261227-0800">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://accounts.google.com; connect-src 'self' https://*.googleapis.com https://accounts.google.com https://script.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <script>
     (function () {
-      var build = "20261227-0700";
+      var build = "20261227-0800";
       try {
         var u = new URL(location.href);
         if (u.searchParams.has("_v")) {
@@ -213,10 +213,9 @@
       border-radius: var(--radius-md);
       background: var(--paper);
       box-shadow: var(--shadow);
-      backdrop-filter: blur(8px);
       font-size: 0.875rem;
       font-weight: 500;
-      transition: all .2s ease;
+      transition: background-color .2s ease, border-color .2s ease, color .2s ease, transform .2s ease, opacity .2s ease;
     }
     .btn.primary {
       color: #fff8eb;
@@ -572,149 +571,6 @@
     @media (max-width: 860px) {
       .sheet-entries-layout { grid-template-columns: 1fr; }
     }
-    .sheet-entries-form {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      background: #fff;
-      border: 1px solid rgba(0,0,0,0.08);
-      border-radius: var(--radius-md);
-      padding: 16px;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
-    }
-    .sheet-entries-help {
-      font-size: 12px;
-      color: rgba(0,0,0,0.55);
-      line-height: 1.4;
-    }
-    .sheet-entries-help-small { font-size: 11px; }
-    .sheet-entries-field {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 12px;
-      color: rgba(0,0,0,0.7);
-    }
-    .sheet-entries-field > span {
-      font-weight: 600;
-      color: rgba(0,0,0,0.65);
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .sheet-entries-field input[type="text"] {
-      width: 100%;
-    }
-    .sheet-entries-field-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-    .sheet-entries-color-wrap {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .sheet-entries-color-wrap input[type="color"] {
-      appearance: none;
-      -webkit-appearance: none;
-      width: 36px;
-      height: 32px;
-      border: 1px solid rgba(0,0,0,0.12);
-      border-radius: 6px;
-      background: transparent;
-      padding: 2px;
-      cursor: pointer;
-    }
-    .sheet-entries-color-wrap input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
-    .sheet-entries-color-wrap input[type="color"]::-webkit-color-swatch { border: none; border-radius: 4px; }
-    .sheet-entries-color-text {
-      flex: 1;
-      min-width: 0;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px;
-      text-transform: uppercase;
-    }
-    .sheet-entries-logos-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-    }
-    .sheet-entries-logo-slot {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .sheet-entries-logo-drop {
-      position: relative;
-      height: 80px;
-      border: 1.5px dashed rgba(0,0,0,0.18);
-      border-radius: 10px;
-      background: #fafafa;
-      cursor: pointer;
-      overflow: hidden;
-      transition: border-color .15s, background .15s;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .sheet-entries-logo-drop:hover,
-    .sheet-entries-logo-drop.drag-over {
-      border-color: var(--accent, #b95a00);
-      background: rgba(185,90,0,0.04);
-    }
-    .sheet-entries-logo-thumb {
-      position: absolute;
-      inset: 6px;
-      background: center/contain no-repeat;
-    }
-    .sheet-entries-logo-thumb:not(:empty) ~ .sheet-entries-logo-drop-hint { display: none; }
-    .sheet-entries-logo-drop-hint {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      font-size: 10px;
-      color: rgba(0,0,0,0.45);
-      text-align: center;
-      line-height: 1.4;
-      padding: 4px;
-      pointer-events: none;
-    }
-    .sheet-entries-logo-drop-hint svg {
-      opacity: 0.45;
-    }
-    .sheet-entries-logo-pick-btn {
-      pointer-events: all;
-      border: none;
-      background: none;
-      padding: 0;
-      color: var(--accent, #b95a00);
-      font-size: 10px;
-      font-weight: 600;
-      cursor: pointer;
-      text-decoration: underline;
-    }
-    .sheet-entries-logo-pick-btn:hover { opacity: 0.8; }
-    .sheet-entries-logo-slot-foot {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 10px;
-      color: rgba(0,0,0,0.5);
-      padding: 0 2px;
-    }
-    .sheet-entries-logo-clear {
-      border: none;
-      background: none;
-      padding: 0 2px;
-      cursor: pointer;
-      font-size: 14px;
-      color: rgba(0,0,0,0.4);
-      line-height: 1;
-    }
-    .sheet-entries-logo-clear:hover { color: #c00; }
     .ticket-preview-logos {
       display: flex;
       align-items: center;
@@ -729,19 +585,6 @@
       object-fit: contain;
       border-radius: 2px;
     }
-    .sheet-entries-actions {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding-top: 6px;
-      border-top: 1px solid rgba(0,0,0,0.06);
-    }
-    .sheet-entries-save-status {
-      font-size: 12px;
-      color: rgba(0,0,0,0.5);
-    }
-    .sheet-entries-save-status.is-good { color: #2f7a39; }
     .sheet-entries-preview-wrap {
       display: flex;
       flex-direction: column;
@@ -1038,7 +881,7 @@
       /* Groups view extreme compact */
     }
   </style>
-  <link rel="stylesheet" href="theme-mercado.css?v=20261227-0700">
+  <link rel="stylesheet" href="theme-mercado.css?v=20261227-0800">
 </head>
 <body>
   <div class="app">
@@ -1168,7 +1011,7 @@
           <input id="historialBuscar" class="search barra-buscar" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar por grupo, persona o dato" aria-label="Buscar en el historial">
           <div id="sheetChangeHistoryStatus" class="status" aria-live="polite"></div>
           <div id="sheetChangeHistoryList"></div>
-          <div id="sheetChangeHistoryEmpty" class="vacio hidden"><p class="vacio-titulo"></p><p></p></div>
+          <div id="sheetChangeHistoryEmpty" class="vacio hidden"><span data-ic="history"></span><p class="vacio-titulo"></p><p></p></div>
         </div>
         <div id="sheetEntriesView" class="vista entradas hidden-panel">
           <div class="vista-cima">
@@ -1221,87 +1064,33 @@
         </div>
         <div id="disenoView" class="vista diseno hidden-panel">
           <div class="sheet-entries-layout">
-            <div class="sheet-entries-form">
-              <label class="sheet-entries-field">
-                <span>Nombre del evento</span>
-                <input id="entriesDesignEventName" class="search" type="text" placeholder="Usa el título del documento" maxlength="60">
-              </label>
-              <label class="sheet-entries-field">
-                <span>Subtítulo (opcional)</span>
-                <input id="entriesDesignSubtitle" class="search" type="text" placeholder="Ej: Fiestas 2026" maxlength="60">
-              </label>
-              <div class="sheet-entries-field-row">
-                <label class="sheet-entries-field sheet-entries-field-color">
-                  <span>Color de cabecera</span>
-                  <div class="sheet-entries-color-wrap">
-                    <input id="entriesDesignHeaderColor" type="color" value="#b95a00">
-                    <input id="entriesDesignHeaderColorText" class="search sheet-entries-color-text" type="text" value="#b95a00" maxlength="7">
-                  </div>
-                </label>
-                <label class="sheet-entries-field sheet-entries-field-color">
-                  <span>Color de texto cabecera</span>
-                  <div class="sheet-entries-color-wrap">
-                    <input id="entriesDesignHeaderTextColor" type="color" value="#ffffff">
-                    <input id="entriesDesignHeaderTextColorText" class="search sheet-entries-color-text" type="text" value="#ffffff" maxlength="7">
-                  </div>
-                </label>
+            <div class="diseno-campos">
+              <label class="campo-icono" title="Nombre del evento"><span data-ic="confirmation_number"></span><input id="entriesDesignEventName" type="text" aria-label="Nombre del evento" maxlength="60"></label>
+              <label class="campo-icono" title="Subtítulo"><span data-ic="short_text"></span><input id="entriesDesignSubtitle" type="text" aria-label="Subtítulo" placeholder="Subtítulo" maxlength="60"></label>
+              <label class="campo-icono" title="Texto del pie"><span data-ic="notes"></span><input id="entriesDesignFooterText" type="text" aria-label="Texto del pie" placeholder="Texto del pie" maxlength="80"></label>
+              <div class="diseno-muestras" role="group" aria-label="Colores y logos">
+                <label class="diseno-color"><input id="entriesDesignHeaderColor" type="color" value="#b95a00"><span>Fondo</span></label>
+                <label class="diseno-color"><input id="entriesDesignHeaderTextColor" type="color" value="#ffffff"><span>Letra</span></label>
+                <span class="diseno-logo">
+                  <button id="entriesLogoDrop0" class="logo-hueco" type="button" aria-label="Logo 1" title="Logo 1"><span data-ic="add_photo_alternate"></span></button>
+                  <button id="entriesLogoClear0" class="icono hidden" type="button" aria-label="Quitar el logo 1" title="Quitar"><span data-ic="close"></span></button>
+                  <input id="entriesLogoInput0" type="file" hidden accept="image/png,image/jpeg,image/webp">
+                </span>
+                <span class="diseno-logo">
+                  <button id="entriesLogoDrop1" class="logo-hueco" type="button" aria-label="Logo 2" title="Logo 2"><span data-ic="add_photo_alternate"></span></button>
+                  <button id="entriesLogoClear1" class="icono hidden" type="button" aria-label="Quitar el logo 2" title="Quitar"><span data-ic="close"></span></button>
+                  <input id="entriesLogoInput1" type="file" hidden accept="image/png,image/jpeg,image/webp">
+                </span>
+                <span class="diseno-logo">
+                  <button id="entriesLogoDrop2" class="logo-hueco" type="button" aria-label="Logo 3" title="Logo 3"><span data-ic="add_photo_alternate"></span></button>
+                  <button id="entriesLogoClear2" class="icono hidden" type="button" aria-label="Quitar el logo 3" title="Quitar"><span data-ic="close"></span></button>
+                  <input id="entriesLogoInput2" type="file" hidden accept="image/png,image/jpeg,image/webp">
+                </span>
               </div>
-              <label class="sheet-entries-field">
-                <span>Texto del pie</span>
-                <input id="entriesDesignFooterText" class="search" type="text" value="CÓDIGO INTRANSFERIBLE Y DE UN SOLO USO" maxlength="80">
-              </label>
-              <div class="sheet-entries-field">
-                <span>Logos (hasta 3)</span>
-                <div class="sheet-entries-logos-grid">
-                  <div class="sheet-entries-logo-slot" id="entriesLogoSlot0" data-slot="0">
-                    <div class="sheet-entries-logo-drop" id="entriesLogoDrop0" data-slot="0">
-                      <div class="sheet-entries-logo-thumb" id="entriesLogoThumb0"></div>
-                      <div class="sheet-entries-logo-drop-hint" id="entriesLogoHint0">
-                        <span data-ic="upload"></span>
-                        <span>Arrastra o<br><button type="button" class="sheet-entries-logo-pick-btn" data-slot="0">selecciona</button></span>
-                      </div>
-                    </div>
-                    <div class="sheet-entries-logo-slot-foot">
-                      <span>Logo 1</span>
-                      <button type="button" class="sheet-entries-logo-clear hidden" id="entriesLogoClear0" data-slot="0" title="Quitar logo">×</button>
-                    </div>
-                    <input type="file" hidden accept="image/png,image/jpeg,image/jpg,image/webp" id="entriesLogoInput0" data-slot="0">
-                  </div>
-                  <div class="sheet-entries-logo-slot" id="entriesLogoSlot1" data-slot="1">
-                    <div class="sheet-entries-logo-drop" id="entriesLogoDrop1" data-slot="1">
-                      <div class="sheet-entries-logo-thumb" id="entriesLogoThumb1"></div>
-                      <div class="sheet-entries-logo-drop-hint" id="entriesLogoHint1">
-                        <span data-ic="upload"></span>
-                        <span>Arrastra o<br><button type="button" class="sheet-entries-logo-pick-btn" data-slot="1">selecciona</button></span>
-                      </div>
-                    </div>
-                    <div class="sheet-entries-logo-slot-foot">
-                      <span>Logo 2</span>
-                      <button type="button" class="sheet-entries-logo-clear hidden" id="entriesLogoClear1" data-slot="1" title="Quitar logo">×</button>
-                    </div>
-                    <input type="file" hidden accept="image/png,image/jpeg,image/jpg,image/webp" id="entriesLogoInput1" data-slot="1">
-                  </div>
-                  <div class="sheet-entries-logo-slot" id="entriesLogoSlot2" data-slot="2">
-                    <div class="sheet-entries-logo-drop" id="entriesLogoDrop2" data-slot="2">
-                      <div class="sheet-entries-logo-thumb" id="entriesLogoThumb2"></div>
-                      <div class="sheet-entries-logo-drop-hint" id="entriesLogoHint2">
-                        <span data-ic="upload"></span>
-                        <span>Arrastra o<br><button type="button" class="sheet-entries-logo-pick-btn" data-slot="2">selecciona</button></span>
-                      </div>
-                    </div>
-                    <div class="sheet-entries-logo-slot-foot">
-                      <span>Logo 3</span>
-                      <button type="button" class="sheet-entries-logo-clear hidden" id="entriesLogoClear2" data-slot="2" title="Quitar logo">×</button>
-                    </div>
-                    <input type="file" hidden accept="image/png,image/jpeg,image/jpg,image/webp" id="entriesLogoInput2" data-slot="2">
-                  </div>
-                </div>
-                <div class="sheet-entries-help sheet-entries-help-small">PNG con fondo transparente preferentemente. Se muestran en la esquina derecha de la cabecera.</div>
-              </div>
-              <div class="sheet-entries-actions">
-                <button id="entriesDesignResetBtn" class="btn small" type="button">Restablecer</button>
-                <button id="entriesDesignTestBtn" class="btn small" type="button">Entrada de prueba</button>
-                <span id="entriesDesignSaveStatus" class="sheet-entries-save-status" aria-live="polite"></span>
+              <div class="diseno-acciones">
+                <button id="entriesDesignTestBtn" class="enlace" type="button"><span data-ic="download"></span>Probar</button>
+                <button id="entriesDesignResetBtn" class="enlace" type="button"><span data-ic="restart_alt"></span>Restablecer</button>
+                <span id="entriesDesignSaveStatus" class="diseno-estado" aria-live="polite"></span>
                 <button id="entriesDesignRetryBtn" class="enlace hidden" type="button"></button>
               </div>
             </div>
@@ -1471,10 +1260,10 @@
   <div id="envioModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="envioTitulo">
     <section id="envioCard" class="card modal-card formulario envio">
       <h2 id="envioTitulo" class="formulario-titulo">Enviar entradas</h2>
-      <p id="envioTexto" class="formulario-texto"></p>
-      <button id="envioTodas" class="enlace" type="button"></button>
+      <p id="envioTexto" class="formulario-texto con-aviso hidden"></p>
+      <label id="envioTodasFila" class="envio-todas"><input id="envioTodas" type="checkbox"><span id="envioCuantas"></span></label>
       <ul id="envioLista" class="personas"></ul>
-      <label class="campo es-entero"><span>Mensaje del correo</span><textarea id="envioMensaje" rows="2" maxlength="500"></textarea></label>
+      <label class="campo-icono es-texto" title="Mensaje del correo"><span data-ic="mail"></span><textarea id="envioMensaje" aria-label="Mensaje del correo" rows="3" maxlength="500"></textarea></label>
       <div id="envioEstado" class="status" aria-live="polite"></div>
       <div class="formulario-acciones">
         <button id="envioCancelBtn" class="btn" type="button">Cancelar</button>
@@ -1483,8 +1272,8 @@
     </section>
   </div>
 
-  <script src="iconos.js?v=20261227-0700"></script>
-  <script src="paellas-nucleo.js?v=20261227-0700"></script>
+  <script src="iconos.js?v=20261227-0800"></script>
+  <script src="paellas-nucleo.js?v=20261227-0800"></script>
   <script>
     const GOOGLE_CLIENT_ID = "435784295430-cmug30o42f1vu4ijgor9sjb0ro4oo37o.apps.googleusercontent.com";
     // Registered Android client for com.inhouse.paellas; old APKs retain their web redirect.
@@ -1717,9 +1506,7 @@
       entriesDesignEventName: document.getElementById("entriesDesignEventName"),
       entriesDesignSubtitle: document.getElementById("entriesDesignSubtitle"),
       entriesDesignHeaderColor: document.getElementById("entriesDesignHeaderColor"),
-      entriesDesignHeaderColorText: document.getElementById("entriesDesignHeaderColorText"),
       entriesDesignHeaderTextColor: document.getElementById("entriesDesignHeaderTextColor"),
-      entriesDesignHeaderTextColorText: document.getElementById("entriesDesignHeaderTextColorText"),
       entriesDesignFooterText: document.getElementById("entriesDesignFooterText"),
       entriesDesignResetBtn: document.getElementById("entriesDesignResetBtn"),
       entriesDesignSaveStatus: document.getElementById("entriesDesignSaveStatus"),
@@ -1848,7 +1635,7 @@
       const el = targetEl || document.activeElement;
       if (!isTextInputLike(el)) return;
       const contextGroup = el.closest(
-        ".pw-email-row, .pw-step-panel, .field, .sheet-group-field, .sheet-entries-field, .group-create-field, .modal-card .body, .drive-search-wrap"
+        ".campo, .campo-icono, .pregunta"
       ) || el;
       const anchor = contextGroup && contextGroup.getBoundingClientRect().height <= 260 ? contextGroup : el;
       const vpHeight = (window.visualViewport && window.visualViewport.height) || window.innerHeight || document.documentElement.clientHeight || 0;
@@ -4247,18 +4034,13 @@
           els.entriesPreviewLogos.appendChild(img);
         });
       }
-      const view = els.sheetEntriesView;
-      if (view) {
-        [0, 1, 2].forEach(function (i) {
-          const thumb = view.querySelector("#entriesLogoThumb" + i);
-          const hint = view.querySelector("#entriesLogoHint" + i);
-          const clearBtn = view.querySelector("#entriesLogoClear" + i);
-          const url = d.logos && d.logos[i];
-          if (thumb) thumb.style.backgroundImage = url ? "url('" + url + "')" : "";
-          if (hint) hint.style.display = url ? "none" : "";
-          if (clearBtn) clearBtn.classList.toggle("hidden", !url);
-        });
-      }
+      [0, 1, 2].forEach(function (i) {
+        const hueco = document.getElementById("entriesLogoDrop" + i);
+        const url = d.logos && d.logos[i];
+        hueco.style.backgroundImage = url ? "url('" + url + "')" : "";
+        hueco.classList.toggle("con-logo", !!url);
+        document.getElementById("entriesLogoClear" + i).classList.toggle("hidden", !url);
+      });
       if (els.entriesPreviewFooter) {
         els.entriesPreviewFooter.textContent = d.footerText || DEFAULT_TICKET_DESIGN.footerText;
       }
@@ -4266,12 +4048,13 @@
     }
     function fillEntriesDesignInputs() {
       const d = currentTicketDesign();
-      if (els.entriesDesignEventName) els.entriesDesignEventName.value = d.eventName || "";
+      if (els.entriesDesignEventName) {
+        els.entriesDesignEventName.value = d.eventName || "";
+        els.entriesDesignEventName.placeholder = effectiveTicketEventName(Object.assign({}, d, { eventName: "" }));
+      }
       if (els.entriesDesignSubtitle) els.entriesDesignSubtitle.value = d.subtitle || "";
       if (els.entriesDesignHeaderColor) els.entriesDesignHeaderColor.value = d.headerColor;
-      if (els.entriesDesignHeaderColorText) els.entriesDesignHeaderColorText.value = d.headerColor;
       if (els.entriesDesignHeaderTextColor) els.entriesDesignHeaderTextColor.value = d.headerTextColor;
-      if (els.entriesDesignHeaderTextColorText) els.entriesDesignHeaderTextColorText.value = d.headerTextColor;
       if (els.entriesDesignFooterText) els.entriesDesignFooterText.value = d.footerText || "";
     }
     function showEntriesDesignSaveStatus(text, variant, accion) {
@@ -4351,7 +4134,6 @@
       });
     }
     function bindEntriesDesignerHandlers() {
-      if (!els.sheetEntriesView) return;
       function onTextCommit(field, source) {
         if (!source) return;
         source.addEventListener("input", function () {
@@ -4362,37 +4144,14 @@
       onTextCommit("eventName", els.entriesDesignEventName);
       onTextCommit("subtitle", els.entriesDesignSubtitle);
       onTextCommit("footerText", els.entriesDesignFooterText);
-      function bindColorPair(field, colorInput, textInput) {
-        if (!colorInput || !textInput) return;
-        colorInput.addEventListener("input", function () {
-          const val = normalizeHexColor(colorInput.value, DEFAULT_TICKET_DESIGN[field]);
-          textInput.value = val;
-          const patch = {}; patch[field] = val;
-          commitTicketDesignField(patch);
-        });
-        textInput.addEventListener("change", function () {
-          const val = normalizeHexColor(textInput.value, colorInput.value);
-          textInput.value = val; colorInput.value = val;
-          const patch = {}; patch[field] = val;
-          commitTicketDesignField(patch);
-        });
-      }
-      bindColorPair("headerColor", els.entriesDesignHeaderColor, els.entriesDesignHeaderColorText);
-      bindColorPair("headerTextColor", els.entriesDesignHeaderTextColor, els.entriesDesignHeaderTextColorText);
+      onTextCommit("headerColor", els.entriesDesignHeaderColor);
+      onTextCommit("headerTextColor", els.entriesDesignHeaderTextColor);
       [0, 1, 2].forEach(function (i) {
-        const dropZone = els.sheetEntriesView.querySelector("#entriesLogoDrop" + i);
-        const fileInput = els.sheetEntriesView.querySelector("#entriesLogoInput" + i);
-        const clearBtn = els.sheetEntriesView.querySelector("#entriesLogoClear" + i);
-        const pickBtn = els.sheetEntriesView.querySelector(".sheet-entries-logo-pick-btn[data-slot='" + i + "']");
+        const dropZone = document.getElementById("entriesLogoDrop" + i);
+        const fileInput = document.getElementById("entriesLogoInput" + i);
+        const clearBtn = document.getElementById("entriesLogoClear" + i);
         if (dropZone && fileInput) {
-          dropZone.addEventListener("click", function (e) {
-            if (e.target === pickBtn || (pickBtn && pickBtn.contains(e.target))) return;
-            fileInput.click();
-          });
-          pickBtn && pickBtn.addEventListener("click", function (e) {
-            e.stopPropagation();
-            fileInput.click();
-          });
+          dropZone.addEventListener("click", function () { fileInput.click(); });
           dropZone.addEventListener("dragover", function (e) {
             e.preventDefault();
             dropZone.classList.add("drag-over");
@@ -4413,22 +4172,29 @@
           });
         }
         if (clearBtn) {
-          clearBtn.addEventListener("click", function (e) {
-            e.stopPropagation();
+          clearBtn.addEventListener("click", function () {
             const d = currentTicketDesign();
             const logos = (d.logos || ["", "", ""]).slice();
             logos[i] = "";
             commitTicketDesignField({ logos: logos });
+            dropZone.focus();
           });
         }
       });
       if (els.entriesDesignResetBtn) {
         els.entriesDesignResetBtn.addEventListener("click", function () {
+          const antes = JSON.parse(JSON.stringify(currentTicketDesign()));
+          const sesion = ticketDesignSession();
           commitTicketDesignField(Object.assign({}, DEFAULT_TICKET_DESIGN, { logos: ["", "", ""] }));
           fillEntriesDesignInputs();
+          avisar("El diseño vuelve al original.", { clave: "diseno", accion: { texto: "Deshacer", fn: function () {
+            if (!isTicketDesignSessionOpen(sesion)) return;
+            commitTicketDesignField(antes);
+            fillEntriesDesignInputs();
+          } } });
         });
       }
-      const testBtn = els.sheetEntriesView.querySelector("#entriesDesignTestBtn");
+      const testBtn = document.getElementById("entriesDesignTestBtn");
       if (testBtn) {
         testBtn.addEventListener("click", function () {
           const design = currentTicketDesign();
@@ -4445,7 +4211,7 @@
             code: "PREVIEW-SAMPLE"
           }];
           testBtn.disabled = true;
-          testBtn.textContent = "Generando…";
+          showEntriesDesignSaveStatus("Preparando el PDF…");
           renderTicketPdfBlob(samplePeople, {
             spreadsheetId: "preview",
             sheetTitle: "Hoja1",
@@ -4453,11 +4219,11 @@
             design: design
           }).then(function (blob) {
             downloadBlob(blob, "entrada-prueba.pdf");
+            showEntriesDesignSaveStatus("");
           }).catch(function (err) {
             showEntriesDesignSaveStatus(messageFromError(err, "Error al generar la entrada"));
           }).finally(function () {
             testBtn.disabled = false;
-            testBtn.textContent = "Entrada de prueba";
           });
         });
       }
@@ -4820,12 +4586,14 @@
         fila.querySelector(".envio-estado").textContent = p.status === "HA ENTRADO" ? "Ya ha entrado" : (ya ? "Enviada" : (p.email && !puede ? "Correo incorrecto" : ""));
         lista.appendChild(fila);
       });
-      document.getElementById("envioTexto").textContent = "Cada persona recibe un correo de Google con su entrada en PDF." + (sinCorreo.length ? " " + cuantos(sinCorreo.length, "persona no tiene un correo válido", "personas no tienen un correo válido") + ": descarga su entrada y dásela tú." : "");
+      const avisoEnvio = document.getElementById("envioTexto");
+      avisoEnvio.classList.toggle("hidden", !sinCorreo.length);
+      avisoEnvio.innerHTML = trazo("unsubscribe") + "<span>" + cuantos(sinCorreo.length, "persona", "personas") + " sin correo válido. Descarga su entrada y dásela tú.</span>";
       document.getElementById("envioMensaje").value = "Aquí tienes tu entrada para " + evento + ". Enséñala en la puerta desde el móvil o impresa.";
       setStatusOnElement(document.getElementById("envioEstado"), "", "");
       pintarEnvio();
       document.getElementById("envioModal").classList.add("visible");
-      requestAnimationFrame(function () { document.getElementById("envioConfirmarBtn").focus(); });
+      enfocar(document.getElementById("envioConfirmarBtn"));
     }
     function pintarEnvio() {
       const filas = filasEnvio();
@@ -4837,9 +4605,12 @@
       document.getElementById("envioMensaje").disabled = envio.enviando;
       const libres = filas.filter(function (f) { return !f.querySelector("input").disabled; });
       const todas = document.getElementById("envioTodas");
-      todas.classList.toggle("hidden", libres.length < 2);
-      todas.disabled = envio.enviando;
-      todas.textContent = libres.length && libres.every(function (f) { return f.querySelector("input").checked; }) ? "Quitar todas" : "Marcar todas";
+      document.getElementById("envioTodasFila").classList.toggle("hidden", filas.length < 2);
+      todas.disabled = envio.enviando || !libres.length;
+      todas.checked = !!marcadas && marcadas === libres.length;
+      todas.indeterminate = !!marcadas && marcadas < libres.length;
+      if (!envio.enviando) todas.checked = todas.checked || (!!libres.length && libres.every(function (f) { return f.querySelector("input").checked; }));
+      ponerHtml(document.getElementById("envioCuantas"), dato("group", marcadas + "/" + filas.length, marcadas + " de " + cuantos(filas.length, "persona", "personas")));
     }
     function cerrarEnvio() {
       if (!envio) return;
@@ -6727,7 +6498,7 @@
       if (!estaEditandoGrupos()) return false;
       return abrirFormulario({
         titulo: "Precio por persona",
-        texto: "Calcula el importe de cada grupo según cuántas personas tiene. Los grupos pagados se quedan como están.",
+        texto: "Los grupos pagados no cambian.",
         campos: [{ clave: "precio", etiqueta: "Euros por persona", icono: "euro", modo: "decimal", ejemplo: "0,00", entero: true, obligatorio: true, valor: state.sheetGroupsBulkPrice || (preciosPorPersona().length === 1 ? String(preciosPorPersona()[0]).replace(".", ",") : ""), falta: "Pon el precio por persona." }],
         nota: function (v) {
           const precio = tryParseEuroAmount(v.precio);
@@ -6836,7 +6607,6 @@
       modal.classList.add("visible");
       // Al momento, para que nada quede escrito o pulsado fuera del diálogo; y otra vez si aún no se podía enfocar.
       enfocarFormulario();
-      requestAnimationFrame(function () { if (!modal.contains(document.activeElement)) enfocarFormulario(); });
       return true;
     }
     /** A few choices to touch. Touching the chosen one again leaves it undecided. */
@@ -6857,11 +6627,16 @@
       pintar();
       return grupo;
     }
+    /** A dialog that is just appearing refuses the focus for a few frames. */
+    function enfocar(nodo, veces) {
+      nodo.focus();
+      if (document.activeElement !== nodo && nodo.isConnected && !(veces > 20)) requestAnimationFrame(function () { enfocar(nodo, (veces || 0) + 1); });
+    }
     function enfocarFormulario() {
       if (!formulario) return;
       const control = document.querySelector("#formularioCampos label:not(.hidden) input, #formularioCampos label:not(.hidden) select") || document.getElementById("formularioConfirmarBtn");
-      control.focus();
-      if (control.select) control.select();
+      if (control.select) control.addEventListener("focus", function () { control.select(); }, { once: true });
+      enfocar(control);
     }
     function valoresFormulario() {
       const valores = {};
@@ -7188,7 +6963,7 @@
       const vacio = els.sheetChangeHistoryEmpty;
       document.getElementById("historialBuscar").classList.toggle("hidden", !(state.sheetChangeHistoryEntries).length);
       vacio.classList.toggle("hidden", !!sesiones.length);
-      ponerTexto(vacio.firstElementChild, palabras.length ? "Nada coincide con la búsqueda" : "Sin cambios todavía");
+      ponerTexto(vacio.children[1], palabras.length ? "Nada coincide con la búsqueda" : "Sin cambios todavía");
       ponerTexto(vacio.lastElementChild, palabras.length ? "" : "");
     }
     async function renderChangeHistoryView() {
@@ -8998,7 +8773,7 @@
       setShareStatus("", "");
       els.sharePeopleList.innerHTML = "";
       els.shareModal.classList.add("visible");
-      requestAnimationFrame(function () { els.shareEmailInput.focus(); });
+      enfocar(els.shareEmailInput);
       loadSharePermissions();
     }
     function closeShareModal() {
@@ -11533,6 +11308,7 @@
         closePresencePopup();
         closeMoveModal();
         closeShareModal();
+        if (state.profileMenuOpen) { closeProfileMenu(); els.profileBtn.focus(); }
       }
     });
     window.addEventListener("resize", function () {

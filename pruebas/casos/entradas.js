@@ -122,6 +122,23 @@ module.exports = (prueba) => {
     await p.click("#entriesDesignRetryBtn");
     await hasta(() => diseno(d).some((f) => String(f.contenido).includes("Fiesta rechazada")), "se guarda al reintentar");
   });
+  prueba("el diseño admite logos, colores y una entrada de prueba", async (e) => {
+    const { d, p } = await entradas(e);
+    await abrirDiseno(p);
+    await p.waitForFunction(() => document.querySelector("#entriesPreviewQrImg").naturalWidth > 0);
+    const logo = await p.screenshot({ clip: { x: 0, y: 0, width: 60, height: 40 } });
+    await p.setInputFiles("#entriesLogoInput1", { name: "logo.png", mimeType: "image/png", buffer: logo });
+    await p.waitForSelector("#entriesPreviewLogos img");
+    await p.fill("#entriesDesignHeaderColor", "#2a6f4e");
+    const guardado = () => JSON.parse(String((diseno(d)[0] || {}).contenido || "{}"));
+    await hasta(() => { const g = guardado(); return g.logos && /^data:image/.test(g.logos[1]) && g.headerColor === "#2a6f4e"; }, "logo y color guardados en Drive");
+    const [archivo] = await Promise.all([p.waitForEvent("download"), p.click("#entriesDesignTestBtn")]);
+    assert.match(archivo.suggestedFilename(), /\.pdf$/);
+    await p.click("#entriesLogoClear1");
+    await hasta(() => !guardado().logos[1], "logo quitado de Drive");
+    assert.strictEqual(await p.locator("#entriesPreviewLogos img").count(), 0);
+    limpio(p);
+  });
   prueba("PA-03: una descarga tardía no pisa lo que se acaba de escribir", async (e) => {
     const d = await conDiseno(e, "Nombre anterior");
     const p = await e.persona(d.google, "bea");
