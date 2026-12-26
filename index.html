@@ -4280,6 +4280,20 @@
     /* ─── ISSUING AND SENDING TICKETS ──────────────────────────────────────
        A ticket is only drawn after its code is in the sheet: codes are given out in a
        turn and read back, and what comes back is what gets printed. */
+    // La hoja también se edita a mano. Una clave repetida no identifica a una persona.
+    function indiceEntradas(gente, campo) {
+      const indice = new Map();
+      for (const persona of gente) {
+        const clave = persona[campo];
+        if (clave) indice.set(clave, indice.has(clave) ? null : persona);
+      }
+      return indice;
+    }
+    function comprobarCodigos(model, elegidas) {
+      const indice = indiceEntradas(model.groups.flatMap(g => buildTicketPeopleFromGroup(g)), "code");
+      if (elegidas.some(p => indice.get(p.code) === null)) throw errorGoogle("Hay un código repetido. Revisa las entradas en la hoja.", {});
+      return new Set(indice.keys());
+    }
     async function emitirEntradas(ids, filtro) {
       const title = state.currentSheetTitle;
       const reunir = function (model) {
@@ -4296,12 +4310,16 @@
         if (gente.some(function (p) { return !p.code; })) throw errorGoogle(state.canEdit ? "No se ha podido guardar el código de alguna entrada. Vuelve a intentarlo." : "Estas entradas todavía no tienen código. Tiene que emitirlas alguien que pueda editar la hoja.", {});
         return gente;
       };
-      if (!state.canEdit) return revisar(reunir(currentSheetGroupsModel()));
+      if (!state.canEdit) {
+        const model = currentSheetGroupsModel(), elegidas = reunir(model);
+        comprobarCodigos(model, elegidas);
+        return revisar(elegidas);
+      }
       return enTurno(async function () {
         let model = await fijarCodigosAntiguos(title, await releerHoja(title));
-        const usados = new Set();
-        model.groups.forEach(function (g) { buildTicketPeopleFromGroup(g).forEach(function (p) { if (p.guardado) usados.add(p.code); }); });
-        let gente = reunir(model).filter(function (p) { return !p.guardado || p.status === "Pendiente"; });
+        let elegidas = reunir(model);
+        const usados = comprobarCodigos(model, elegidas);
+        const gente = elegidas.filter(function (p) { return !p.guardado || p.status === "Pendiente"; });
         if (gente.length) {
           const quien = function (p) { return p.number === "01" ? "Responsable - " : "Asistente " + p.number + " - "; };
           model = await anadirCabeceras(title, Array.from(new Set(gente.reduce(function (lista, p) {
@@ -4318,8 +4336,10 @@
           });
           await escribirCeldas(title, celdas, { sinHistorial: true });
           model = await releerHoja(title);
+          elegidas = reunir(model);
+          comprobarCodigos(model, elegidas);
         }
-        return revisar(reunir(model).map(function (p) { return p.guardado ? p : Object.assign(p, { code: "" }); }));
+        return revisar(elegidas.map(function (p) { return p.guardado ? p : Object.assign(p, { code: "" }); }));
       }).then(function (gente) { refreshGroupsScreen(); return gente; });
     }
     /** The design everybody shares; without it, the copy of this device and a notice. */
@@ -4907,9 +4927,15 @@
         return lista.concat(buildTicketPeopleFromGroup(group, { spreadsheetId: este.id, sheetTitle: este.title, conCodigos: mejor.model.conCodigos }).map(function (p) {
           p.pago = group.payment;
           p.clave = p.code || codigoSinEntrada(este, p);
-          return Object.assign(p, accesoDe(este, p));
+          return p;
         }));
       }, []);
+      este.porCodigo = indiceEntradas(este.gente, "clave");
+      for (const p of este.gente) {
+        p.repetido = este.porCodigo.get(p.clave) === null;
+        if (p.repetido) p.dentro = false;
+        else Object.assign(p, accesoDe(este, p));
+      }
       return este;
     }
     /* People without a ticket can also be let in by name. Their line in the log carries a
@@ -5040,6 +5066,7 @@
       });
       ponerTexto(lec("Nada"), este.leido && consulta && !lista.length ? "Nadie coincide con «" + lec("Buscar").value.trim() + "»." : "");
       if (este.persona && !este.ocupado && !este.resuelto) {
+        if (este.porCodigo?.get(este.persona.clave) === null) return mostrarCodigoRepetido(este);
         const ahora = buscarEnLector(este, este.persona.clave);
         if (ahora && (ahora.dentro !== este.persona.dentro || ahora.marca !== este.persona.marca || cambioEnPuerta(este.persona, ahora))) abrirFichaLector(ahora);
       }
@@ -5072,12 +5099,13 @@
       ponerTexto(fila.querySelector(".persona-detalle"), p.dni || "Sin DNI");
       ponerTexto(fila.querySelector(".persona-estado"), dentro ? horaCorta(p.hora) : "");
       const boton = fila.lastElementChild;
-      const dicho = dentro ? "Ha entrado" : (este.canEdit ? "Dejar entrar" : "Sin entrar");
+      const dicho = p.repetido ? "Código repetido" : dentro ? "Ha entrado" : (este.canEdit ? "Dejar entrar" : "Sin entrar");
       boton.classList.toggle("recien", !!boton.dataset.html && dentro && !boton.classList.contains("es-hecho"));
       boton.classList.toggle("es-hecho", dentro);
-      boton.classList.toggle("es-parcial", !p.dentro && !!deudaDe(p));
+      boton.classList.toggle("es-parcial", !p.repetido && !p.dentro && !!deudaDe(p));
+      boton.classList.toggle("es-repetido", p.repetido);
       boton.classList.toggle("en-marcha", ahora);
-      ponerHtml(boton, trazo(ahora ? "sync" : (dentro ? "check_circle-fill" : "check_circle")));
+      ponerHtml(boton, trazo(p.repetido ? "warning-fill" : ahora ? "sync" : (dentro ? "check_circle-fill" : "check_circle")));
       boton.disabled = ahora || (!p.dentro && !este.canEdit);
       boton.title = dicho;
       boton.setAttribute("aria-label", dicho + ": " + p.name);
@@ -5087,7 +5115,7 @@
     async function entrarDesdeFila(p) {
       const este = lector;
       if (!este || este.marcando.has(p.clave)) return;
-      if (p.dentro || !este.canEdit || deudaDe(p)) { if (!este.ocupado) abrirFichaLector(p); return; }
+      if (p.repetido || p.dentro || !este.canEdit || deudaDe(p)) { if (!este.ocupado) abrirFichaLector(p); return; }
       este.marcando.add(p.clave);
       haptic("tap");
       pintarLector();
@@ -5130,8 +5158,15 @@
       }
     }
     function buscarEnLector(este, codigo) {
-      const limpio = PaellasNucleo.limpiarCodigo(codigo);
-      return limpio ? este.gente.find(function (p) { return p.clave === limpio; }) || null : null;
+      return este.porCodigo?.get(PaellasNucleo.limpiarCodigo(codigo)) || null;
+    }
+    const codigoRepetido = { titulo: "Código repetido", detalle: "Hay varias personas con ese código. Revisa la hoja." };
+    function mostrarCodigoRepetido(este) {
+      este.persona = {};
+      este.resuelto = true;
+      playScanBeep("error");
+      haptic("reject");
+      fichaLector(codigoRepetido.titulo, "mal", codigoRepetido.detalle, null, { no: "Seguir" });
     }
     function horaCorta(texto) { const m = /(\d{1,2}:\d{2})/.exec(texto || ""); return m ? m[1] : texto || ""; }
     /* The person that has been scanned or picked. tono: "bien" | "mal" | "aviso". */
@@ -5164,6 +5199,7 @@
     }
     function abrirFichaLector(p) {
       const este = lector;
+      if (p.repetido) return mostrarCodigoRepetido(este);
       este.persona = p;
       este.resuelto = false;
       if (p.dentro) {
@@ -5215,6 +5251,7 @@
       if (este !== lector || este.persona !== pregunta) return;
       pintarLector();
       p = buscarEnLector(este, codigo);
+      if (este.porCodigo.get(codigo) === null) return mostrarCodigoRepetido(este);
       if (p) { abrirFichaLector(p); return; }
       playScanBeep("error");
       haptic("reject");
@@ -5252,6 +5289,7 @@
         await leerLector(este);
         await prepararUnaVez(este);
         const ahora = buscarEnLector(este, p.clave);
+        if (este.porCodigo.get(p.clave) === null) return codigoRepetido;
         if (!ahora) return { titulo: "Ya no está en la lista", detalle: "Alguien ha cambiado su grupo hace un momento." };
         if (ahora.dentro) return { ya: ahora };
         if (cambioEnPuerta(p, ahora)) return { revisar: ahora };
@@ -5284,7 +5322,8 @@
       try {
         const resultado = await apuntarEntrada(este, p);
         if (este !== lector) return;
-        if (resultado.revisar) abrirFichaLector(resultado.revisar);
+        if (resultado === codigoRepetido) mostrarCodigoRepetido(este);
+        else if (resultado.revisar) abrirFichaLector(resultado.revisar);
         else if (resultado.ya) abrirFichaLector(Object.assign({}, resultado.ya, { dentro: true }));
         else if (!resultado.bien) { este.resuelto = true; playScanBeep("error"); fichaLector(resultado.titulo, "mal", resultado.detalle, p, { no: "Seguir" }); }
         else {

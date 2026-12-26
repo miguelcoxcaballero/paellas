@@ -849,6 +849,7 @@ select.acceso-papel { min-height: 44px; border: 0; background: transparent; curs
 .icono.cobro { color: var(--m-faint); }
 .icono.cobro .ic { width: 30px; height: 30px; }
 .icono.cobro.es-parcial { color: var(--m-warn-dot); }
+.icono.cobro.es-repetido { color: var(--m-bad); }
 .icono.cobro.es-hecho { color: #2E9A4C; opacity: 1; }
 .icono.cobro.recien .ic { animation: marca-sale .34s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes marca-sale { from { transform: scale(.4); clip-path: inset(0 100% 0 0); } 60% { clip-path: inset(0); } }
