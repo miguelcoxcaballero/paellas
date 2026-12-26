@@ -3,15 +3,14 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { crearDelegacion } = require("../apoyo/datos");
-const { abrirGrupos, limpio } = require("../apoyo/pasos");
+const { abrirGrupos, irA, limpio } = require("../apoyo/pasos");
 const CAMARA = fs.readFileSync(path.join(__dirname, "../apoyo/camara.js"), "utf8");
 
 async function abrir(e, guion) {
   const d = crearDelegacion();
   const p = await e.persona(d.google, "ana", { ancho: 390, guion: CAMARA + "\n" + guion });
   await abrirGrupos(p, d);
-  await p.evaluate(() => window.paellasNav("entries"));
-  await p.click("#entradasLectorBtn");
+  await irA(p, "door");
   await p.waitForSelector("#lectorLista li");
   return { p, d };
 }
@@ -52,11 +51,12 @@ module.exports = prueba => {
         HTMLVideoElement.prototype.play = reproducir;
         return Promise.reject(new DOMException("Bloqueado", "NotAllowedError"));
       };`);
+    await p.click("#lectorCamaraBtn");
+    await p.waitForSelector("text=/No se ha podido iniciar la lectura/");
     assert.equal(await p.evaluate(() => camaraFalsa.vivas()), 0);
-    assert.ok(await p.isVisible("#lectorCamaraTexto"));
     await p.click("#lectorCamaraBtn");
     await p.waitForFunction(() => camaraFalsa.vivas() === 1 && document.getElementById("lectorVideo").readyState >= 2);
-    await p.click("#lectorCloseBtn");
+    await irA(p, "groups");
     assert.equal(await p.evaluate(() => camaraFalsa.vivas()), 0);
     limpio(p);
   });
@@ -73,16 +73,17 @@ module.exports = prueba => {
     limpio(p);
   });
 
-  prueba("cerrar o cambiar de hoja durante una foto libera la imagen y descarta el resultado", async e => {
+  prueba("salir o cambiar de paella durante una foto libera la imagen y descarta el resultado", async e => {
     const { p, d } = await abrir(e, FOTOS);
     await foto(p, 0);
-    await p.selectOption("#lectorHoja", d.presupuesto.id);
+    await p.evaluate(() => returnToDrive());
+    await p.click("#paellasGrid .fila-abrir:has-text('" + d.bienvenida.name + "')");
+    await irA(p, "door");
+    await p.waitForSelector("#lectorLista li");
     await resolver(p, 0, "anterior");
     assert.equal(await p.isVisible("#lectorFicha"), false);
-    await p.selectOption("#lectorHoja", d.hoja.id);
-    await p.waitForSelector("#lectorLista li");
     await foto(p, 1);
-    await p.click("#lectorCloseBtn");
+    await irA(p, "groups");
     await resolver(p, 1, "anterior");
     assert.equal(await p.isVisible("#lectorFicha"), false);
     await recursosLibres(p);

@@ -52,7 +52,7 @@ class Entorno {
     pagina.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) pagina.errores.push("Consola: " + m.text()); });
     pagina.setDefaultTimeout(8000);
     await pagina.goto(this.url + (opciones.hash || ""));
-    if (opciones.recordar !== false && !opciones.sinEsperar) await pagina.waitForSelector("#paellasGrid .paella-card, #editorView:not(.hidden), .paella-inside-layout", { timeout: 10000 });
+    if (opciones.recordar !== false && !opciones.sinEsperar) await pagina.waitForSelector("#paellasGrid .fila:not(.es-hueco), #paellasEmpty:not(.hidden) .vacio-texto, #editorView:not(.hidden)", { timeout: 10000 });
     return pagina;
   }
 }

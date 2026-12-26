@@ -2,15 +2,13 @@
 const assert = require("assert");
 const { crearDelegacion } = require("../apoyo/datos");
 const { pausa, hasta } = require("../apoyo/navegador");
-const { abrirGrupos, editar, abrirFicha, campo, poner, abrirPersona, grupo, guardado, limpio } = require("../apoyo/pasos");
+const { abrirGrupos, abrirFicha, campo, poner, abrirPersona, grupo, guardado, limpio } = require("../apoyo/pasos");
 const LUCIA = "Lucía Ferrer Mas", MARCOS = "Marcos Ibáñez Sala", PAULA = "Paula Navarro Gisbert", ALEX = "Álex Romero Díaz";
 
 async function dos(e, opciones) {
   const d = crearDelegacion(opciones);
   const [ana, bea] = await Promise.all([e.persona(d.google, "ana"), e.persona(d.google, "bea")]);
   await Promise.all([abrirGrupos(ana, d), abrirGrupos(bea, d)]);
-  await editar(ana);
-  await editar(bea);
   return { d, ana, bea };
 }
 
@@ -60,7 +58,6 @@ module.exports = (prueba) => {
     const d = crearDelegacion();
     const ana = await e.persona(d.google, "ana");
     await abrirGrupos(ana, d);
-    await editar(ana);
     await abrirFicha(ana, ALEX);
     // Entre la última lectura y el guardado la hoja se mueve una fila hacia arriba y dos hacia abajo.
     const filas = d.google.filas(d.hoja.id, d.PESTANA);
@@ -83,7 +80,6 @@ module.exports = (prueba) => {
     const d = crearDelegacion();
     const ana = await e.persona(d.google, "ana");
     await abrirGrupos(ana, d);
-    await editar(ana);
     await abrirFicha(ana, PAULA);
     d.google.fallar({ si: /v4\/spreadsheets/, cortar: true });
     await poner(ana, "pago.amount", "41");
@@ -100,7 +96,6 @@ module.exports = (prueba) => {
     const d = crearDelegacion();
     const ana = await e.persona(d.google, "ana");
     await abrirGrupos(ana, d);
-    await editar(ana);
     await abrirFicha(ana, PAULA);
     d.google.fallar({ si: /values:batchUpdate/, metodo: "POST", estado: 403, veces: 1, mensaje: "The caller does not have permission" });
     await poner(ana, "pago.amount", "41");
@@ -113,7 +108,6 @@ module.exports = (prueba) => {
     const d = crearDelegacion({ latencia: 120 });
     const ana = await e.persona(d.google, "ana");
     await abrirGrupos(ana, d);
-    await editar(ana);
     await abrirFicha(ana, LUCIA);
     await abrirPersona(ana, "Hugo Soler Pina");
     const n = campo("persona.02.name");
@@ -131,10 +125,12 @@ module.exports = (prueba) => {
     const d = crearDelegacion();
     const ana = await e.persona(d.google, "ana");
     await abrirGrupos(ana, d);
-    await pausa(10000);
     const leidas = () => d.google.peticiones(/v4\/spreadsheets/, "GET").length;
-    const lecturas = leidas();
-    assert.ok(lecturas > 2 && lecturas <= 8, lecturas + " lecturas al abrir y en 10 s");
+    const alAbrir = leidas();
+    assert.ok(alAbrir <= 8, alAbrir + " lecturas entre la lista de paellas y abrir una");
+    await pausa(10000);
+    const lecturas = leidas() - alAbrir;
+    assert.ok(lecturas > 1 && lecturas <= 5, lecturas + " lecturas en 10 s");
     await ana.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
     await pausa(600);
     const antes = leidas();
@@ -151,7 +147,6 @@ module.exports = (prueba) => {
     const d = crearDelegacion();
     const ana = await e.persona(d.google, "ana");
     await abrirGrupos(ana, d);
-    await editar(ana);
     for (const fallo of [{ estado: 429 }, { estado: 500 }, { estado: 503 }, { cuerpo: "<html>nada" }, { espera: 1500 }]) {
       d.google.fallar(Object.assign({ si: /v4\/spreadsheets|drive\/v3\/files\//, veces: 2 }, fallo));
       const importe = String(30 + Math.floor(Math.random() * 60));
@@ -177,7 +172,7 @@ module.exports = (prueba) => {
     const d = crearDelegacion();
     const carles = await e.persona(d.google, "carles");
     await abrirGrupos(carles, d);
-    assert.strictEqual(await carles.isVisible("#modeToggleBtn"), false);
+    assert.strictEqual(await carles.locator("[data-hacer]:visible:enabled").count(), 0);
     assert.strictEqual(await carles.isVisible("#gruposNuevoBtn"), false);
     await abrirFicha(carles, PAULA);
     assert.strictEqual(await carles.locator("#grupoPanel input:visible, #grupoPanel select:visible").count(), 0);

@@ -2,7 +2,7 @@
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const { crearDelegacion } = require("../apoyo/datos");
-const { abrirGrupos, limpio } = require("../apoyo/pasos");
+const { abrirGrupos, irA, limpio } = require("../apoyo/pasos");
 
 // Con PAELLAS_PROBAR_IMPRESION=1, Poppler pinta cada página completa a ancho de móvil.
 // Las imágenes se pasan en memoria al mismo lector de fotos que utiliza la puerta.
@@ -27,7 +27,7 @@ module.exports = prueba => {
     const d = crearDelegacion();
     const p = await e.persona(d.google, "ana", { ancho: 375 });
     await abrirGrupos(p, d);
-    await p.evaluate(() => window.paellasNav("entries"));
+    await irA(p, "entries");
     const resultado = await p.evaluate(async () => {
       const grupos = currentSheetGroupsModel().groups.filter(g => canEmitTicketsForPaymentStatus(g.payment.status));
       const personas = await emitirEntradas(grupos.map(g => g.id));
@@ -59,7 +59,7 @@ module.exports = prueba => {
     const d = crearDelegacion();
     const p = await e.persona(d.google, "ana", { ancho: 390 });
     await abrirGrupos(p, d);
-    await p.evaluate(() => window.paellasNav("entries"));
+    await irA(p, "entries");
     const paginas = await p.evaluate(async () => {
       await loadTicketLibraries();
       const base = { name: "Prueba", groupTitle: "Grupo de prueba", code: "PAE-PRUEBA01",

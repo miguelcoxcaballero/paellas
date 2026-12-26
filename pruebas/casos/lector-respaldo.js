@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { crearDelegacion } = require("../apoyo/datos");
-const { abrirGrupos, limpio } = require("../apoyo/pasos");
+const { abrirGrupos, irA, limpio } = require("../apoyo/pasos");
 const CAMARA = fs.readFileSync(path.join(__dirname, "../apoyo/camara.js"), "utf8");
 
 async function abrir(e, modo) {
@@ -31,13 +31,13 @@ async function abrir(e, modo) {
     }`;
   const p = await e.persona(d.google, "ana", { ancho: 390, guion });
   await abrirGrupos(p, d);
-  await p.evaluate(() => window.paellasNav("entries"));
+  await irA(p, "door");
   if (modo === "sin-libreria") await p.route("**/lib/jsQR.js", r => r.abort());
   const qr = await p.evaluate(async () => {
     await loadTicketLibraries();
     return createQrDataUrl("LECTURA-DE-PRUEBA");
   });
-  await p.click("#entradasLectorBtn");
+  await p.click("#lectorCamaraBtn");
   await p.waitForSelector("#lectorLista li");
   return { p, qr };
 }
@@ -47,7 +47,7 @@ async function comprobar(p) {
   assert.equal(await p.evaluate(() => intentos), 1);
   await p.keyboard.press("Escape");
   await p.waitForSelector("#lectorFicha", { state: "hidden" });
-  await p.click("#lectorCloseBtn");
+  await irA(p, "groups");
   assert.equal(await p.evaluate(() => camaraFalsa.vivas()), 0);
   limpio(p);
 }
@@ -72,7 +72,7 @@ module.exports = prueba => {
     await p.waitForFunction(() => intentos > 2);
     assert.equal(await p.evaluate(() => typeof window.jsQR), "undefined");
     assert.equal(await p.isVisible("#lectorFicha"), false);
-    await p.click("#lectorCloseBtn");
+    await irA(p, "groups");
     limpio(p);
   });
   prueba("un único fotograma ilegible tampoco detiene el lector local", async e => {

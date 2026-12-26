@@ -2,7 +2,7 @@
 const assert = require("assert"), fs = require("fs");
 const { crearDelegacion } = require("../apoyo/datos");
 const { pausa, hasta, desbordes } = require("../apoyo/navegador");
-const { abrirGrupos, editar, abrirFicha, campo, poner, abrirPersona, grupo, guardado, limpio } = require("../apoyo/pasos");
+const { abrirGrupos, irA, abrirFicha, campo, poner, abrirPersona, grupo, guardado, limpio } = require("../apoyo/pasos");
 const LUCIA = "Lucía Ferrer Mas", PAULA = "Paula Navarro Gisbert", TERESA = "Teresa Blanco Ureña";
 const formulario = "#formularioModal.visible";
 const c = (clave) => formulario + " [name='" + clave + "'], " + formulario + " [data-clave='" + clave + "']";
@@ -11,7 +11,6 @@ async function listo(e, quien, opciones, datos) {
   const d = crearDelegacion(datos);
   const p = await e.persona(d.google, quien || "ana", opciones);
   await abrirGrupos(p, d);
-  await editar(p);
   return { d, p };
 }
 const escribir = (p, etiqueta, valor) => p.locator(formulario).getByLabel(etiqueta, { exact: false }).first().fill(valor);
@@ -38,7 +37,6 @@ module.exports = (prueba) => {
     const { d, p: ana } = await listo(e);
     const bea = await e.persona(d.google, "bea");
     await abrirGrupos(bea, d);
-    await editar(bea);
     for (const [p, n] of [[ana, "Olga Nieto Ferrando"], [bea, "Quim Serra Lloret"]]) { await p.click("#gruposNuevoBtn"); await escribir(p, "Responsable", n); }
     await Promise.all([ana, bea].map((p) => p.click("#formularioConfirmarBtn")));
     await Promise.all([ana, bea].map((p) => p.waitForSelector(".grupo-fila:has-text('Olga Nieto Ferrando')", { timeout: 9000 })));
@@ -107,7 +105,8 @@ module.exports = (prueba) => {
 
   prueba("el precio por persona no toca a los grupos que ya han pagado", async (e) => {
     const { d, p } = await listo(e);
-    await p.click("#gruposPrecioBtn");
+    await irA(p, "settings");
+    await p.click(".ajuste:has-text('Precio por persona')");
     await p.waitForSelector(formulario);
     await p.locator(formulario + " input").first().fill("9,50");
     await p.click("#formularioConfirmarBtn");
@@ -130,17 +129,33 @@ module.exports = (prueba) => {
     limpio(p);
   });
 
-  prueba("el sitio en el plano se guarda en la hoja y lo ven los demás", async (e) => {
+  prueba("cobrar y aceptar desde la fila, y deshacerlo", async (e) => {
     const { d, p } = await listo(e);
-    const bea = await e.persona(d.google, "bea");
-    await abrirGrupos(bea, d);
-    await abrirFicha(p, PAULA);
-    const valor = await p.evaluate((s) => { const x = document.querySelector(s); return [...x.options].map((o) => o.value).filter((v) => v && v !== x.value).pop(); }, campo("plano.mesa"));
-    await p.selectOption(campo("plano.mesa"), valor);
-    await hasta(() => grupo(d, PAULA)["Plano - mesa"] === valor, "la mesa llega a la hoja", 9000);
-    await abrirFicha(bea, PAULA);
-    await bea.waitForFunction(([s, v]) => document.querySelector(s).value === v, [campo("plano.mesa"), valor], { timeout: 7000 });
-    limpio(p, bea);
+    const fila = (n) => p.locator(".grupo:has-text('" + n + "')");
+    await fila(PAULA).locator("[data-hacer='cobrar']").click();
+    await hasta(() => grupo(d, PAULA)["Pago - estado"] === "Pagado", "el cobro llega a la hoja");
+    assert.strictEqual(await p.evaluate(() => document.body.classList.contains("group-panel-open")), false);
+    await p.click(".aviso-accion:has-text('Deshacer')");
+    await hasta(() => grupo(d, PAULA)["Pago - estado"] === "Pendiente de pago", "y se deshace");
+    await fila(TERESA).getByRole("button", { name: "Aceptar" }).click();
+    await hasta(() => grupo(d, TERESA)["Pago - estado"] === "Pendiente de pago", "la petición se acepta");
+    await guardado(p);
+    limpio(p);
+  });
+
+  prueba("las columnas del plano de una hoja antigua ni se enseñan ni se tocan", async (e) => {
+    const d = crearDelegacion();
+    d.google.filas(d.hoja.id, d.PESTANA).forEach((f, i) => f.push(...(i ? ["M-0" + i, "F-0" + i] : ["Plano - mesa", "Plano - fuego"])));
+    const p = await e.persona(d.google, "ana");
+    await abrirGrupos(p, d);
+    const antes = { mesa: grupo(d, LUCIA)["Plano - mesa"], fuego: grupo(d, LUCIA)["Plano - fuego"] };
+    assert.match(antes.mesa + antes.fuego, /M-0\dF-0\d/);
+    await abrirFicha(p, LUCIA);
+    assert.strictEqual(await p.locator("#grupoPanel [data-campo^='plano']").count(), 0);
+    await poner(p, "pago.payer", "Lucía Ferrer");
+    await guardado(p);
+    assert.deepStrictEqual({ mesa: grupo(d, LUCIA)["Plano - mesa"], fuego: grupo(d, LUCIA)["Plano - fuego"] }, antes);
+    limpio(p);
   });
 
   prueba("el historial cuenta quién cambió qué", async (e) => {
@@ -162,6 +177,45 @@ module.exports = (prueba) => {
     limpio(p);
   });
 
+  prueba("volver a abrir la web enseña la lista, y si se estaba en una paella, la paella", async (e) => {
+    const d = crearDelegacion(), p = await e.persona(d.google, "ana", {});
+    const base = p.url().split("#")[0];
+    await pausa(600);
+    await p.goto("about:blank"); await p.goto(base);
+    await p.waitForSelector("#paellasGrid .fila-abrir");
+    await abrirGrupos(p, d);
+    await pausa(600);
+    await p.goto("about:blank"); await p.goto(base);
+    await p.waitForSelector(".grupo-fila");
+    limpio(p);
+  });
+  prueba("tocar una paella antes de que acabe el arranque no devuelve al inicio", async (e) => {
+    const d = crearDelegacion({ latencia: () => 10 + Math.random() * 180 });
+    const p = await e.persona(d.google, "ana", {});
+    // El perfil llega tarde, cuando ya se ha entrado en la paella.
+    let soltar;
+    const espera = new Promise((ok) => { soltar = ok; });
+    await p.route(/\/about\?/, async (ruta) => { await espera; await ruta.fallback(); });
+    await p.reload();
+    await abrirGrupos(p, d);
+    await pausa(300);
+    soltar();
+    await pausa(1200);
+    assert.ok(await p.isVisible(".grupo-fila"), "sigue dentro de la paella");
+    limpio(p);
+  });
+  for (const ancho of [1920, 2560, 3840]) {
+    prueba("en una pantalla de " + ancho + " px el contenido va centrado y con su ancho", async (e) => {
+      const { p } = await listo(e, "ana", { ancho });
+      const caja = await p.evaluate(() => {
+        const r = document.querySelector(".grupo-fila").parentElement.getBoundingClientRect();
+        return { izq: r.left, der: document.documentElement.clientWidth - r.right, ancho: r.width, cabecera: document.querySelector("header, .topbar").getBoundingClientRect().width };
+      });
+      assert.ok(caja.ancho > 850, JSON.stringify(caja));
+      assert.ok(Math.abs(caja.izq - caja.der) < 20, JSON.stringify(caja));
+      assert.ok(caja.cabecera > ancho - 20, JSON.stringify(caja));
+    });
+  }
   for (const ancho of [1280, 820, 390]) {
     prueba("nada se sale de la pantalla y se maneja con el teclado a " + ancho + " px", async (e) => {
       const { p } = await listo(e, "ana", { ancho });
@@ -179,9 +233,9 @@ module.exports = (prueba) => {
       for (let i = 0; i < 14; i += 1) { await p.keyboard.press("Tab"); assert.ok(await p.evaluate(() => !!document.activeElement.closest("#formularioModal")), "el foco sale del diálogo"); }
       await p.keyboard.press("Escape");
       await cerrado(p);
-      for (const vista of ["entries", "history", "table"]) { await p.evaluate((v) => window.paellasNav(v), vista); await pausa(350); await mirar(vista); }
+      for (const vista of ["entries", "design", "door", "settings", "history", "table", "files"]) { await p.evaluate((v) => window.paellasNav(v), vista); await pausa(500); await mirar(vista); }
       if (ancho < 600) {
-        const chicos = await p.evaluate(() => { window.paellasNav("groups"); return new Promise((ok) => setTimeout(() => ok([...document.querySelectorAll("#sheetGroupsView button, #sheetGroupsView select, .mobile-nav button")].filter((n) => n.checkVisibility() && n.getBoundingClientRect().height && n.getBoundingClientRect().height < 40).map((n) => n.textContent.trim().slice(0, 30) + " " + Math.round(n.getBoundingClientRect().height))), 300)); });
+        const chicos = await p.evaluate(() => { window.paellasNav("groups"); return new Promise((ok) => setTimeout(() => ok([...document.querySelectorAll("#sheetGroupsView button, #sheetGroupsView select, .barra-abajo button")].filter((n) => n.checkVisibility() && n.getBoundingClientRect().height && n.getBoundingClientRect().height < 40).map((n) => n.textContent.trim().slice(0, 30) + " " + Math.round(n.getBoundingClientRect().height))), 300)); });
         assert.deepStrictEqual(chicos, []);
       }
       limpio(p);

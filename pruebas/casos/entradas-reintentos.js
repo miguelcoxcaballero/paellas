@@ -1,13 +1,13 @@
 "use strict";
 const assert = require("node:assert/strict");
 const { crearDelegacion } = require("../apoyo/datos");
-const { abrirGrupos, limpio } = require("../apoyo/pasos");
+const { abrirGrupos, irA, limpio } = require("../apoyo/pasos");
 
 async function preparar(e) {
   const d = crearDelegacion();
   const p = await e.persona(d.google, "ana", { ancho: 390 });
   await abrirGrupos(p, d);
-  await p.evaluate(() => window.paellasNav("entries"));
+  await irA(p, "entries");
   await p.click("#entradasEnviarBtn");
   await p.click("#envioTodas");
   const fila = p.locator("#envioLista li").first();
@@ -106,25 +106,28 @@ module.exports = prueba => {
     limpio(p);
   });
 
-  prueba("no se sobrescribe una entrada compartida con otra cuenta, aunque conserve el mismo código", async e => {
+  prueba("si se corrige el correo, la entrada pasa a la dirección nueva y la equivocada la pierde", async e => {
     const { p, d, email, enviar } = await preparar(e);
     assert.match(await enviar(), /1 entrada enviada/);
     const [previa] = pdfs(d);
-    const version = previa.version, original = previa.contenido;
-    const resultado = await p.evaluate(async ({ codigo, carpeta, correo }) => {
+    const mandarA = correo => p.evaluate(async ({ codigo, carpeta, correo }) => {
       const [muestra] = buildTicketPeopleFromGroup(currentSheetGroupsModel().groups[0]);
-      const persona = { ...muestra, email: correo, code: codigo };
       const design = await disenoParaEntradas();
       try {
-        await enviarEntrada(persona, design, carpeta, effectiveTicketEventName(design), "");
+        await enviarEntrada({ ...muestra, email: correo, code: codigo }, design, carpeta, effectiveTicketEventName(design), "");
         return "";
       } catch (error) { return error.message; }
-    }, { codigo: previa.appProperties.paellasEntrada, carpeta: previa.parents[0], correo: "otra-cuenta@example.com" });
-    assert.match(resultado, /compartid|acceso|destinatario/i);
-    assert.equal(previa.version, version);
+    }, { codigo: previa.appProperties.paellasEntrada, carpeta: previa.parents[0], correo });
+    assert.equal(await mandarA("correo-bueno@example.com"), "");
+    assert.deepEqual(destinatarios(previa), ["correo-bueno@example.com"]);
+    assert.deepEqual(d.google.avisos.map(a => a.para), [email, "correo-bueno@example.com"]);
+    assert.equal(pdfs(d).length, 1);
+    // Compartida además a mano con otra persona: no se toca.
+    previa.permisosPropios.push({ id: "a-mano", role: "reader", type: "user", email: "otra-cuenta@example.com", emailAddress: "otra-cuenta@example.com" });
+    const original = previa.contenido;
+    assert.match(await mandarA("correo-bueno@example.com"), /más gente/);
     assert.equal(previa.contenido === original, true);
-    assert.deepEqual(destinatarios(previa), [email]);
-    assert.deepEqual(d.google.avisos.map(a => a.para), [email]);
+    assert.equal(d.google.avisos.length, 2);
     limpio(p);
   });
 
