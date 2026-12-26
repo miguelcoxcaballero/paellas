@@ -14,14 +14,14 @@
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-  <meta name="app-build" content="20261227-0800">
+  <meta name="app-build" content="20261227-0900">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://accounts.google.com; connect-src 'self' https://*.googleapis.com https://accounts.google.com https://script.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <script>
     (function () {
-      var build = "20261227-0800";
+      var build = "20261227-0900";
       try {
         var u = new URL(location.href);
         if (u.searchParams.has("_v")) {
@@ -881,7 +881,7 @@
       /* Groups view extreme compact */
     }
   </style>
-  <link rel="stylesheet" href="theme-mercado.css?v=20261227-0800">
+  <link rel="stylesheet" href="theme-mercado.css?v=20261227-0900">
 </head>
 <body>
   <div class="app">
@@ -984,7 +984,7 @@
         </header>
         <div class="sheet-bar sheet-pages">
           <div id="sheetTabs" class="tabs editor-tabs" aria-label="Pestañas de la hoja"></div>
-          <button id="addSheetTabBtn" class="enlace edit-only" type="button">Nueva pestaña</button>
+          <button id="addSheetTabBtn" class="enlace edit-only" type="button"><span data-ic="add"></span>Nueva pestaña</button>
         </div>
         <div id="paellaHueco" class="vista hidden-panel">
           <ul id="paellaCargando" class="filas" aria-label="Cargando"></ul>
@@ -1272,8 +1272,8 @@
     </section>
   </div>
 
-  <script src="iconos.js?v=20261227-0800"></script>
-  <script src="paellas-nucleo.js?v=20261227-0800"></script>
+  <script src="iconos.js?v=20261227-0900"></script>
+  <script src="paellas-nucleo.js?v=20261227-0900"></script>
   <script>
     const GOOGLE_CLIENT_ID = "435784295430-cmug30o42f1vu4ijgor9sjb0ro4oo37o.apps.googleusercontent.com";
     // Registered Android client for com.inhouse.paellas; old APKs retain their web redirect.
@@ -2188,9 +2188,6 @@
     function isFormSectionEntry(item) {
       return !!(item && item.kind === "section");
     }
-    function isFormQuestionEntry(item) {
-      return !!(item && item.kind !== "section");
-    }
     function createPaellaTemplateQuestion(config) {
       const question = createLocalFormQuestion(config && config.type ? config.type : "short");
       question.templateKey = String(config && config.templateKey || "");
@@ -2539,9 +2536,6 @@
     }
     function cloneFormItem(item) { return Object.assign({}, item, { options: (item.options || []).slice() }); }
     function normalizeFormQuestionType(item) { return item && /^(paragraph|choice|checkbox|otro)$/.test(item.type) ? item.type : "short"; }
-    function getFormQuestionItems() {
-      return state.formItems.filter(isFormQuestionEntry);
-    }
     /** The item for Google. What this editor does not show (a drop-down, its images, the
         "Other" option) stays as it was. */
     function buildFormsItemFromLocal(local) {
@@ -2844,7 +2838,7 @@
         "?supportsAllDrives=true&fields=id,name,mimeType,modifiedTime,headRevisionId,capabilities(canEdit),appProperties"
       ).then(function (file) {
         if (!file || file.mimeType !== "application/vnd.google-apps.spreadsheet") {
-          throw new Error("El archivo seleccionado no es un Google Sheets válido.");
+          throw new Error("Ese archivo no es una hoja de cálculo.");
         }
         return fetchJson(
           "https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(id) +
@@ -2889,7 +2883,7 @@
       ]).then(function (parts) {
         const file = parts[0];
         if (!file || file.mimeType !== DRIVE_FORM_MIME) {
-          throw new Error("El archivo seleccionado no es un Google Forms válido.");
+          throw new Error("Ese archivo no es un formulario.");
         }
         return { file: file, form: parts[1], responses: parts[2] };
       });
@@ -3429,7 +3423,7 @@
         texto: sinHoja ? (crear ? "Abre la inscripción" : "Todavía no hay inscripción") : "Todavía no hay grupos",
         detalle: sinHoja
           ? (crear ? "Cada grupo se apunta en un formulario y aparece aquí solo." : "Los grupos aparecerán aquí cuando quien organiza la paella la abra.")
-          : (enlace ? "Aparecerán aquí en cuanto alguien rellene el formulario. Manda el enlace a quien quiera apuntarse." : "Esta hoja no tiene grupos."),
+          : (enlace ? "Manda el enlace a quien quiera apuntarse." : "Esta hoja no tiene grupos."),
         accion: sinHoja ? (crear ? { texto: "Crear la inscripción", fn: abrirNuevaInscripcion } : null) : (enlace ? { texto: "Copiar el enlace", fn: function () { copiarInscripcion(enlace); } } : null)
       });
     }
@@ -4764,7 +4758,7 @@
         conciliar(nodo.lastElementChild, s.gente, function (p) { return p.key; }, crearFilaEntrada, pintarFilaEntrada);
       });
       const peticiones = todos.length - groups.length;
-      ponerTexto(document.getElementById("entradasNota"), !gente.length || !peticiones ? "" : (peticiones === 1 ? "Falta un grupo por aceptar" : "Faltan " + peticiones + " grupos por aceptar") + ": sin eso no tienen entrada.");
+      ponerHtml(document.getElementById("entradasNota"), !gente.length || !peticiones ? "" : dato("pending", cuantos(peticiones, "grupo por aceptar", "grupos por aceptar"), cuantos(peticiones, "grupo", "grupos") + " por aceptar, todavía sin entradas"));
       const vacia = document.getElementById("entradasVacia");
       vacia.classList.toggle("hidden", !!secciones.length);
       if (!secciones.length) {
@@ -7287,7 +7281,7 @@
       const targetId = targetFolderId || "root";
       const currentParents = Array.isArray(item.parents) ? item.parents.filter(Boolean) : [];
       if (item.mimeType === DRIVE_FOLDER_MIME && item.id === targetId) {
-        return Promise.reject(new Error("No puedes mover una carpeta dentro de si misma."));
+        return Promise.reject(new Error("No puedes mover una carpeta dentro de sí misma."));
       }
       if (currentParents.length === 1 && currentParents[0] === targetId) {
         return Promise.resolve(item);
@@ -8018,7 +8012,7 @@
       const hecho = { formId: "", preguntas: false, hoja: nuevoIntento() };
       abrirFormulario({
         titulo: "Crear la inscripción",
-        texto: "Un formulario de Google pide los datos del responsable, el fuego, el concurso y cada persona del grupo. Después puedes cambiar las preguntas.",
+        texto: "Después puedes cambiar las preguntas.",
         campos: [
           { clave: "nombre", etiqueta: "Nombre del formulario", icono: "edit", valor: "Inscripción " + raiz.name, obligatorio: true, entero: true, falta: "Ponle un nombre." },
           { clave: "personas", etiqueta: "Personas por grupo, como mucho", icono: "group", valor: "8", modo: "numeric", obligatorio: true, entero: true, falta: "Pon cuántas personas caben." }
@@ -9271,12 +9265,6 @@
       }
       return currentFolderId();
     }
-    function currentFormFolderLabel() {
-      if (state.activePaellaStack && state.activePaellaStack.length) {
-        return state.activePaellaStack.map(function (entry) { return entry.name; }).join(" / ");
-      }
-      return cloneFolderStack(state.folderStack).map(function (entry) { return entry.name; }).join(" / ");
-    }
     function fetchLinkedSheetOptions(folderId) {
       if (!isValidDriveId(folderId)) return Promise.reject(new Error("ID de carpeta no válido"));
       const query = encodeURIComponent(
@@ -9312,7 +9300,7 @@
     function runAppsScriptLinker(functionName, parameters) {
       const deploymentId = currentLinkerDeploymentId();
       if (!deploymentId) {
-        return Promise.reject(new Error("Falta configurar el deployment del Apps Script para la vinculacion nativa."));
+        return Promise.reject(new Error("Falta configurar la unión entre formularios y hojas."));
       }
       return fetchJson(
         "https://script.googleapis.com/v1/scripts/" + encodeURIComponent(deploymentId) + ":run",
@@ -9341,7 +9329,7 @@
         return Promise.reject(new Error("Faltan datos para vincular el formulario."));
       }
       if (!hasNativeFormLinker()) {
-        return Promise.reject(new Error("Falta configurar el Apps Script de vinculacion nativa."));
+        return Promise.reject(new Error("Falta configurar la unión entre formularios y hojas."));
       }
       return runAppsScriptLinker("linkFormToSpreadsheet", [targetFormId, targetSheetId]).then(function (result) {
         return setFormLinkMirror(targetFormId, targetSheetId).then(function () {
@@ -9353,7 +9341,7 @@
       const targetFormId = String(formId || "").trim();
       if (!targetFormId) return Promise.resolve(false);
       if (!hasNativeFormLinker()) {
-        return Promise.reject(new Error("Falta configurar el Apps Script de vinculacion nativa."));
+        return Promise.reject(new Error("Falta configurar la unión entre formularios y hojas."));
       }
       return runAppsScriptLinker("unlinkFormFromSpreadsheet", [targetFormId]).then(function (result) {
         return setFormLinkMirror(targetFormId, "").then(function () {

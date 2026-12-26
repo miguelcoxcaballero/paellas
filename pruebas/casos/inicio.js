@@ -156,8 +156,10 @@ module.exports = (prueba) => {
     const p = await e.persona(d.google, "ana");
     await abrirGrupos(p, d);
     await p.click("#viewTabs [data-view='settings']");
+    await p.waitForURL(/ver=ajustes/);
     await p.click(".ajuste:has-text('Historial')");
-    await p.waitForFunction(() => state.spreadsheetViewMode === "history");
+    await p.waitForURL(/ver=historial/);
+    await pausa(100);
     await p.goBack();
     await p.waitForFunction(() => state.spreadsheetViewMode === "settings");
     for (let i = 0; i < 4 && await p.locator("#paellasGrid").isHidden(); i++) { await p.goBack(); await pausa(300); }

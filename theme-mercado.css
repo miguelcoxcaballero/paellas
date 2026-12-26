@@ -202,9 +202,7 @@ html:not(.restoring-session) body:has(#loginView:not(.hidden)) .topbar { display
 }
 
 .btn { white-space: nowrap; }
-@media (max-width: 760px) {
-  .brand .brand-name { display: inline !important; }
-}
+.topbar:not(:has(> .lugar:not(.hidden))) .brand-name { display: inline; }
 
 .app { position: relative; isolation: isolate; }
 #driveView, #editorView { background: transparent !important; }
@@ -486,7 +484,7 @@ html.restoring-session #loginView {
 .enlace > .ic { width: 20px; height: 20px; margin-right: 6px; }
 .campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
 .campo { display: grid; gap: 5px; align-content: start; min-width: 0; }
-.campo.es-entero { grid-column: 1 / -1; }
+:is(.campo, .campo-icono).es-entero { grid-column: 1 / -1; }
 .campo > span { font-size: 13.5px; color: var(--m-muted); }
 .campo input, .campo select, .campo textarea {
   width: 100%; min-width: 0; min-height: 44px; padding: 9px 12px; border: 1px solid var(--m-line-2); border-radius: 8px; background: #fff; color: var(--m-ink);
@@ -502,9 +500,6 @@ html.restoring-session #loginView {
 .persona-fila .flecha { width: 22px; height: 22px; color: var(--m-faint); transition: transform .18s ease; }
 .persona-fila[aria-expanded="true"] .flecha { transform: rotate(180deg); }
 .persona-datos { padding: 4px 0 16px; display: grid; gap: 10px; }
-@media (min-width: 1100px) {
-  body:has(#grupoPanel:not(.hidden)) #sheetGroupsView { margin-right: calc(440px - var(--m-pad) + 24px); }
-}
 @media (max-width: 760px) {
   .grupo-panel { width: 100vw; box-shadow: none; padding-top: env(safe-area-inset-top, 0px); }
   .grupo-fila { padding-inline: 2px; }
@@ -947,7 +942,7 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
 .sheet-bar { flex: none; display: flex; align-items: center; gap: 16px; padding: 14px var(--m-pad) 10px; }
 #sheetWrap { flex: 1 1 auto; min-height: 0; margin: 0 var(--m-pad) 20px; }
 
-@media (min-width: 1100px) {
+@media (min-width: 1100px) and (max-width: 1850px) {
   body:has(#grupoPanel:not(.hidden)) #sheetGroupsView { margin-right: 440px; padding-right: 24px; }
 }
 @media (min-width: 900px), (min-aspect-ratio: 1) and (max-height: 520px) {
