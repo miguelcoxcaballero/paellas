@@ -169,4 +169,48 @@ module.exports = prueba => {
     assert.deepEqual(archivo(d).logos, ["", "", ""]);
     limpio(p);
   });
+
+  prueba("añadir y quitar un logo conserva los otros que han cambiado desde otro dispositivo", async e => {
+    const { p, d } = await abrir(e);
+    const q = await e.persona(d.google, "bea", { ancho: 1200 });
+    await abrirGrupos(q, d);
+    await irA(q, "entries");
+    await q.click("#entradasDisenoBtn");
+    await q.waitForSelector("#entriesDesignPreview svg");
+    const agregar = async (pagina, i, color) => {
+      await pagina.setInputFiles("#entriesLogoInput" + i, await logo(pagina, color));
+      await pagina.waitForSelector("#entriesLogoClear" + i + ":visible");
+      await pagina.waitForFunction(() => !hasPendingTicketDesign());
+      return archivo(d).logos[i];
+    };
+    const primero = await agregar(p, 0, "red");
+    const segundo = await agregar(q, 1, "green");
+    assert.deepEqual(archivo(d).logos, [primero, segundo, ""]);
+    await p.click("#entriesLogoClear0");
+    await p.waitForFunction(() => !hasPendingTicketDesign());
+    assert.deepEqual(archivo(d).logos, ["", segundo, ""]);
+    assert.ok(await p.isVisible("#entriesLogoClear1"));
+    limpio(p, q);
+  });
+
+  prueba("elegir un logo mientras se lee el diseño compartido mantiene los dos anteriores", async e => {
+    const { p, d } = await abrir(e);
+    for (const i of [1, 2]) {
+      await p.setInputFiles("#entriesLogoInput" + i, await logo(p, i === 1 ? "green" : "red"));
+      await p.waitForSelector("#entriesLogoClear" + i + ":visible");
+      await p.waitForFunction(() => !hasPendingTicketDesign());
+    }
+    const antes = archivo(d).logos;
+    const q = await e.persona(d.google, "bea");
+    await abrirGrupos(q, d);
+    await irA(q, "entries");
+    d.google.fallar({ si: /alt=media/, espera: 1500, veces: 1 });
+    await q.click("#entradasDisenoBtn");
+    await q.setInputFiles("#entriesLogoInput0", await logo(q, "blue"));
+    await q.waitForSelector("#entriesLogoClear0:visible");
+    await q.waitForFunction(() => !hasPendingTicketDesign());
+    assert.ok(archivo(d).logos[0]);
+    assert.deepEqual(archivo(d).logos.slice(1), antes.slice(1));
+    limpio(p, q);
+  });
 };

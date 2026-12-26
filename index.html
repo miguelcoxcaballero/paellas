@@ -4927,25 +4927,54 @@
       sesion.archivo = creado.id;
       return creado;
     }
+    // Cada posición del logo se modifica por separado, igual que el título o el pie.
+    function mergeTicketDesign(base, ...patches) {
+      const result = Object.assign({}, base);
+      for (const patch of patches) {
+        if (!patch) continue;
+        const logos = patch.logos && Object.assign((result.logos || []).slice(), patch.logos);
+        Object.assign(result, patch);
+        if (logos) result.logos = logos;
+      }
+      return result;
+    }
     function showTicketDesign(sesion, design) {
       if (!isTicketDesignSessionOpen(sesion)) return;
-      state.ticketDesign = Object.assign({}, design, sesion.enviando || {}, sesion.cambios);
+      state.ticketDesign = mergeTicketDesign(design, sesion.enviando, sesion.cambios);
       saveTicketDesignToStorage(state.ticketDesign);
       fillEntriesDesignInputs();
       updateEntriesDesignPreview();
     }
-    function loadTicketDesign() {
+    async function loadTicketDesign() {
       const sesion = ticketDesignSession();
-      return readTicketDesignFromDrive(sesion).then(function (design) {
+      const turno = Symbol();
+      sesion.lectura = turno;
+      try {
+        const design = await readTicketDesignFromDrive(sesion);
+        if (sesion.lectura !== turno || !isTicketDesignSessionOpen(sesion)) return;
         sesion.leido = true;
         if (design) showTicketDesign(sesion, design);
         return design;
+      } catch (error) {
+        if (sesion.lectura === turno && isTicketDesignSessionOpen(sesion)) throw error;
+      }
+    }
+    function showTicketSaveError(sesion) {
+      const err = sesion.errorGuardado;
+      if (!err || !isTicketDesignSessionOpen(sesion)) return;
+      showEntriesDesignSaveStatus(err.danado ? err.message : "Sin guardar en Drive. " + messageFromError(err, ""), "error", state.canEdit === false ? null : {
+        texto: err.danado ? "Sustituirlo por este" : "Reintentar",
+        fn: function () { if (isTicketDesignSessionOpen(sesion)) saveTicketDesignChanges(!!err.danado); }
       });
     }
     function saveTicketDesignChanges(sustituir) {
       const sesion = ticketDesignSession();
       if (sesion.guardado) return sesion.guardado;
       if (!Object.keys(sesion.cambios).length) return Promise.resolve(true);
+      if (state.canEdit === false) return Promise.resolve(false);
+      // La escritura relee la última versión de Drive y sustituye la lectura de apertura.
+      sesion.lectura = null;
+      sesion.errorGuardado = null;
       showEntriesDesignSaveStatus("Guardando…");
       sesion.guardado = (async function () {
         while (Object.keys(sesion.cambios).length) {
@@ -4955,7 +4984,7 @@
           try { previo = await readTicketDesignFromDrive(sesion); }
           catch (err) { if (!(sustituir && err.danado)) throw err; }
           sesion.leido = true;
-          const design = normalizeTicketDesignFromObj(Object.assign({}, previo || sesion.local, sesion.enviando));
+          const design = normalizeTicketDesignFromObj(mergeTicketDesign(previo || sesion.local, sesion.enviando));
           await writeTicketDesignToDrive(sesion, design);
           sesion.enviando = null;
           showTicketDesign(sesion, design);
@@ -4964,14 +4993,10 @@
         return true;
       })().catch(function (err) {
         console.warn("No se ha podido guardar el diseño:", err);
-        sesion.cambios = Object.assign({}, sesion.enviando || {}, sesion.cambios);
+        sesion.cambios = mergeTicketDesign(sesion.enviando, sesion.cambios);
         sesion.enviando = null;
-        if (isTicketDesignSessionOpen(sesion)) {
-          showEntriesDesignSaveStatus((err.danado ? err.message : "Sin guardar en Drive. " + messageFromError(err, "")), "error", {
-            texto: err.danado ? "Sustituirlo por este" : "Reintentar",
-            fn: function () { saveTicketDesignChanges(!!err.danado); }
-          });
-        }
+        sesion.errorGuardado = err;
+        showTicketSaveError(sesion);
         return false;
       }).then(function (ok) {
         sesion.guardado = null;
@@ -5064,9 +5089,9 @@
       const sesion = ticketDesignSession();
       const d = currentTicketDesign();
       if (!sesion.local) sesion.local = Object.assign({}, d);
-      Object.assign(d, patch);
-      Object.assign(sesion.cambios, patch);
-      saveTicketDesignToStorage(d);
+      state.ticketDesign = mergeTicketDesign(d, patch);
+      sesion.cambios = mergeTicketDesign(sesion.cambios, patch);
+      saveTicketDesignToStorage(state.ticketDesign);
       updateEntriesDesignPreview();
       saveTicketDesignChanges();
     }
@@ -5104,10 +5129,7 @@
         if (!vigente() || typeof raw !== "string") return;
         resizeLogoImage(raw, 400).then(function (resized) {
           if (!vigente()) return;
-          const d = currentTicketDesign();
-          const logos = (d.logos || ["", "", ""]).slice();
-          logos[slotIndex] = resized;
-          commitTicketDesignField({ logos: logos });
+          commitTicketDesignField({ logos: { [slotIndex]: resized } });
         }).catch(function (err) {
           if (vigente()) showEntriesDesignSaveStatus("No se pudo cargar la imagen");
         }).finally(function () { if (vigente()) pendientes[slotIndex] = null; });
@@ -5130,9 +5152,10 @@
       fillEntriesDesignInputs();
       updateEntriesDesignPreview();
       if (sesion.guardado) return;
+      if (sesion.errorGuardado) return showTicketSaveError(sesion);
       showEntriesDesignSaveStatus("Abriendo el diseño guardado…");
-      loadTicketDesign().then(function () {
-        if (isTicketDesignSessionOpen(sesion) && !sesion.guardado) showEntriesDesignSaveStatus("");
+      loadTicketDesign().then(function (design) {
+        if (design !== undefined && isTicketDesignSessionOpen(sesion) && !sesion.guardado) showEntriesDesignSaveStatus("");
       }).catch(function (err) {
         console.warn("No se ha podido leer el diseño:", err);
         if (!isTicketDesignSessionOpen(sesion) || sesion.guardado) return;
@@ -5198,10 +5221,7 @@
             e.stopPropagation();
             const sesion = ticketDesignSession();
             if (sesion.lecturasLogo) sesion.lecturasLogo[i] = null;
-            const d = currentTicketDesign();
-            const logos = (d.logos || ["", "", ""]).slice();
-            logos[i] = "";
-            commitTicketDesignField({ logos: logos });
+            commitTicketDesignField({ logos: { [i]: "" } });
           });
         }
       });
