@@ -8834,7 +8834,7 @@
         const logoGroupX = activeLogos.length ? (HEADER_RIGHT - totalLogoW) : HEADER_RIGHT;
         const titleMaxWidth = activeLogos.length ? Math.max(44, logoGroupX - TEXT_LEFT - 3) : 85;
 
-        const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: [105, 148] });
+        const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: [105, 148], compress: true, putOnlyUsedFonts: true });
 
         people.forEach(function (person, index) {
           if (index > 0) doc.addPage([105, 148], "portrait");
@@ -8886,7 +8886,7 @@
           }
         
         // QR Code (Right aligned)
-        doc.addImage(qrDataUrl, "PNG", 64, 34, 32, 32);
+        doc.addImage(qrDataUrl, "PNG", 64, 34, 32, 32, undefined, "FAST");
         
         // Info Section (Left side)
         let leftY = 38;
