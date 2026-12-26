@@ -9819,7 +9819,27 @@
         try {
           if (window.BarcodeDetector && (await window.BarcodeDetector.getSupportedFormats()).indexOf("qr_code") !== -1) {
             const nativo = new window.BarcodeDetector({ formats: ["qr_code"] });
-            return function (fuente) { return nativo.detect(fuente).then(function (c) { return c[0] ? c[0].rawValue : ""; }); };
+            const incompatibles = new Set();
+            let local;
+            return async function (fuente, ancho, alto) {
+              const tipo = fuente instanceof HTMLVideoElement ? "video" : "foto";
+              if (!incompatibles.has(tipo)) {
+                try {
+                  const codigos = await nativo.detect(fuente);
+                  return codigos[0] ? codigos[0].rawValue : "";
+                } catch {
+                  // Algunos navegadores anuncian soporte para QR pero rechazan fotos o vídeo.
+                  if (!ancho || !alto) return "";
+                }
+              }
+              if (!local) {
+                try { local = await conLibreria(); }
+                catch { throw errorGoogle("No se ha podido cargar el lector de códigos.", { sinLector: true }); }
+              }
+              const texto = await local(fuente, ancho, alto);
+              incompatibles.add(tipo);
+              return texto;
+            };
           }
         } catch (err) { console.warn(err); }
         return conLibreria();
@@ -9831,7 +9851,15 @@
       const este = lector;
       const video = lec("Video");
       if (video.readyState >= 2 && !este.persona && !este.ocupado && !este.foto) {
-        const texto = await Promise.resolve(leer(video, video.videoWidth, video.videoHeight)).catch(function () { return ""; });
+        let texto = "";
+        try { texto = await leer(video, video.videoWidth, video.videoHeight); }
+        catch (err) {
+          // Un fotograma ilegible se puede saltar. Evitar pedir el mismo archivo en bucle sin conexión.
+          if (err?.sinLector && mia === camara) {
+            apagarCamara("No se ha podido iniciar la lectura. Vuelve a encender la cámara o usa una foto.");
+            return;
+          }
+        }
         if (mia !== camara) return;
         const ahora = Date.now();
         // The same ticket still in front of the camera does not count again, and a code
@@ -9861,7 +9889,7 @@
       } catch (err) {
         if (!vigente()) return;
         console.warn(err);
-        estadoLector("No se ha podido abrir esa foto.", "error");
+        estadoLector(err?.sinLector ? err.message : "No se ha podido abrir esa foto.", "error");
       } finally {
         if (este.foto === turno) este.foto = null;
         if (imagen) imagen.close();
