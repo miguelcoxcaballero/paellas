@@ -1,5 +1,5 @@
 "use strict";
-const assert = require("assert");
+const assert = require("assert"), fs = require("fs"), path = require("path");
 const N = require("../../paellas-nucleo.js");
 const { crearDelegacion } = require("../apoyo/datos");
 const copia = (x) => JSON.parse(JSON.stringify(x));
@@ -48,5 +48,12 @@ module.exports = (prueba) => {
   prueba("los códigos nuevos no se repiten", async () => {
     const vistos = new Set();
     for (let i = 0; i < 3000; i++) { const c = N.codigoNuevo(vistos); assert.match(c, /^PAE-[A-Z2-9]{10}$/); assert(!vistos.has(c)); vistos.add(c); }
+  });
+  prueba("ninguna función de la página se llama como otra", async () => {
+    // Todas comparten un solo ámbito: la segunda tapa a la primera sin avisar.
+    const pagina = fs.readFileSync(path.join(__dirname, "../../index.html"), "utf8");
+    const nombres = [...pagina.matchAll(/^    (?:async )?function (\w+)\(/gm)].map((m) => m[1]);
+    assert(nombres.length > 300);
+    assert.deepEqual(nombres.filter((n, i) => nombres.indexOf(n) !== i), []);
   });
 };
