@@ -5,6 +5,7 @@ const { crearDelegacion } = require("../apoyo/datos");
 const { desbordes, pausa } = require("../apoyo/navegador");
 const { abrirGrupos, abrirFicha, limpio, hasta } = require("../apoyo/pasos");
 
+// Los recorridos largos se hacen por orden. El ejecutor ya reparte casos en paralelo.
 const PANTALLAS = ["", "ver=entradas", "ver=puerta", "ver=ajustes", "ver=diseno", "ver=historial", "ver=tabla", "ver=archivos"];
 const abrirEn = async (e, d, ver, opciones) => {
   const p = await e.persona(d.google, "ana", Object.assign({ hash: "#paella=" + d.primavera.id + (ver ? "&" + ver : ""), sinEsperar: true }, opciones));
@@ -47,7 +48,7 @@ const flojos = (p) => p.evaluate(() => {
 module.exports = (prueba) => {
   prueba("todo se lee: contraste suficiente en cada pantalla y en el resultado del lector", async (e) => {
     const d = crearDelegacion(), malos = {};
-    await Promise.all(PANTALLAS.concat("inicio", "entrar").map(async (ver) => {
+    for (const ver of PANTALLAS.concat("inicio", "entrar")) {
       const p = ver === "entrar" ? await e.persona(d.google, "ana", { recordar: false, ancho: 390 }) : (ver === "inicio" ? await e.persona(d.google, "ana", { ancho: 390 }) : await abrirEn(e, d, ver, { ancho: 390 }));
       await pausa(500);
       const f = await flojos(p);
@@ -64,12 +65,13 @@ module.exports = (prueba) => {
         assert.strictEqual(tapado, "lectorConfirmarBtn", "un aviso tapa el botón de dejar entrar");
       }
       limpio(p);
-    }));
+      await p.close();
+    }
     assert.deepStrictEqual(malos, {});
   });
   for (const ancho of [360, 390]) prueba("la barra de abajo cabe entera en todas las pantallas a " + ancho + " px", async (e) => {
     const d = crearDelegacion();
-    await Promise.all(PANTALLAS.map(async (ver) => {
+    for (const ver of PANTALLAS) {
       const p = await abrirEn(e, d, ver, { ancho, alto: 640 });
       await pausa(300);
       const b = await barra(p), donde = ver || "grupos";
@@ -78,7 +80,8 @@ module.exports = (prueba) => {
       b.botones.forEach((x) => assert.ok(x.dentro && x.tocable && x.cabe && x.alto >= 44, donde + ": " + JSON.stringify(x)));
       assert.deepStrictEqual(await desbordes(p), [], donde);
       limpio(p);
-    }));
+      await p.close();
+    }
   });
   prueba("la última fila se puede tocar aunque haya botón flotante", async (e) => {
     const d = crearDelegacion({ grupos: 30 });
@@ -116,7 +119,7 @@ module.exports = (prueba) => {
   });
   prueba("con 60 grupos y nombres larguísimos no se sale nada, de 360 a 3840 px", async (e) => {
     const d = crearDelegacion({ grupos: 60 });
-    await Promise.all([360, 820, 1280, 1920, 2560, 3840].map(async (ancho) => {
+    for (const ancho of [360, 820, 1280, 1920, 2560, 3840]) {
       const p = await e.persona(d.google, "ana", { ancho, alto: ancho > 1300 ? 1080 : undefined });
       await abrirGrupos(p, d);
       assert.strictEqual(await p.locator(".grupo-fila").count(), 60);
@@ -124,7 +127,8 @@ module.exports = (prueba) => {
       await abrirFicha(p, "María del Consuelo Inmaculada");
       assert.deepStrictEqual(await desbordes(p), [], ancho + " ficha");
       limpio(p);
-    }));
+      await p.close();
+    }
   });
   prueba("los diálogos caben, enfocan el primer campo, se cierran con Escape y devuelven el foco", async (e) => {
     const d = crearDelegacion();
