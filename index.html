@@ -5321,15 +5321,21 @@
       const zona = document.getElementById("puertaView");
       (zona.contains(origen) && origen.getClientRects().length && !origen.disabled ? origen : lec("CamaraBtn")).focus({ preventScroll: true });
     }
+    const variosQr = { titulo: "Varios códigos", detalle: "Enseña una sola entrada." };
+    function lecturaUnica(textos) {
+      const distintos = new Set(textos.map(PaellasNucleo.limpiarCodigo).filter(Boolean));
+      return distintos.size > 1 ? variosQr : distintos.values().next().value || "";
+    }
     function codigoLeido(texto) {
+      if (texto === variosQr) return variosQr;
       const limpio = PaellasNucleo.limpiarCodigo(texto);
-      const m = /(?:PAE|SIN)-[A-Z0-9]{4,}/.exec(limpio);
-      return m ? m[0] : "";
+      return lecturaUnica(limpio.match(/(?:PAE|SIN)-[A-Z0-9]{4,}/g) || []);
     }
     async function alLeerQr(texto) {
       const este = lector;
       if (!este || este.persona || este.ocupado) return;
       const codigo = codigoLeido(texto);
+      if (codigo === variosQr) return mostrarCodigoInvalido(este, variosQr);
       if (!codigo) { playScanBeep("error"); fichaLector("No es una entrada", "mal", "Ese código es de otra cosa.", null, { no: "Seguir" }); este.persona = {}; este.resuelto = true; return; }
       este.persona = {};
       este.resuelto = true;
@@ -5622,7 +5628,7 @@
       }
     }
     let detector = null;
-    /** Returns a function (image source, width, height) → text or "". */
+    /** El detector distingue una lectura, varias y ningún código. */
     function detectorQr() {
       if (detector) return detector;
       const conLibreria = function () {
@@ -5636,7 +5642,19 @@
             pincel.drawImage(fuente, 0, 0, lienzo.width, lienzo.height);
             const datos = pincel.getImageData(0, 0, lienzo.width, lienzo.height);
             const qr = window.jsQR(datos.data, datos.width, datos.height);
-            return Promise.resolve(qr ? qr.data : "");
+            if (!qr?.location || !codigoLeido(qr.data)) return qr?.data || "";
+            // jsQR entrega solo el primer código. Taparlo en el lienzo permite detectar otro al lado.
+            const { topLeftCorner, topRightCorner, bottomRightCorner, bottomLeftCorner } = qr.location;
+            pincel.beginPath();
+            for (const punto of [topLeftCorner, topRightCorner, bottomRightCorner, bottomLeftCorner]) pincel.lineTo(punto.x, punto.y);
+            pincel.fillStyle = "white";
+            pincel.fill();
+            const escalaResto = Math.min(1, 540 / Math.max(datos.width, datos.height));
+            const w = Math.round(datos.width * escalaResto), h = Math.round(datos.height * escalaResto);
+            if (escalaResto < 1) pincel.drawImage(lienzo, 0, 0, w, h);
+            const resto = pincel.getImageData(0, 0, w, h);
+            const otro = window.jsQR(resto.data, resto.width, resto.height);
+            return otro ? lecturaUnica([qr.data, otro.data]) : qr.data;
           };
         });
       };
@@ -5651,7 +5669,7 @@
               if (!incompatibles.has(tipo)) {
                 try {
                   const codigos = await nativo.detect(fuente);
-                  return codigos[0] ? codigos[0].rawValue : "";
+                  return lecturaUnica(codigos.map(c => c.rawValue));
                 } catch {
                   // Algunos navegadores anuncian soporte para QR pero rechazan fotos o vídeo.
                   if (!ancho || !alto) return "";
