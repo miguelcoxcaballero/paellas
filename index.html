@@ -4385,29 +4385,59 @@
       if (propios.length !== suyos.length) throw errorGoogle("El PDF de esta entrada está compartido con más gente. Revisa su acceso en Drive.", { revisarEntrada: true });
       return { suyo: suyos[0] };
     }
+    async function buscarPdfsEntrada(carpeta, codigo) {
+      const query = encodeURIComponent("'" + carpeta + "' in parents and trashed=false and appProperties has { key='paellasEntrada' and value='" + codigo + "' }");
+      const datos = await fetchJson("https://www.googleapis.com/drive/v3/files?q=" + query + "&fields=nextPageToken,incompleteSearch,files(id,mimeType,createdTime,version)&supportsAllDrives=true&includeItemsFromAllDrives=true");
+      if (!Array.isArray(datos.files) || datos.incompleteSearch || datos.nextPageToken || datos.files.some(f => !f.id || f.mimeType !== "application/pdf" || !Number.isFinite(Date.parse(f.createdTime)))) {
+        throw errorGoogle("No se ha podido buscar el PDF de esta entrada.", { revisarEntrada: true });
+      }
+      return datos.files.sort((a, b) => Date.parse(a.createdTime) - Date.parse(b.createdTime) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    }
+    // Dos móviles pueden encontrar la carpeta vacía a la vez. Solo el primero avisa.
+    async function comprobarPdfNuevo(archivo, carpeta, codigo, email) {
+      let archivos = await buscarPdfsEntrada(carpeta, codigo);
+      if (!archivos.some(f => f.id === archivo.id)) {
+        await esperar(350);
+        archivos = await buscarPdfsEntrada(carpeta, codigo);
+      }
+      const mio = archivos.find(f => f.id === archivo.id);
+      if (!mio || !archivo.version || mio.version !== archivo.version) throw errorGoogle("El PDF ha cambiado. Revisa la entrada.", { revisarEntrada: true });
+      if (archivos[0] === mio) return;
+      // Solo retirar la copia recién creada por esta operación si sigue intacta y sin destinatarios.
+      const acceso = await permisoAnteriorEntrada(mio.id, carpeta, email);
+      const ruta = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(mio.id) + "?supportsAllDrives=true&fields=";
+      const actual = await fetchJson(ruta + "id,version,parents,trashed,ownedByMe,capabilities(canTrash)");
+      if (!acceso.suyo && !acceso.anterior && actual.id === archivo.id && actual.version === archivo.version &&
+          actual.ownedByMe && actual.capabilities?.canTrash && !actual.trashed && actual.parents?.includes(carpeta)) {
+        await fetchJson(ruta + "id,trashed", {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true })
+        });
+      }
+      throw errorGoogle("Otro dispositivo está preparando esta entrada.", { otroEnvio: true });
+    }
     /** Shares one ticket with its owner; Google sends the e-mail with the link. */
     async function enviarEntrada(persona, design, carpeta, evento, texto) {
-      const blob = await dibujarEntradas([persona], design);
       const nombre = "Entrada de " + persona.name + " - " + evento + ".pdf";
-      const query = encodeURIComponent("'" + carpeta + "' in parents and trashed=false and appProperties has { key='paellasEntrada' and value='" + persona.code + "' }");
-      const encontrados = await fetchJson("https://www.googleapis.com/drive/v3/files?q=" + query + "&fields=nextPageToken,incompleteSearch,files(id)&supportsAllDrives=true&includeItemsFromAllDrives=true");
-      if (!Array.isArray(encontrados.files) || encontrados.incompleteSearch || encontrados.nextPageToken || encontrados.files.length > 1 || encontrados.files.some(f => !f.id)) {
-        throw errorGoogle(encontrados.files && encontrados.files.length > 1 ? "Hay más de un PDF de esta entrada en Drive. Deja solo uno y vuelve a enviarla." : "No se ha podido buscar el PDF de esta entrada.", { revisarEntrada: true });
-      }
-      const previa = encontrados.files[0];
+      const encontrados = await buscarPdfsEntrada(carpeta, persona.code);
+      if (encontrados.length > 1) throw errorGoogle("Hay más de un PDF de esta entrada en Drive. Deja solo uno y vuelve a enviarla.", { revisarEntrada: true });
+      const previa = encontrados[0];
       const email = persona.email.trim().toLowerCase();
       const previo = previa ? await permisoAnteriorEntrada(previa.id, carpeta, email) : {};
       const suyo = previo.suyo;
+      // Drive puede haber enviado el aviso antes de que el otro dispositivo anote el estado.
+      if (suyo && !tieneEntrada(persona)) return { yaEnviada: true };
+      const blob = await dibujarEntradas([persona], design);
       // The address was corrected: whoever got it by mistake loses it before anything else.
       if (previo.anterior) await authFetch(rutaPermisosEntrada(previa.id) + "/" + encodeURIComponent(previo.anterior.id) + "?supportsAllDrives=true", { method: "DELETE" });
       const limite = "-----paellas" + PaellasNucleo.codigoNuevo().slice(4);
       const ficha = previa ? { name: nombre } : { name: nombre, parents: [carpeta], mimeType: "application/pdf", appProperties: { paellasEntrada: persona.code } };
-      const archivo = await fetchJson("https://www.googleapis.com/upload/drive/v3/files" + (previa ? "/" + encodeURIComponent(previa.id) : "") + "?uploadType=multipart&fields=id&supportsAllDrives=true", {
+      const archivo = await fetchJson("https://www.googleapis.com/upload/drive/v3/files" + (previa ? "/" + encodeURIComponent(previa.id) : "") + "?uploadType=multipart&fields=id,version&supportsAllDrives=true", {
         method: previa ? "PATCH" : "POST",
         headers: { "Content-Type": "multipart/related; boundary=" + limite },
         body: new Blob(["--" + limite + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(ficha) + "\r\n--" + limite + "\r\nContent-Type: application/pdf\r\n\r\n", blob, "\r\n--" + limite + "--"])
       });
       if (!archivo.id || (previa && previa.id !== archivo.id)) throw errorGoogle("No se ha podido confirmar el PDF de la entrada.", {});
+      if (!previa) await comprobarPdfNuevo(archivo, carpeta, persona.code, email);
       const permisos = rutaPermisosEntrada(archivo.id);
       const compartir = conCorreo => fetchJson(permisos + "?supportsAllDrives=true&fields=id&sendNotificationEmail=" + conCorreo + (conCorreo ? "&emailMessage=" + encodeURIComponent(texto) : ""), {
         method: "POST",
@@ -4578,17 +4608,18 @@
           poner(fila, "Enviando…");
           fila.removeAttribute("title");
           try {
-            await enviarEntrada(persona, design, carpeta, evento, texto);
-            bien += 1;
+            const resultado = await enviarEntrada(persona, design, carpeta, evento, texto);
+            const ya = resultado && resultado.yaEnviada;
+            if (ya) omitidas += 1; else bien += 1;
             if (!tieneEntrada(persona)) pendientes.push(persona);
             fila.persona = Object.assign({}, persona, { status: persona.status === "HA ENTRADO" ? persona.status : "Enviada" });
-            poner(fila, "Enviada", "good");
+            poner(fila, ya ? "Ya enviada" : "Enviada", "good");
             fila.querySelector("input").checked = false;
             if (pendientes.length >= 8) await guardar();
           } catch (err) {
             console.warn("No se ha enviado una entrada:", err);
             mal += 1;
-            poner(fila, err.sinRed ? "Sin confirmar" : "No se ha enviado", "error");
+            poner(fila, err.otroEnvio ? "En otro dispositivo" : err.sinRed ? "Sin confirmar" : "No se ha enviado", "error");
             fila.title = messageFromError(err, "");
             if (err.sesion || err.status === 429 || (err.status === 403 && /limit/i.test(err.message))) break;
           }

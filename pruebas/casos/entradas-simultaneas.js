@@ -160,4 +160,90 @@ module.exports = prueba => {
     assert.deepEqual(anotadas.sort(), pedidos);
     limpio(p);
   });
+
+  prueba("si dos envíos consultan a la vez un código nuevo se comparte un solo PDF", async e => {
+    const d = crearDelegacion();
+    const [a, b] = await Promise.all(["ana", "bea"].map(quien => preparar(e, d, quien)));
+    await a.p.evaluate(({ groupId, key }) => emitirEntradas([groupId], x => x.key === key), a.info);
+    const nombre = await a.p.evaluate(() => ENTRADAS_FOLDER_NAME);
+    d.google.crearArchivo("ana", { name: nombre, mimeType: "application/vnd.google-apps.folder", parents: [d.primavera.id] });
+    let liberar, consultas = 0;
+    const espera = new Promise(ok => { liberar = ok; });
+    const limite = setTimeout(liberar, 12000);
+    try {
+      d.google.fallar({ si: /paellasEntrada/, metodo: "GET", veces: 2, despues: async () => {
+        if (++consultas === 2) liberar();
+        await espera;
+      } });
+      await Promise.all([a.enviar(), b.enviar()]);
+    } finally { clearTimeout(limite); }
+    assert.equal(consultas, 2);
+    assert.equal(d.google.avisos.length, 1);
+    assert.equal(pdfs(d).length, 1);
+    assert.equal(grupo(d, a.info.name)[situacion], "Enviada");
+    limpio(a.p, b.p);
+  });
+
+  prueba("si Drive ya ha avisado y la hoja sigue pendiente, otro envío solo actualiza la hoja", async e => {
+    const d = crearDelegacion();
+    const [a, b] = await Promise.all(["ana", "bea"].map(quien => preparar(e, d, quien)));
+    let otro, version;
+    d.google.fallar({ si: /permissions/, metodo: "POST", veces: 1, despues: async () => {
+      version = pdfs(d)[0].version;
+      otro = await b.enviar();
+    } });
+    assert.match(await a.enviar(), /1 entrada enviada/);
+    assert.equal(d.google.avisos.length, 1);
+    assert.match(otro, /ya/i);
+    assert.equal(pdfs(d)[0].version, version);
+    assert.equal(d.google.peticiones(/permissions/, "DELETE").length, 0);
+    assert.equal(grupo(d, a.info.name)[situacion], "Enviada");
+    limpio(a.p, b.p);
+  });
+
+  prueba("una búsqueda incompleta tras crear el PDF no invita ni borra y se puede reintentar", async e => {
+    const d = crearDelegacion();
+    const { p, enviar, casilla } = await preparar(e, d, "ana");
+    d.google.fallar({ si: /paellasEntrada/, metodo: "GET", veces: 1, despues: () => {
+      d.google.fallar({ si: /paellasEntrada/, metodo: "GET", veces: 1, cuerpo: { files: [], incompleteSearch: true } });
+    } });
+    assert.match(await enviar(), /no ha salido|sin confirmar/i);
+    assert.equal(d.google.avisos.length, 0);
+    assert.equal(await casilla.isChecked(), true);
+    assert.equal(pdfs(d).length, 1);
+    const id = pdfs(d)[0].id;
+    assert.match(await enviar(), /1 entrada enviada/);
+    assert.equal(d.google.avisos.length, 1);
+    assert.deepEqual(pdfs(d).map(x => x.id), [id]);
+    limpio(p);
+  });
+
+  for (const momento of ["al listar", "al consultar los permisos", "con un lector añadido"]) {
+    prueba("se conserva la copia nueva si cambia " + momento, async e => {
+      const d = crearDelegacion();
+      const { p, enviar, casilla } = await preparar(e, d, "ana");
+      d.google.fallar({ si: /paellasEntrada/, metodo: "GET", veces: 1, despues: () => {
+        d.google.fallar({ si: /paellasEntrada/, metodo: "GET", veces: 1, antes: () => {
+          const nuevo = pdfs(d)[0];
+          d.google.crearArchivo("bea", { name: nuevo.name, mimeType: nuevo.mimeType, parents: nuevo.parents,
+            appProperties: nuevo.appProperties, createdTime: "2020-01-01T10:00:00.000Z" });
+          const editar = () => { nuevo.name = "Copia modificada"; d.google.tocar(nuevo.id); };
+          if (momento === "al listar") editar();
+          if (momento === "al consultar los permisos") {
+            d.google.fallar({ si: new RegExp(nuevo.id + "/permissions"), metodo: "GET", veces: 1, despues: editar });
+          }
+          if (momento === "con un lector añadido") {
+            nuevo.permisosPropios.push({ id: "otro", role: "reader", type: "user", email: "otro@example.com" });
+          }
+        } });
+      } });
+      assert.match(await enviar(), /no ha salido|sin confirmar/i);
+      assert.equal(d.google.avisos.length, 0);
+      assert.equal(pdfs(d).length, 2);
+      if (momento === "con un lector añadido") assert.ok(pdfs(d)[0].permisosPropios.some(permiso => permiso.id === "otro"));
+      else assert.equal(pdfs(d)[0].name, "Copia modificada");
+      assert.equal(await casilla.isChecked(), true);
+      limpio(p);
+    });
+  }
 };
