@@ -18,7 +18,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://accounts.google.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; connect-src 'self' https://*.googleapis.com https://accounts.google.com https://script.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://accounts.google.com; connect-src 'self' https://*.googleapis.com https://accounts.google.com https://script.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <script>
     (function () {
       var build = "20261201-2255";
@@ -84,13 +84,11 @@
   <script src="vendor/inhouse-services-updater/auth/google-oauth.js"></script>
   <title>paellas.net</title>
   <link rel="icon" type="image/svg+xml" href="paella.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,500&family=Public+Sans:wght@400;500;600;650;700&display=swap" rel="stylesheet">
+  <link rel="preload" href="lib/fuentes/public-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="lib/fuentes/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="lib/fuentes/fuentes.css">
 
   <script src="https://accounts.google.com/gsi/client" async defer data-auto_prompt="false"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrious@4.0.2/dist/qrious.min.js" integrity="sha512-pUhApVQtLbnpLtJn6DuzDD5o2xtmLJnJ7oBoMsBnzOkVkpqofGLGPaBJ6ayD2zQe3lCgCibhJBi4cj5wAxwVKA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <style>
     html.restoring-session #loginView { display: none !important; }
     :root {
@@ -11796,18 +11794,50 @@
       });
       return payloads;
     }
-    function createQrDataUrl(text) {
-      const qrious = window.QRious;
-      if (!qrious) throw new Error("No se ha cargado el generador de QR.");
-      const qr = new qrious({
-        value: String(text || ""),
-        size: 320,
-        level: "L",
-        padding: 20,
-        background: "#ffffff",
-        foreground: "#000000"
+    // jsPDF, the QR generator and the QR decoder are only needed around tickets,
+    // so they load on first use from this same site (lib/LEEME.md).
+    const localLibraries = {};
+    function loadLocalLibrary(file, globalName) {
+      if (window[globalName]) return Promise.resolve(window[globalName]);
+      if (localLibraries[file]) return localLibraries[file];
+      localLibraries[file] = new Promise(function (resolve, reject) {
+        const script = document.createElement("script");
+        script.src = "lib/" + file;
+        script.onload = function () {
+          if (window[globalName]) resolve(window[globalName]);
+          else reject(new Error("No se ha podido cargar " + file + "."));
+        };
+        script.onerror = function () { reject(new Error("No se ha podido preparar esta función. Revisa la conexión y vuelve a intentarlo.")); };
+        document.head.appendChild(script);
+      }).catch(function (err) {
+        delete localLibraries[file];
+        throw err;
       });
-      return qr.toDataURL("image/png");
+      return localLibraries[file];
+    }
+    function loadTicketLibraries() {
+      return Promise.all([loadLocalLibrary("jspdf.umd.min.js", "jspdf"), loadLocalLibrary("qrcode.js", "qrcode")]);
+    }
+    function createQrDataUrl(text) {
+      if (!window.qrcode) throw new Error("No se ha cargado el generador de QR.");
+      const qr = window.qrcode(0, "M");
+      qr.addData(String(text || ""));
+      qr.make();
+      const modules = qr.getModuleCount();
+      const quiet = 4;
+      const scale = Math.max(4, Math.floor(480 / (modules + quiet * 2)));
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = (modules + quiet * 2) * scale;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#000000";
+      for (let row = 0; row < modules; row += 1) {
+        for (let col = 0; col < modules; col += 1) {
+          if (qr.isDark(row, col)) ctx.fillRect((col + quiet) * scale, (row + quiet) * scale, scale, scale);
+        }
+      }
+      return canvas.toDataURL("image/png");
     }
     function sanitizeExportName(name, fallback) {
       const clean = String(name || "").replace(/[\\/:*?"<>|]+/g, "_").trim();
@@ -11995,12 +12025,10 @@
       });
     }
     function generatePreviewQr() {
-      const qrious = window.QRious;
-      if (!qrious || !els.entriesPreviewQrImg) return;
-      try {
-        const qr = new qrious({ value: "PREVIEW-ENTRADA-PRUEBA", size: 180, backgroundAlpha: 1, foreground: "#111", background: "#ffffff" });
-        els.entriesPreviewQrImg.src = qr.toDataURL("image/png");
-      } catch (err) { /* silently ignore */ }
+      if (!els.entriesPreviewQrImg) return;
+      loadLocalLibrary("qrcode.js", "qrcode").then(function () {
+        els.entriesPreviewQrImg.src = createQrDataUrl("ENTRADA-DE-MUESTRA");
+      }).catch(function () { /* the preview works without the sample QR */ });
     }
     function updateEntriesDesignPreview() {
       const d = currentTicketDesign();
@@ -12249,6 +12277,9 @@
       }
     }
     function renderTicketPdfBlob(ticketPeople, options) {
+      return loadTicketLibraries().then(function () { return drawTicketPdfBlob(ticketPeople, options); });
+    }
+    function drawTicketPdfBlob(ticketPeople, options) {
       const config = options || {};
       const jsPDF = window.jspdf && window.jspdf.jsPDF;
       if (!jsPDF) return Promise.reject(new Error("No se ha cargado el generador de PDF."));
