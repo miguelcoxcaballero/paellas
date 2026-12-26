@@ -166,7 +166,7 @@ module.exports = (prueba) => {
     await p.keyboard.press("Escape");
     await p.evaluate(() => window.paellasNav("history"));
     const h = p.locator("#sheetChangeHistoryList");
-    await h.getByText("51").waitFor();
+    await h.getByText("51", { exact: true }).waitFor();
     const texto = await h.innerText();
     assert.match(texto, /Paula Navarro Gisbert/);
     assert.match(texto, /Importe/);
