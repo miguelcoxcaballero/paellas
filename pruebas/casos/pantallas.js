@@ -22,7 +22,51 @@ const barra = (p) => p.evaluate(() => {
   return { dentro: r.left >= 0 && r.right <= innerWidth && Math.abs(r.bottom - alto) < 1.5, botones };
 });
 
+/** Textos y botones con poco contraste sobre el color que tienen detrás. */
+const flojos = (p) => p.evaluate(() => {
+  const rgba = (c) => { const n = c.match(/[\d.]+/g).map(Number); return n.length < 4 ? [...n, 1] : n; };
+  const luz = (c) => { const [r, g, b] = c.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const fondo = (n) => {
+    const capas = [];
+    for (; n; n = n.parentElement) { const e = getComputedStyle(n); if (e.backgroundImage !== "none") return null; const c = rgba(e.backgroundColor); if (c[3]) capas.push(c); if (c[3] === 1) break; }
+    return capas.reverse().reduce((abajo, c) => abajo.map((x, i) => x + (c[i] - x) * c[3]), [255, 255, 255]);
+  };
+  const malos = new Set();
+  document.querySelectorAll("button, a, h1, h2, h3, p, span, strong, label, output, dd, dt").forEach((n) => {
+    const texto = Array.from(n.childNodes).filter((x) => x.nodeType === 3).map((x) => x.data.trim()).join("");
+    if (!texto || !n.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || n.closest(":disabled, .sr-only, .ticket-preview")) return;
+    const c = n.getBoundingClientRect(), f = fondo(n), e = getComputedStyle(n);
+    if (!f || c.width < 2 || c.bottom < 0 || c.top > innerHeight) return;
+    const l = rgba(e.color), color = f.map((x, i) => x + (l[i] - x) * l[3]), a = luz(color), b = luz(f);
+    const razon = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), grande = parseFloat(e.fontSize) >= 24 || (parseFloat(e.fontSize) >= 18.6 && Number(e.fontWeight) >= 700);
+    if (razon < (grande ? 3 : 4.5)) malos.add(texto.slice(0, 40) + " " + razon.toFixed(1));
+  });
+  return [...malos];
+});
+
 module.exports = (prueba) => {
+  prueba("todo se lee: contraste suficiente en cada pantalla y en el resultado del lector", async (e) => {
+    const d = crearDelegacion(), malos = {};
+    await Promise.all(PANTALLAS.concat("inicio", "entrar").map(async (ver) => {
+      const p = ver === "entrar" ? await e.persona(d.google, "ana", { recordar: false, ancho: 390 }) : (ver === "inicio" ? await e.persona(d.google, "ana", { ancho: 390 }) : await abrirEn(e, d, ver, { ancho: 390 }));
+      await pausa(500);
+      const f = await flojos(p);
+      if (f.length) malos[ver || "grupos"] = f;
+      if (ver === "ver=puerta") {
+        await p.locator("#lectorLista li button").nth(1).click();
+        await p.waitForSelector("#avisos button:has-text('Deshacer')");
+        await p.locator("#lectorLista .persona-fila").nth(2).click();
+        await p.waitForSelector("#lectorConfirmarBtn:visible");
+        await pausa(300);
+        const g = await flojos(p);
+        if (g.length) malos.resultado = g;
+        const tapado = await p.evaluate(() => { const c = document.getElementById("lectorConfirmarBtn").getBoundingClientRect(); return document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2).id; });
+        assert.strictEqual(tapado, "lectorConfirmarBtn", "un aviso tapa el botón de dejar entrar");
+      }
+      limpio(p);
+    }));
+    assert.deepStrictEqual(malos, {});
+  });
   for (const ancho of [360, 390]) prueba("la barra de abajo cabe entera en todas las pantallas a " + ancho + " px", async (e) => {
     const d = crearDelegacion();
     await Promise.all(PANTALLAS.map(async (ver) => {
@@ -90,10 +134,10 @@ module.exports = (prueba) => {
     ];
     await Promise.all([360, 1280].map(async (ancho) => {
       for (const [ver, boton, tarjeta] of casos) {
-        const p = await abrirEn(e, d, ver, { ancho, alto: 640 });
+        const p = await abrirEn(e, d, ver, { ancho, alto: 640, conMovimiento: true });
         await p.click(boton);
         await p.waitForSelector(".visible " + tarjeta);
-        await pausa(250);
+        await pausa(500);
         const r = await p.evaluate((t) => { const c = document.querySelector(t), b = c.getBoundingClientRect(); return { dentro: b.top >= 0 && b.bottom <= innerHeight + 1 && b.left >= 0 && b.right <= innerWidth + 1, foco: c.contains(document.activeElement) }; }, tarjeta);
         assert.deepStrictEqual(r, { dentro: true, foco: true }, ancho + " " + boton);
         assert.deepStrictEqual(await desbordes(p), [], ancho + " " + boton);
