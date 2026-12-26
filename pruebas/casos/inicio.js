@@ -179,4 +179,17 @@ module.exports = (prueba) => {
       limpio(p);
     }));
   });
+
+  // El control tiene que ocupar de verdad toda la fila: fuera de su caja, algunos navegadores pierden el toque.
+  prueba("se abre pulsando en cualquier punto de la fila y los tres puntos van aparte", async (e) => {
+    const d = crearDelegacion();
+    for (const medidas of [{}, { ancho: 390, alto: 844, movil: true }]) {
+      const p = await e.persona(d.google, "ana", medidas);
+      await verTexto(p, "primavera", /13\/23/);
+      assert.equal(await fila(p, "primavera").evaluate(r => { const b = r.getBoundingClientRect(); let fuera = 0; for (let i = 0; i < 12; i++) for (let j = 0; j < 9; j++) { const x = b.x + 2 + (b.width - 4) * i / 11, y = b.y + 2 + (b.height - 4) * j / 8, c = document.elementFromPoint(x, y)?.closest("button,a"), o = c && r.contains(c) && c.getBoundingClientRect(); if (!o || x < o.x || x > o.right || y < o.y || y > o.bottom) fuera++; } return fuera; }), 0);
+      await fila(p, "primavera").locator(".fila-mas").click();
+      await p.waitForSelector(".item-action-menu");
+      limpio(p);
+    }
+  });
 };

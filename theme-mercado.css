@@ -635,6 +635,12 @@ body[data-place="home"][data-home-tab="trash"] :is(#paellaPanel, #folderSection,
 }
 :is(a, button).fila-abrir { cursor: pointer; }
 .fila-abrir:focus-visible, .fila-mas:focus-visible, .destino:focus-visible { outline: 2px solid var(--m-ink); outline-offset: 2px; }
+/* Se abre desde cualquier punto de la fila, hasta donde llega su fondo; los tres puntos van encima. */
+.fila > :is(a, button).fila-abrir { --mas: 0px; margin-inline: -14px; padding-inline: 14px calc(14px + var(--mas)); }
+.fila:has(> .fila-mas) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.fila:has(> .fila-mas) > .fila-abrir { grid-area: 1 / 1 / 2 / -1; }
+.fila:has(> .fila-mas) > :is(a, button).fila-abrir { --mas: 38px; }
+.fila > .fila-mas { grid-area: 1 / 2; z-index: 1; }
 .fila-icono { flex: none; display: grid; place-items: center; width: 28px; height: 28px; color: var(--m-ink); }
 .fila-icono .ic { width: 28px; height: 28px; }
 .tipo.es-formulario { color: #6D3FC4; }
@@ -648,7 +654,7 @@ body[data-place="home"][data-home-tab="trash"] :is(#paellaPanel, #folderSection,
 .fila-accion { position: relative; flex: none; min-height: 44px; }
 
 /* una paella: su línea se llena con lo cobrado y se vuelve verde al acabar */
-.fila.es-paella .fila-abrir { min-height: 149px; padding: 16px 0; gap: 28px; }
+.fila.es-paella .fila-abrir { min-height: 149px; padding-block: 16px; gap: 28px; }
 .fila.es-paella .fila-icono { position: relative; width: 104px; height: 104px; border-radius: 50%; }
 .fila.es-paella .fila-icono > * { width: 104px; height: 97px; }
 .fila.es-paella .fila-icono[data-avisos]::after {
@@ -660,7 +666,7 @@ body[data-place="home"][data-home-tab="trash"] :is(#paellaPanel, #folderSection,
 .fila.es-paella .fila-lado .ic { width: 28px; height: 28px; color: var(--m-faint); }
 .fila.todo-cobrado .fila-lado, .fila.todo-cobrado .fila-lado .ic { color: var(--m-good); }
 .fila.es-paella::after {
-  content: ""; position: absolute; left: 0; bottom: -1px; height: 4px; border-radius: 0 2px 2px 0; width: 100%; background: var(--m-warn-dot);
+  content: ""; pointer-events: none; position: absolute; left: 0; bottom: -1px; height: 4px; border-radius: 0 2px 2px 0; width: 100%; background: var(--m-warn-dot);
   transform: scaleX(var(--cobrado, 0)); transform-origin: 0 50%; transition: transform .7s cubic-bezier(.2, .8, .2, 1), background .3s ease .4s;
 }
 .fila.todo-cobrado::after { background: #2E9A4C; }
@@ -725,7 +731,7 @@ select.acceso-papel { min-height: 44px; border: 0; background: transparent; curs
   #driveView > .drive-scroll { padding: 20px 16px calc(110px + env(safe-area-inset-bottom, 0px)); }
   .fila-mas { margin-right: -12px; }
   .fila-abrir { gap: 14px; flex-wrap: nowrap; }
-  .fila.es-paella .fila-abrir { min-height: 118px; padding: 12px 0; gap: 8px 16px; display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; align-content: center; }
+  .fila.es-paella .fila-abrir { min-height: 118px; padding-block: 12px; gap: 8px 16px; display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; align-content: center; }
   .fila.es-paella .fila-icono { width: 76px; height: 76px; grid-row: 1 / span 2; }
   .fila.es-paella .fila-icono > * { width: 76px; height: 71px; }
   .fila.es-paella .fila-icono[data-avisos]::after { top: 0; right: 0; }
