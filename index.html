@@ -4913,13 +4913,29 @@
         throw err;
       }
     }
+    function aplicarPermisoPuerta(este, archivo) {
+      este.canEdit = !!archivo.capabilities?.canEdit;
+      este.permisoLeido = Date.now();
+      if (este === lector && !este.canEdit) quitarAviso("puerta");
+    }
+    async function consultarPermisoPuerta(este) {
+      if (Date.now() - este.permisoLeido < 2 * RITMO_LECTOR) return null;
+      este.permisoLeido = Date.now();
+      try {
+        return await fetchJson("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(este.id) +
+          "?supportsAllDrives=true&fields=capabilities(canEdit)", { reintentos: 0, limite: 3500 });
+      } catch (err) {
+        if (accesoDenegadoEnPuerta(err) || err.sesion) throw err;
+        // La consulta de Drive es auxiliar. Sheets comprueba el permiso en cada operación.
+        return null;
+      }
+    }
     /* Reads the groups and the log together, in one request. */
     async function cargarListaDePuerta(este, opciones) {
       if (!este.pestanas || Date.now() - este.fichaLeida > 60000) {
         const meta = await fetchSpreadsheetDocumentMeta(este.id);
         este.pestanas = (meta.sheet.sheets || []).map(function (s) { return s.properties; });
-        este.canEdit = !!(meta.file.capabilities && meta.file.capabilities.canEdit);
-        if (este === lector && !este.canEdit) quitarAviso("puerta");
+        aplicarPermisoPuerta(este, meta.file);
         este.fichaLeida = Date.now();
       }
       const registro = este.pestanas.find(function (p) { return esHojaRegistro(p.title); });
@@ -4929,7 +4945,14 @@
       const pedir = unas.concat(registro ? [registro] : []);
       let data;
       try {
-        data = await fetchJson(urlHoja(este.id, "/values:batchGet?" + pedir.map(function (p) { return "ranges=" + encodeURIComponent(quoteSheetTitle(p.title)); }).join("&")), opciones);
+        // El permiso depende de Drive. Consultarlo en paralelo sin gastar otra lectura de Sheets.
+        const rangos = pedir.map(function (p) { return "ranges=" + encodeURIComponent(quoteSheetTitle(p.title)); }).join("&");
+        const [lista, permiso] = await Promise.all([
+          fetchJson(urlHoja(este.id, "/values:batchGet?" + rangos), opciones),
+          consultarPermisoPuerta(este)
+        ]);
+        if (permiso) aplicarPermisoPuerta(este, permiso);
+        data = lista;
       } catch (err) {
         if (err.status === 400) { este.pestanas = null; este.elegida = false; }
         throw err;

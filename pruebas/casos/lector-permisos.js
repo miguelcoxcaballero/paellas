@@ -27,6 +27,48 @@ async function abrir(e) {
 }
 
 module.exports = prueba => {
+  prueba("la ficha detecta el cambio de permiso en dos refrescos sin recargar las pestañas de Sheets", async e => {
+    const { d, p, cambiar, ficha, registros } = await abrir(e);
+    await ficha();
+    await p.waitForSelector("#lectorConfirmarBtn:visible");
+    const inicio = await p.evaluate(() => { clearTimeout(relojLector); return Date.now(); });
+    const desde = d.google.registro.length;
+    for (const [i, rol] of ["reader", "writer"].entries()) {
+      cambiar(rol);
+      for (let n = 1; n <= 2; n++) {
+        await p.clock.setFixedTime(inicio + (2 * i + n) * 5100);
+        await p.evaluate(async () => { await refrescarLector(); clearTimeout(relojLector); });
+      }
+      assert.equal(await p.isVisible("#lectorConfirmarBtn"), rol === "writer");
+    }
+    const llamadas = d.google.registro.slice(desde);
+    assert.equal(llamadas.filter(x => x.lecturaHojas).length, 4);
+    assert.equal(llamadas.filter(x => x.url.includes("/drive/v3/files/" + d.hoja.id)).length, 2);
+    assert.equal(registros().length, 0);
+    limpio(p);
+  });
+
+  prueba("si Drive está saturado se sigue leyendo el registro y se revisa el permiso en el siguiente turno", async e => {
+    const { d, p, cambiar, ficha, registros } = await abrir(e);
+    await ficha();
+    const inicio = await p.evaluate(() => { clearTimeout(relojLector); return Date.now(); });
+    cambiar("reader");
+    const consulta = /fields=capabilities\(canEdit\)$/;
+    d.google.fallar({ si: consulta, metodo: "GET", estado: 429, veces: 1 });
+    const avanzar = async seg => {
+      await p.clock.setFixedTime(inicio + seg * 1000);
+      await p.evaluate(async () => { await refrescarLector(); clearTimeout(relojLector); });
+    };
+    await avanzar(11);
+    assert.ok(await p.evaluate(t => lector.leido > t && !lector.fallos, inicio));
+    await avanzar(16);
+    await avanzar(22);
+    assert.equal(await p.isVisible("#lectorConfirmarBtn"), false);
+    assert.equal(d.google.registro.filter(x => consulta.test(x.url)).length, 2);
+    assert.equal(registros().length, 0);
+    limpio(p);
+  });
+
   prueba("una ficha ya abierta actualiza los botones al cambiar de editor a lector y al revés", async e => {
     const { p, cambiar, ficha, releer, registros } = await abrir(e);
     await ficha();
