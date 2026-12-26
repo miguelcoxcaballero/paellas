@@ -177,6 +177,45 @@ module.exports = (prueba) => {
     limpio(p);
   });
 
+  prueba("volver a abrir la web enseña la lista, y si se estaba en una paella, la paella", async (e) => {
+    const d = crearDelegacion(), p = await e.persona(d.google, "ana", {});
+    const base = p.url().split("#")[0];
+    await pausa(600);
+    await p.goto("about:blank"); await p.goto(base);
+    await p.waitForSelector("#paellasGrid .fila-abrir");
+    await abrirGrupos(p, d);
+    await pausa(600);
+    await p.goto("about:blank"); await p.goto(base);
+    await p.waitForSelector(".grupo-fila");
+    limpio(p);
+  });
+  prueba("tocar una paella antes de que acabe el arranque no devuelve al inicio", async (e) => {
+    const d = crearDelegacion({ latencia: () => 10 + Math.random() * 180 });
+    const p = await e.persona(d.google, "ana", {});
+    // El perfil llega tarde, cuando ya se ha entrado en la paella.
+    let soltar;
+    const espera = new Promise((ok) => { soltar = ok; });
+    await p.route(/\/about\?/, async (ruta) => { await espera; await ruta.fallback(); });
+    await p.reload();
+    await abrirGrupos(p, d);
+    await pausa(300);
+    soltar();
+    await pausa(1200);
+    assert.ok(await p.isVisible(".grupo-fila"), "sigue dentro de la paella");
+    limpio(p);
+  });
+  for (const ancho of [1920, 2560, 3840]) {
+    prueba("en una pantalla de " + ancho + " px el contenido va centrado y con su ancho", async (e) => {
+      const { p } = await listo(e, "ana", { ancho });
+      const caja = await p.evaluate(() => {
+        const r = document.querySelector(".grupo-fila").parentElement.getBoundingClientRect();
+        return { izq: r.left, der: document.documentElement.clientWidth - r.right, ancho: r.width, cabecera: document.querySelector("header, .topbar").getBoundingClientRect().width };
+      });
+      assert.ok(caja.ancho > 850, JSON.stringify(caja));
+      assert.ok(Math.abs(caja.izq - caja.der) < 20, JSON.stringify(caja));
+      assert.ok(caja.cabecera > ancho - 20, JSON.stringify(caja));
+    });
+  }
   for (const ancho of [1280, 820, 390]) {
     prueba("nada se sale de la pantalla y se maneja con el teclado a " + ancho + " px", async (e) => {
       const { p } = await listo(e, "ana", { ancho });

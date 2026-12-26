@@ -165,7 +165,7 @@
     button { border: 0; background: none; color: inherit; cursor: pointer; }
     .hidden { display: none !important; }
     .app {
-      width: min(1200px, 100vw);
+      width: 100%;
       height: var(--app-height);
       min-height: var(--app-height);
       margin: 0 auto;
@@ -1451,7 +1451,7 @@
     /* ── Desktop layout (≥ 1100 px) ───────────────────────────────── */
     @media (min-width: 1100px) {
       /* Ampliar contenedor en pantallas grandes */
-      .app { width: min(1600px, 100vw); }
+      .app { width: 100%; }
 
       /* Topbar con más aire */
 
@@ -7619,8 +7619,11 @@
       setStatusOnElement(document.getElementById("formularioEstado"), "", "");
       setBusy(document.getElementById("formularioCard"), false);
       repasarFormulario();
-      document.getElementById("formularioModal").classList.add("visible");
-      requestAnimationFrame(enfocarFormulario);
+      const modal = document.getElementById("formularioModal");
+      modal.classList.add("visible");
+      // Al momento, para que nada quede escrito o pulsado fuera del diálogo; y otra vez si aún no se podía enfocar.
+      enfocarFormulario();
+      requestAnimationFrame(function () { if (!modal.contains(document.activeElement)) enfocarFormulario(); });
       return true;
     }
     function enfocarFormulario() {
@@ -12271,6 +12274,7 @@
       const pedida = rutaDeLaDireccion();
       const conRuta = !!hashDe(pedida);
       const ruta = conRuta ? pedida : leerRuta((readStoredUiSession() || {}).ruta);
+      const pestana = document.body.dataset.homeTab;
       const paellas = loadPaellas();
       loadFolder("root", { callada: true });
       loadSharedDocs({ callada: true });
@@ -12278,7 +12282,8 @@
       if (inicioGuardado.cuenta && state.currentUser.emailAddress && inicioGuardado.cuenta !== state.currentUser.emailAddress) olvidarInicio();
       paellas.then(actualizarRecuentos).catch(function (err) { console.warn("Recuentos sin actualizar:", err); });
       try {
-        await irARuta(ruta, { guardada: !conRuta });
+        // Quien ya ha tocado una paella o una pestaña mientras esto cargaba se queda donde está.
+        if (!enEditor() && document.body.dataset.homeTab === pestana) await irARuta(ruta, { guardada: !conRuta });
       } finally {
         document.documentElement.classList.remove("restoring-session");
         navegando = true;
@@ -12979,7 +12984,7 @@
       state.paellasLoading = true;
       state.folderLoading = state.sharedLoading = true;
       const antes = readStoredUiSession();
-      if (hashDe(rutaDeLaDireccion()) || (antes && (antes.view === "editor" || antes.activePaellaStack.length))) state.paellaItems = [];
+      if (hashDe(rutaDeLaDireccion()) || (antes && antes.ruta)) state.paellaItems = [];
       pintarListas();
       showView("drive");
     } else {
