@@ -15,13 +15,11 @@
     zoom: 1,
     panX: 0,
     panY: 0,
-    hoverGroupId: "",
     colorMode: (function () {
       try { return localStorage.getItem(COLOR_MODE_STORAGE) === "payment" ? "payment" : "fire"; }
       catch (e) { return "fire"; }
     })(),
-    lastAssignments: null,
-    lastSheetKey: ""
+    markup: ""
   };
 
   function escapeHtml(text) {
@@ -37,6 +35,7 @@
     return STORAGE_PREFIX + String(spreadsheetId || "local") + "::" + String(sheetTitle || "default");
   }
 
+  // Earlier versions kept the placement only in this browser, by row number.
   function loadStoredOverrides(sheetKey) {
     try {
       var raw = localStorage.getItem(sheetKey);
@@ -46,16 +45,6 @@
     } catch (e) {
       return {};
     }
-  }
-
-  function saveStoredOverrides(sheetKey, overrides) {
-    try {
-      if (!overrides || !Object.keys(overrides).length) {
-        localStorage.removeItem(sheetKey);
-      } else {
-        localStorage.setItem(sheetKey, JSON.stringify(overrides));
-      }
-    } catch (e) {}
   }
 
   function normalizeCompare(v) {
@@ -98,12 +87,9 @@
     return "pending";
   }
 
-  function shortFirstName(group, fallbackIndex) {
-    var lead = group && group.responsible && group.responsible.name ? String(group.responsible.name).trim() : "";
-    var title = group && group.title ? String(group.title).trim() : "";
-    var src = lead || title || ("G" + (fallbackIndex + 1));
-    var first = src.split(/\s+/)[0] || src;
-    return first.slice(0, 7);
+  function shortName(group) {
+    var primero = String(group && group.title || "").trim().split(/\s+/)[0] || "Grupo";
+    return primero.length > 9 ? primero.slice(0, 8) + "…" : primero;
   }
 
   function distanceMeters(a, b) {
@@ -111,9 +97,12 @@
     return Math.hypot(a.cx - b.cx, a.cy - b.cy);
   }
 
-  function computeAssignments(groups, sheetKey) {
+  /** Where every group goes: what the sheet says (group.plano) and, for the rest, the
+      best free place: near the fires with fire, the south side without. */
+  function computeAssignments(groups, sheetKey, automatic) {
     var list = Array.isArray(groups) ? groups : [];
-    var overrides = loadStoredOverrides(sheetKey);
+    var stored = list.some(function (g) { return g.plano && (g.plano.mesa || g.plano.fuego); });
+    var legacy = automatic || stored || !sheetKey ? {} : loadStoredOverrides(sheetKey);
     var usedSlots = {};
     var usedFuegos = {};
     var items = [];
@@ -133,12 +122,10 @@
         hasFire: fireInfo.hasFire,
         isGranted: fireInfo.isGranted,
         payClass: resolveGroupPayClass(group),
-        shortName: shortFirstName(group, index),
+        shortName: shortName(group),
         slot: null,
         fuego: null,
-        dist: null,
-        manualSlot: false,
-        manualFuego: false
+        dist: null
       };
       items.push(item);
       byGroupId[item.groupId] = item;
@@ -146,16 +133,16 @@
 
     // 1. Respect valid manual overrides first
     items.forEach(function (item) {
-      var ov = overrides[item.groupId];
-      if (!ov) return;
+      if (automatic) return;
+      var plano = item.group.plano || {};
+      var old = legacy["group-" + item.group.sheetRow] || {};
+      var ov = { slotId: stored ? String(plano.mesa || "").trim() : old.slotId, fuegoId: stored ? String(plano.fuego || "").trim() : old.fuegoId };
       if (ov.slotId && slotsById[ov.slotId] && !usedSlots[ov.slotId]) {
         item.slot = slotsById[ov.slotId];
-        item.manualSlot = true;
         usedSlots[ov.slotId] = item.groupId;
       }
       if (item.hasFire && ov.fuegoId && fuegosById[ov.fuegoId] && !usedFuegos[ov.fuegoId]) {
         item.fuego = fuegosById[ov.fuegoId];
-        item.manualFuego = true;
         usedFuegos[ov.fuegoId] = item.groupId;
       }
     });
@@ -261,7 +248,7 @@
     var opts = options || {};
     var visibleSet = opts.visibleGroupIds || null;
     var selectedId = opts.selectedGroupId ? String(opts.selectedGroupId) : "";
-    var activeHighlightId = selectedId || viewState.hoverGroupId || "";
+    var activeHighlightId = selectedId;
     var colorMode = viewState.colorMode === "payment" ? "payment" : "fire";
 
     var parts = [];
@@ -295,13 +282,11 @@
     });
 
     // Zone headers & POIs
-    parts.push('<text x="' + lb.zoneFireHeading[0] + '" y="' + lb.zoneFireHeading[1] + '" class="pmap-zone-heading" text-anchor="middle">ZONA DE FUEGOS · 56 PUESTOS (NORTE / SUR)</text>');
-    parts.push('<rect x="' + lb.zoneNearChip[0] + '" y="' + lb.zoneNearChip[1] + '" width="138" height="18" rx="9" class="pmap-zone-chip is-warm"/>');
-    parts.push('<text x="' + (lb.zoneNearChip[0] + 69) + '" y="' + (lb.zoneNearChip[1] + 12.3) + '" class="pmap-zone-chip-txt is-warm" text-anchor="middle">ZONA CON FUEGO · CERCA</text>');
-    parts.push('<rect x="' + lb.zoneSouthChip[0] + '" y="' + lb.zoneSouthChip[1] + '" width="128" height="18" rx="9" class="pmap-zone-chip"/>');
-    parts.push('<text x="' + (lb.zoneSouthChip[0] + 64) + '" y="' + (lb.zoneSouthChip[1] + 12.3) + '" class="pmap-zone-chip-txt" text-anchor="middle">ZONA SUR · SIN FUEGO</text>');
+    parts.push('<text x="' + lb.zoneFireHeading[0] + '" y="' + lb.zoneFireHeading[1] + '" class="pmap-zone-heading" text-anchor="middle">Zona de fuegos</text>');
+    parts.push('<text x="' + lb.zoneNearChip[0] + '" y="' + (lb.zoneNearChip[1] + 12.3) + '" class="pmap-zone-name">Cerca del fuego</text>');
+    parts.push('<text x="' + lb.zoneSouthChip[0] + '" y="' + (lb.zoneSouthChip[1] + 12.3) + '" class="pmap-zone-name">Sin fuego</text>');
 
-    parts.push('<text x="' + lb.escenario[0] + '" y="' + lb.escenario[1] + '" class="pmap-poi" text-anchor="middle">ESCENARIO</text>');
+    parts.push('<text x="' + lb.escenario[0] + '" y="' + lb.escenario[1] + '" class="pmap-poi" text-anchor="middle">Escenario</text>');
     parts.push('<text x="' + lb.barra[0] + '" y="' + lb.barra[1] + '" class="pmap-poi-sm" text-anchor="middle">Barra</text>');
     parts.push('<text x="' + lb.control[0] + '" y="' + lb.control[1] + '" class="pmap-poi-sm" text-anchor="middle">Control acceso</text>');
     parts.push('<text x="' + lb.agua[0] + '" y="' + lb.agua[1] + '" class="pmap-poi-sm" text-anchor="middle">Agua</text>');
@@ -325,7 +310,7 @@
       var isSel = activeHighlightId && item.groupId === activeHighlightId;
       var toneCls = colorMode === "payment" ? ("pay-" + item.payClass) : ("is-" + item.fireKind);
       var r = isSel ? 8.2 : 5.9;
-      var titleText = "F" + fg.num + "·" + fg.row + " — #" + item.num + " " + (item.group.title || "");
+      var titleText = "Fuego " + fg.num + " (" + fg.row + "), " + (item.group.title || "");
       parts.push('<g class="pmap-hit' + (dimmed ? " is-dimmed" : "") + '" data-map-group-id="' + escapeHtml(item.groupId) + '">');
       parts.push('<circle cx="' + fg.x + '" cy="' + fg.y + '" r="' + r + '" class="pmap-fuego-dot ' + toneCls + (isSel ? " is-selected" : "") + '"><title>' + escapeHtml(titleText) + '</title></circle>');
       if (isSel) {
@@ -349,7 +334,7 @@
     // Free tables
     MAP_DATA.slots.forEach(function (slot) {
       if (assignments.usedSlots[slot.id]) return;
-      var tip = "Mesa libre " + slot.id + " (" + slot.tc + (slot.tc === 1 ? " mesa" : " mesas") + " · a " + formatDist(slot.dFire) + " de fuegos)";
+      var tip = "Mesa " + slot.id + ", libre, a " + formatDist(slot.dFire) + " de los fuegos";
       parts.push('<g class="pmap-free-slot" data-map-free-slot="' + slot.id + '"><title>' + escapeHtml(tip) + "</title>");
       slot.polys.forEach(function (d) {
         parts.push('<path d="' + d + '" class="pmap-table is-free"/>');
@@ -364,8 +349,7 @@
       var dimmed = visibleSet && !visibleSet[item.groupId];
       var isSel = activeHighlightId && item.groupId === activeHighlightId;
       var toneCls = colorMode === "payment" ? ("pay-" + item.payClass) : ("is-" + item.fireKind);
-      var label = "#" + item.num;
-      var tip = "#" + item.num + " " + (item.group.title || "") + " (" + item.ppl + " pers. · " + sl.id + (item.fuego ? " · F" + item.fuego.num + " " + item.fuego.row : "") + ")";
+      var tip = (item.group.title || "Grupo") + ", " + item.ppl + (item.ppl === 1 ? " persona" : " personas") + ", mesa " + sl.id + (item.fuego ? ", fuego " + item.fuego.num + " (" + item.fuego.row + ")" : "");
 
       parts.push('<g class="pmap-hit pmap-group-node' + (dimmed ? " is-dimmed" : "") + (isSel ? " is-selected" : "") + '" data-map-group-id="' + escapeHtml(item.groupId) + '" role="button" tabindex="0" aria-label="' + escapeHtml(tip) + '">');
       parts.push("<title>" + escapeHtml(tip) + "</title>");
@@ -373,9 +357,7 @@
         parts.push('<path d="' + d + '" class="pmap-table ' + toneCls + (isSel ? " is-selected" : "") + '"/>');
       });
       parts.push('<g class="pmap-slot-label" transform="translate(' + sl.x + ',' + sl.y + ')">');
-      parts.push('<rect x="-17" y="-9.5" width="34" height="18" rx="9" class="pmap-pill-bg ' + toneCls + (isSel ? " is-selected" : "") + '"/>');
-      parts.push('<circle cx="-9.5" cy="-0.5" r="2.8" class="pmap-pay-dot pay-' + item.payClass + '"/>');
-      parts.push('<text x="4" y="2.8" text-anchor="middle" class="pmap-pill-txt">' + label + "</text>");
+      parts.push('<text x="0" y="3.6" text-anchor="middle" class="pmap-slot-name">' + escapeHtml(item.shortName) + "</text>");
       parts.push("</g></g>");
     });
 
@@ -390,14 +372,11 @@
     if (vp) {
       vp.setAttribute("transform", "translate(" + viewState.panX.toFixed(1) + "," + viewState.panY.toFixed(1) + ") scale(" + viewState.zoom.toFixed(3) + ")");
     }
-    var zoomLabel = container && container.querySelector("[data-map-zoom-label]");
-    if (zoomLabel) {
-      zoomLabel.textContent = Math.round(viewState.zoom * 100) + "%";
-    }
+    if (container) container.classList.toggle("is-zoomed", viewState.zoom > 1);
   }
 
   function clampZoom(z) {
-    return Math.max(0.85, Math.min(3.5, z));
+    return Math.max(1, Math.min(5, z));
   }
 
   function clampPan(container) {
@@ -433,90 +412,78 @@
   }
 
   function bindMapInteractions(container, handlers) {
+    container.pmapHandlers = handlers;
     if (container.dataset.pmapBound === "1") return;
     container.dataset.pmapBound = "1";
 
-    var dragState = null;
+    var punteros = {};
+    var gesto = null;
     var suppressNextClick = false;
-
+    function activos() { return Object.keys(punteros).map(function (k) { return punteros[k]; }); }
+    function empezarGesto() {
+      var p = activos();
+      gesto = !p.length ? null : {
+        panX: viewState.panX, panY: viewState.panY, zoom: viewState.zoom,
+        x: (p[0].x + (p[1] || p[0]).x) / 2, y: (p[0].y + (p[1] || p[0]).y) / 2,
+        abierto: p[1] ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0
+      };
+    }
+    function soltar(e) {
+      delete punteros[e.pointerId];
+      if (gesto && gesto.movido) { suppressNextClick = true; setTimeout(function () { suppressNextClick = false; }, 60); }
+      empezarGesto();
+    }
+    // At its natural size the page scrolls over the map as over anything else; two fingers
+    // (or Ctrl and the wheel) enlarge it, and then it can be dragged.
     container.addEventListener("pointerdown", function (e) {
       if (e.button !== 0 && e.pointerType === "mouse") return;
-      if (e.target.closest(".pmap-zoom-bar, .pmap-color-toggle, button")) return;
-      dragState = {
-        id: e.pointerId,
-        startX: e.clientX,
-        startY: e.clientY,
-        origPanX: viewState.panX,
-        origPanY: viewState.panY,
-        moved: false
-      };
+      if (!e.target.closest(".paella-map-svg")) return;
+      punteros[e.pointerId] = { x: e.clientX, y: e.clientY };
+      empezarGesto();
     });
-
     container.addEventListener("pointermove", function (e) {
-      if (dragState && dragState.id === e.pointerId) {
-        var dx = e.clientX - dragState.startX;
-        var dy = e.clientY - dragState.startY;
-        if (Math.hypot(dx, dy) > 5) dragState.moved = true;
-        if (dragState.moved) {
-          var svg = container.querySelector(".paella-map-svg");
-          var rect = svg ? svg.getBoundingClientRect() : null;
-          var scaleX = rect && rect.width ? (MAP_DATA.w / rect.width) : 1;
-          var scaleY = rect && rect.height ? (MAP_DATA.h / rect.height) : 1;
-          viewState.panX = dragState.origPanX + dx * scaleX;
-          viewState.panY = dragState.origPanY + dy * scaleY;
-          clampPan(container);
-          return;
-        }
-      }
-      var hit = e.target.closest("[data-map-group-id]");
-      var nextHover = hit ? String(hit.dataset.mapGroupId || "") : "";
-      if (nextHover !== viewState.hoverGroupId) {
-        viewState.hoverGroupId = nextHover;
-        if (handlers.onRedraw) handlers.onRedraw();
-      }
+      if (!punteros[e.pointerId] || !gesto) return;
+      punteros[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var p = activos();
+      var x = (p[0].x + (p[1] || p[0]).x) / 2, y = (p[0].y + (p[1] || p[0]).y) / 2;
+      if (!gesto.movido && !gesto.abierto && (gesto.zoom <= 1 || Math.hypot(x - gesto.x, y - gesto.y) < 5)) return;
+      gesto.movido = true;
+      var rect = container.querySelector(".paella-map-svg").getBoundingClientRect();
+      var k = MAP_DATA.w / rect.width;
+      var z = gesto.abierto ? clampZoom(gesto.zoom * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / gesto.abierto) : gesto.zoom;
+      var ox = (gesto.x - rect.left) * k, oy = (gesto.y - rect.top) * k;
+      viewState.zoom = z;
+      viewState.panX = ox - (ox - gesto.panX) * (z / gesto.zoom) + (x - gesto.x) * k;
+      viewState.panY = oy - (oy - gesto.panY) * (z / gesto.zoom) + (y - gesto.y) * k;
+      if (z <= 1) { viewState.zoom = 1; viewState.panX = 0; viewState.panY = 0; }
+      clampPan(container);
     });
-
-    container.addEventListener("pointerup", function (e) {
-      if (dragState && dragState.id === e.pointerId && dragState.moved) {
-        suppressNextClick = true;
-        setTimeout(function () { suppressNextClick = false; }, 60);
-      }
-      dragState = null;
-    });
-
-    container.addEventListener("pointerleave", function () {
-      dragState = null;
-      if (viewState.hoverGroupId) {
-        viewState.hoverGroupId = "";
-        if (handlers.onRedraw) handlers.onRedraw();
-      }
-    });
+    container.addEventListener("pointerup", soltar);
+    container.addEventListener("pointercancel", soltar);
+    container.addEventListener("pointerleave", soltar);
 
     container.addEventListener("wheel", function (e) {
-      if (!e.ctrlKey && !e.metaKey && Math.abs(e.deltaY) < 4) return;
+      if (!e.ctrlKey && !e.metaKey) return;
       var svg = container.querySelector(".paella-map-svg");
       if (!svg) return;
       e.preventDefault();
       var rect = svg.getBoundingClientRect();
-      var factor = e.deltaY < 0 ? 1.18 : (1 / 1.18);
       var oldZoom = viewState.zoom;
-      var nextZoom = clampZoom(oldZoom * factor);
+      var nextZoom = clampZoom(oldZoom * (e.deltaY < 0 ? 1.18 : (1 / 1.18)));
       if (nextZoom === oldZoom) return;
       var svgX = rect.width ? ((e.clientX - rect.left) / rect.width) * MAP_DATA.w : MAP_DATA.w / 2;
       var svgY = rect.height ? ((e.clientY - rect.top) / rect.height) * MAP_DATA.h : MAP_DATA.h / 2;
       viewState.panX = svgX - (svgX - viewState.panX) * (nextZoom / oldZoom);
       viewState.panY = svgY - (svgY - viewState.panY) * (nextZoom / oldZoom);
       viewState.zoom = nextZoom;
-      if (nextZoom <= 1.01) {
-        viewState.zoom = 1;
-        viewState.panX = 0;
-        viewState.panY = 0;
-      }
+      if (nextZoom <= 1.01) { viewState.zoom = 1; viewState.panX = 0; viewState.panY = 0; }
       clampPan(container);
     }, { passive: false });
 
     container.addEventListener("click", function (e) {
       if (suppressNextClick) return;
+      var handlers = container.pmapHandlers;
+      if (e.target.closest("[data-map-arrange]")) { if (handlers.onArrange) handlers.onArrange(); return; }
       var zoomBtn = e.target.closest("[data-map-zoom]");
       if (zoomBtn) {
         var act = zoomBtn.dataset.mapZoom;
@@ -527,7 +494,7 @@
       }
       var colorBtn = e.target.closest("[data-map-color]");
       if (colorBtn) {
-        viewState.colorMode = colorBtn.dataset.mapColor === "payment" ? "payment" : "fire";
+        viewState.colorMode = viewState.colorMode === "payment" ? "fire" : "payment";
         try { localStorage.setItem(COLOR_MODE_STORAGE, viewState.colorMode); } catch (err) {}
         if (handlers.onRedraw) handlers.onRedraw();
         return;
@@ -540,6 +507,7 @@
 
     container.addEventListener("keydown", function (e) {
       if (e.key !== "Enter" && e.key !== " ") return;
+      var handlers = container.pmapHandlers;
       var hit = e.target.closest("[data-map-group-id]");
       if (hit && handlers.onSelectGroup) {
         e.preventDefault();
@@ -555,8 +523,6 @@
     var filtered = Array.isArray(cfg.filteredGroups) ? cfg.filteredGroups : groups;
     var sheetKey = storageKeyForSheet(cfg.spreadsheetId, cfg.sheetTitle);
     var assignments = computeAssignments(groups, sheetKey);
-    viewState.lastAssignments = assignments;
-    viewState.lastSheetKey = sheetKey;
 
     var visibleSet = null;
     if (filtered.length !== groups.length) {
@@ -571,191 +537,73 @@
     });
 
     var colorMode = viewState.colorMode === "payment" ? "payment" : "fire";
-    var nearMsg = groups.length === 0
-      ? ("Sin grupos todavía · Plano ETSIADI con <strong>" + MAP_DATA.slots.length + " zonas de mesa</strong> y <strong>" + MAP_DATA.fuegos.length + " puestos de fuego</strong> disponibles")
-      : (assignments.fireCount
-        ? ("<strong>" + assignments.nearFireCount + " de " + assignments.fireCount + " mesas con fuego</strong> en la zona cercana a los " + MAP_DATA.fuegos.length + " puestos de fuego")
-        : ("Plano ETSIADI · <strong>" + MAP_DATA.slots.length + " zonas de mesa</strong> (" + MAP_DATA.fuegos.length + " puestos de fuego)"));
-    if (filtered.length !== groups.length) {
-      nearMsg += " · Mostrando " + filtered.length + " de " + groups.length;
-    }
-
-    var legendHtml = colorMode === "payment"
-      ? ('<span class="pmap-leg-item"><i class="pmap-swatch is-paid"></i>Pagado</span>' +
-         '<span class="pmap-leg-item"><i class="pmap-swatch is-pending"></i>Pendiente / parcial</span>' +
-         '<span class="pmap-leg-item"><i class="pmap-swatch is-req"></i>Petición</span>' +
-         '<span class="pmap-leg-item"><i class="pmap-swatch is-free"></i>Libre (' + assignments.freeSlotCount + ')</span>')
-      : ('<span class="pmap-leg-item"><i class="pmap-swatch is-paella"></i>Zona cercana · Paella</span>' +
-         '<span class="pmap-leg-item"><i class="pmap-swatch is-torra"></i>Torrá</span>' +
-         '<span class="pmap-leg-item"><i class="pmap-swatch is-shared"></i>Compartido</span>' +
-         '<span class="pmap-leg-item"><i class="pmap-swatch is-no"></i>Zona sur · Sin fuego (' + assignments.noFireCount + ')</span>' +
-         '<span class="pmap-leg-item"><i class="pmap-swatch is-free"></i>Libres (' + assignments.freeSlotCount + ' mesas · ' + assignments.freeFuegoCount + ' fuegos)</span>');
+    var clave = function (cls, texto) { return '<span class="pmap-leg-item"><i class="pmap-swatch ' + cls + '"></i>' + texto + "</span>"; };
+    var usados = {};
+    assignments.items.forEach(function (it) { usados[colorMode === "payment" ? it.payClass : it.fireKind] = true; });
+    var legendHtml = (colorMode === "payment"
+      ? [["paid", "is-paid", "Pagado"], ["pending", "is-pending", "Por cobrar"], ["req", "is-req", "Petición"]]
+      : [["paella", "is-paella", "Paella"], ["torra", "is-torra", "Torrà"], ["shared", "is-shared", "Fuego compartido"], ["no", "is-no", "Sin fuego"]]
+    ).filter(function (c) { return usados[c[0]]; }).map(function (c) { return clave(c[1], c[2]); }).join("") + clave("is-free", "Libre");
+    var sinSitio = assignments.items.filter(function (it) { return !it.slot; }).length;
 
     var inner =
-      '<div class="pmap-note-bar">' +
-        '<span class="pmap-note-text">' + nearMsg + ' · Pulsa una mesa para abrir su grupo</span>' +
-        '<div class="pmap-color-toggle" role="group" aria-label="Colorear mesas por">' +
-          '<button type="button" data-map-color="fire" class="' + (colorMode === "fire" ? "active" : "") + '">Color: Fuego</button>' +
-          '<button type="button" data-map-color="payment" class="' + (colorMode === "payment" ? "active" : "") + '">Color: Pago</button>' +
-        '</div>' +
-      '</div>' +
-      '<div class="pmap-stage-wrap">' +
-        svgMarkup +
+      '<div class="pmap-stage-wrap">' + svgMarkup +
         '<div class="pmap-zoom-bar">' +
-          '<button type="button" class="pmap-zoom-btn" data-map-zoom="out" aria-label="Alejar">−</button>' +
-          '<button type="button" class="pmap-zoom-btn is-readout" data-map-zoom="reset" data-map-zoom-label>' + Math.round(viewState.zoom * 100) + '%</button>' +
-          '<button type="button" class="pmap-zoom-btn" data-map-zoom="in" aria-label="Acercar">+</button>' +
+          '<button type="button" data-map-zoom="in" aria-label="Acercar">+</button>' +
+          '<button type="button" data-map-zoom="out" aria-label="Alejar">−</button>' +
         '</div>' +
       '</div>' +
       '<div class="pmap-foot">' +
         '<div class="pmap-legend">' + legendHtml + '</div>' +
-        '<span class="pmap-hint">Al pulsar o pasar por un grupo se muestra la ficha completa y su puesto de fuego emparejado</span>' +
-      '</div>';
+        '<button type="button" class="enlace" data-map-color>' + (colorMode === "payment" ? "Colorear por fuego" : "Colorear por pago") + '</button>' +
+        (cfg.canArrange ? '<button type="button" class="enlace" data-map-arrange>Acercar al fuego a quien cocina</button>' : "") +
+      '</div>' +
+      (sinSitio ? '<p class="panel-nota">' + (sinSitio === 1 ? "Un grupo no cabe" : sinSitio + " grupos no caben") + " en el plano: no quedan mesas libres.</p>" : "");
 
-    container.innerHTML = inner;
+    // Same picture: leave it alone, so a refresh does not steal the focus or the drag.
+    if (viewState.markup !== inner || !container.firstChild) {
+      var foco = document.activeElement && container.contains(document.activeElement) ? document.activeElement.getAttribute("data-map-group-id") : "";
+      viewState.markup = inner;
+      container.innerHTML = inner;
+      if (foco) { var otra = container.querySelector('.pmap-group-node[data-map-group-id="' + foco + '"]'); if (otra) otra.focus({ preventScroll: true }); }
+    }
+    container.classList.toggle("is-zoomed", viewState.zoom > 1);
 
     bindMapInteractions(container, {
       onSelectGroup: cfg.onSelectGroup,
+      onArrange: cfg.onArrange,
       onRedraw: function () { render(container, cfg); }
     });
 
     return assignments;
   }
 
-  function packFireGroupsNearFires(groups, spreadsheetId, sheetTitle) {
-    var sheetKey = storageKeyForSheet(spreadsheetId, sheetTitle);
-    // Clear manual slot/fire overrides so optimal proximity assignment runs cleanly
-    saveStoredOverrides(sheetKey, {});
-    return computeAssignments(groups, sheetKey);
-  }
-
-  function assignGroupSlot(spreadsheetId, sheetTitle, groupId, nextSlotId, groups) {
-    var sheetKey = storageKeyForSheet(spreadsheetId, sheetTitle);
-    var cur = computeAssignments(groups, sheetKey);
-    var overrides = loadStoredOverrides(sheetKey);
-    var item = cur.byGroupId[groupId];
-    if (!item || !slotsById[nextSlotId]) return cur;
-    var oldSlotId = item.slot ? item.slot.id : "";
-    var occupantGroupId = cur.usedSlots[nextSlotId];
-    if (!overrides[groupId]) overrides[groupId] = {};
-    overrides[groupId].slotId = nextSlotId;
-    // If target slot already had a group, swap nicely!
-    if (occupantGroupId && occupantGroupId !== groupId && oldSlotId) {
-      if (!overrides[occupantGroupId]) overrides[occupantGroupId] = {};
-      overrides[occupantGroupId].slotId = oldSlotId;
-    }
-    // Re-pair nearest fire spot if group has fire and no manual fuego override
-    if (item.hasFire && !overrides[groupId].fuegoId) {
-      delete overrides[groupId].fuegoId;
-    }
-    saveStoredOverrides(sheetKey, overrides);
-    return computeAssignments(groups, sheetKey);
-  }
-
-  function assignGroupFuego(spreadsheetId, sheetTitle, groupId, nextFuegoId, groups) {
-    var sheetKey = storageKeyForSheet(spreadsheetId, sheetTitle);
-    var cur = computeAssignments(groups, sheetKey);
-    var overrides = loadStoredOverrides(sheetKey);
-    var item = cur.byGroupId[groupId];
-    if (!item || !item.hasFire || !fuegosById[nextFuegoId]) return cur;
-    var oldFuegoId = item.fuego ? item.fuego.id : "";
-    var occupantGroupId = cur.usedFuegos[nextFuegoId];
-    if (!overrides[groupId]) overrides[groupId] = {};
-    overrides[groupId].fuegoId = nextFuegoId;
-    if (occupantGroupId && occupantGroupId !== groupId && oldFuegoId) {
-      if (!overrides[occupantGroupId]) overrides[occupantGroupId] = {};
-      overrides[occupantGroupId].fuegoId = oldFuegoId;
-    }
-    saveStoredOverrides(sheetKey, overrides);
-    return computeAssignments(groups, sheetKey);
-  }
-
-  function syncGroupPopupPlacement(card, groupId, ctx) {
-    if (!card) return;
-    var body = card.querySelector(":scope > .sheet-group-body");
-    if (!body) return;
-    var fireSection = null;
-    Array.prototype.forEach.call(body.querySelectorAll(".group-panel-section"), function (sec) {
-      var h = sec.querySelector(".group-panel-h3");
-      if (h && /fuego/i.test(h.textContent)) fireSection = sec;
+  /* Moving somebody writes down where everybody is, so that nobody else moves. */
+  function cambiosDesde(antes, sitios) {
+    return antes.items.filter(function (it) { return it.slot; }).map(function (it) {
+      var nuevo = sitios[it.groupId] || {};
+      return { groupId: it.groupId, mesa: nuevo.mesa || it.slot.id, fuego: it.hasFire ? (nuevo.fuego || (it.fuego ? it.fuego.id : "")) : "" };
+    }).filter(function (c) {
+      var plano = antes.byGroupId[c.groupId].group.plano || {};
+      return c.mesa !== String(plano.mesa || "") || c.fuego !== String(plano.fuego || "");
     });
-    if (!fireSection) return;
-
-    var sheetKey = storageKeyForSheet(ctx.spreadsheetId, ctx.sheetTitle);
-    var assignments = viewState.lastAssignments && viewState.lastSheetKey === sheetKey
-      ? viewState.lastAssignments
-      : computeAssignments(ctx.groups, sheetKey);
-    var item = assignments.byGroupId[String(groupId)];
-    if (!item) return;
-
-    var wrap = fireSection.querySelector(".pmap-popup-loc-grid");
-    if (!wrap) {
-      wrap = document.createElement("div");
-      wrap.className = "sheet-group-inline-grid pmap-popup-loc-grid";
-      fireSection.appendChild(wrap);
-    }
-
-    var canEdit = !!ctx.canEdit;
-    var slotOptions = MAP_DATA.slots.map(function (sl) {
-      var occId = assignments.usedSlots[sl.id];
-      var occ = occId ? assignments.byGroupId[occId] : null;
-      var zoneShort = sl.near ? "Cerca" : "Sur";
-      var statusNote = !occ
-        ? ("Libre · " + sl.tc + "m · " + formatDist(sl.dFire))
-        : (occ.groupId === item.groupId
-          ? ("Actual · " + formatDist(sl.dFire))
-          : ("Cambiar #" + occ.num));
-      return '<option value="' + sl.id + '"' + (item.slot && item.slot.id === sl.id ? " selected" : "") + ">" +
-        escapeHtml(sl.id + " (" + zoneShort + ") · " + statusNote) +
-        "</option>";
-    }).join("");
-
-    var fuegoFieldHtml = "";
-    if (item.hasFire) {
-      var fuegoOptions = MAP_DATA.fuegos.map(function (fg) {
-        var occId = assignments.usedFuegos[fg.id];
-        var occ = occId ? assignments.byGroupId[occId] : null;
-        var note = !occ
-          ? "Libre"
-          : (occ.groupId === item.groupId ? "Actual" : ("Intercambiar con #" + occ.num));
-        return '<option value="' + fg.id + '"' + (item.fuego && item.fuego.id === fg.id ? " selected" : "") + ">" +
-          escapeHtml("F" + fg.num + " (" + fg.row + ") — " + note) +
-          "</option>";
-      }).join("");
-      fuegoFieldHtml =
-        '<label class="sheet-group-field">' +
-          '<span class="sheet-group-field-label">Puesto de fuego (' + escapeHtml(formatDist(item.dist)) + ')</span>' +
-          '<select class="sheet-group-select" data-pmap-field="fuego"' + (canEdit ? "" : " disabled") + ">" + fuegoOptions + "</select>" +
-        "</label>";
-    } else {
-      fuegoFieldHtml =
-        '<div class="sheet-group-field">' +
-          '<span class="sheet-group-field-label">Puesto de fuego</span>' +
-          '<div class="sheet-group-readonly">Sin fuego asignado (zona sur)</div>' +
-        "</div>";
-    }
-
-    wrap.innerHTML =
-      '<label class="sheet-group-field">' +
-        '<span class="sheet-group-field-label">Mesa en plano</span>' +
-        '<select class="sheet-group-select" data-pmap-field="slot"' + (canEdit ? "" : " disabled") + ">" + slotOptions + "</select>" +
-      "</label>" +
-      fuegoFieldHtml;
-
-    var slotSel = wrap.querySelector('[data-pmap-field="slot"]');
-    if (slotSel) {
-      slotSel.onchange = function () {
-        assignGroupSlot(ctx.spreadsheetId, ctx.sheetTitle, item.groupId, slotSel.value, ctx.groups);
-        if (ctx.onPlacementChange) ctx.onPlacementChange(item.groupId);
-      };
-    }
-    var fuegoSel = wrap.querySelector('[data-pmap-field="fuego"]');
-    if (fuegoSel) {
-      fuegoSel.onchange = function () {
-        assignGroupFuego(ctx.spreadsheetId, ctx.sheetTitle, item.groupId, fuegoSel.value, ctx.groups);
-        if (ctx.onPlacementChange) ctx.onPlacementChange(item.groupId);
-      };
-    }
+  }
+  function mover(groups, spreadsheetId, sheetTitle, groupId, valor, que) {
+    var antes = computeAssignments(groups, storageKeyForSheet(spreadsheetId, sheetTitle));
+    var item = antes.byGroupId[String(groupId)];
+    var esMesa = que === "mesa";
+    if (!item || !(esMesa ? slotsById : fuegosById)[valor]) return [];
+    var ocupa = (esMesa ? antes.usedSlots : antes.usedFuegos)[valor];
+    var actual = esMesa ? item.slot : item.fuego;
+    var sitios = {};
+    sitios[item.groupId] = {};
+    sitios[item.groupId][que] = valor;
+    if (ocupa && ocupa !== item.groupId && actual) { sitios[ocupa] = {}; sitios[ocupa][que] = actual.id; }
+    return cambiosDesde(antes, sitios);
+  }
+  function autoArrange(groups) {
+    var nuevo = computeAssignments(groups, "", true);
+    return { cambios: cambiosDesde(nuevo, {}), nearFireCount: nuevo.nearFireCount, fireCount: nuevo.fireCount };
   }
 
   global.PaellasMap = {
@@ -764,7 +612,8 @@
       return computeAssignments(groups, storageKeyForSheet(spreadsheetId, sheetTitle));
     },
     render: render,
-    packFireGroupsNearFires: packFireGroupsNearFires,
-    syncGroupPopupPlacement: syncGroupPopupPlacement
+    moveToSlot: function (groups, id, title, groupId, slotId) { return mover(groups, id, title, groupId, slotId, "mesa"); },
+    moveToFire: function (groups, id, title, groupId, fuegoId) { return mover(groups, id, title, groupId, fuegoId, "fuego"); },
+    autoArrange: autoArrange
   };
 })(window);
