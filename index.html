@@ -5134,8 +5134,6 @@
       const fila = document.createElement("li");
       fila.className = "fila-persona";
       fila.innerHTML = "<button type='button' class='persona-fila'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span></span><span class='persona-estado'></span></button><button type='button' class='icono cobro'></button>";
-      fila.firstElementChild.addEventListener("click", function () { if (lector && !lector.ocupado) abrirFichaLector(fila.persona); });
-      fila.lastElementChild.addEventListener("click", function () { entrarDesdeFila(fila.persona); });
       return fila;
     }
     function pintarFilaPuerta(este, fila, p) {
@@ -5153,7 +5151,10 @@
       boton.classList.toggle("es-repetido", p.repetido);
       boton.classList.toggle("en-marcha", ahora);
       ponerHtml(boton, trazo(p.repetido ? "warning-fill" : ahora ? "sync" : (dentro ? "check_circle-fill" : "check_circle")));
-      boton.disabled = ahora || (!p.dentro && !este.canEdit);
+      // Durante el envío se conserva el foco para seguir recorriendo la lista con Tab.
+      boton.disabled = !p.dentro && !este.canEdit;
+      if (ahora) boton.setAttribute("aria-disabled", "true");
+      else boton.removeAttribute("aria-disabled");
       boton.title = dicho;
       boton.setAttribute("aria-label", dicho + ": " + p.name);
     }
@@ -5668,16 +5669,20 @@
     lec("Foto").addEventListener("change", function () { leerFoto(this.files[0]); this.value = ""; });
     lec("Buscar").addEventListener("input", pintarLector);
     lec("Buscar").addEventListener("keydown", function (event) {
-      if (event.key !== "Enter" || !lector) return;
+      if (event.key !== "Enter" || event.isComposing || !lector) return;
       event.preventDefault();
+      if (event.repeat || lector.ocupado || lector.persona) return;
       const codigo = codigoLeido(this.value);
-      const filas = lec("Lista").children;
-      if (codigo) { this.value = ""; pintarLector(); alLeerQr(codigo); }
-      else if (filas.length === 1) abrirFichaLector(filas[0].persona);
+      if (codigo) { this.value = ""; pintarLector(); alLeerQr(codigo); return; }
+      const filas = lec("Lista").querySelectorAll(".fila-persona");
+      if (filas.length === 1) abrirFichaLector(filas[0].persona);
     });
     lec("Lista").addEventListener("click", function (event) {
-      const fila = event.target.closest("li");
-      if (fila && lector && !lector.ocupado) abrirFichaLector(fila.persona);
+      const fila = event.target.closest(".fila-persona");
+      if (!fila || !lector || lector.ocupado || lector.persona) return;
+      const marcar = event.target.closest("button.cobro");
+      if (!marcar) abrirFichaLector(fila.persona);
+      else if (!marcar.disabled && !marcar.hasAttribute("aria-disabled")) entrarDesdeFila(fila.persona);
     });
     document.addEventListener("keydown", function (event) {
       if (event.key !== "Escape" || !lector || lec("Ficha").classList.contains("hidden")) return;
