@@ -5364,7 +5364,23 @@
       haptic("reject");
       fichaLector("No está en la lista", "mal", "Puede ser de otra paella o de alguien que ya no va.", null, { no: "Seguir" });
     }
-    /** Appends one line to the log and returns once it is known to be there (or not). */
+    function revisarAcceso(este, p) {
+      const ahora = buscarEnLector(este, p.clave);
+      if (este.porCodigo.get(p.clave) === null) return codigoRepetido;
+      if (!ahora) return codigoRetirado;
+      if (ahora.dentro) return { ya: ahora };
+      if (!este.canEdit || cambioEnPuerta(p, ahora)) return { revisar: ahora };
+      return { ahora };
+    }
+    function revisarAnulacion(este, p) {
+      const ahora = buscarEnLector(este, p.clave);
+      // Deshacer se refiere a esa persona y a ese acceso, también al reintentar.
+      if (!este.canEdit) throw errorGoogle("Ya no puedes cambiar las entradas.", { cambiado: true });
+      if (!ahora || ahora.marca !== p.marca || ahora.name !== p.name || ahora.dni !== p.dni)
+        throw errorGoogle("El acceso ha cambiado. Revisa la ficha.", { cambiado: true });
+      return ahora;
+    }
+    /** Comprueba cada intento con el registro antes de volver a escribir. */
     async function apuntarEnRegistro(este, p, que) {
       const marca = PaellasNucleo.marcaRegistro(que, p);
       const quien = (state.currentUser && (state.currentUser.displayName || state.currentUser.emailAddress)) || "";
@@ -5377,6 +5393,14 @@
       };
       let fallo = null;
       for (let intento = 0; intento < 2; intento += 1) {
+        if (intento) {
+          // La lectura que comprueba el recibo también puede revelar que la entrada cambió.
+          if (este !== lector) throw fallo;
+          if (que === PaellasNucleo.ENTRA) {
+            const cambio = revisarAcceso(este, p);
+            if (!cambio.ahora) return { cambio };
+          } else if (!revisarAnulacion(este, p).dentro) return;
+        }
         try {
           await fetchJson(urlHoja(este.id, "/values/" + encodeURIComponent(quoteSheetTitle(HOJA_REGISTRO) + "!A1:F1") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS"), {
             method: "POST",
@@ -5404,12 +5428,11 @@
       return enTurnoLector(este, async function () {
         await leerLector(este);
         await prepararUnaVez(este);
-        const ahora = buscarEnLector(este, p.clave);
-        if (este.porCodigo.get(p.clave) === null) return codigoRepetido;
-        if (!ahora) return codigoRetirado;
-        if (ahora.dentro) return { ya: ahora };
-        if (!este.canEdit || cambioEnPuerta(p, ahora)) return { revisar: ahora };
+        const decision = revisarAcceso(este, p);
+        if (!decision.ahora) return decision;
+        const ahora = decision.ahora;
         const linea = await apuntarEnRegistro(este, ahora, PaellasNucleo.ENTRA);
+        if (linea.cambio) return linea.cambio;
         const vigente = PaellasNucleo.entradaVigente(este.registro, p.clave);
         if (!vigente) return { titulo: "Entrada anulada", detalle: "Comprueba el último acceso." };
         if (vigente.marca !== linea.marca) return { ya: buscarEnLector(este, p.clave) || ahora };
@@ -5421,10 +5444,7 @@
       return enTurnoLector(este, async function () {
         await leerLector(este);
         await prepararUnaVez(este);
-        const ahora = buscarEnLector(este, p.clave);
-        // Deshacer se refiere a aquel acceso, no a otra entrada posterior con el mismo QR.
-        if (!este.canEdit) throw errorGoogle("Ya no puedes cambiar las entradas.", { cambiado: true });
-        if (!ahora || ahora.marca !== p.marca) throw errorGoogle("El acceso ha cambiado. Revisa la ficha.", { cambiado: true });
+        const ahora = revisarAnulacion(este, p);
         if (!ahora.dentro) return;
         await apuntarEnRegistro(este, ahora, PaellasNucleo.ANULADA);
         if (PaellasNucleo.entradaVigente(este.registro, p.clave)) throw errorGoogle("Hay un acceso posterior.", { cambiado: true });
