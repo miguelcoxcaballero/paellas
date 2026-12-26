@@ -4863,7 +4863,7 @@
     /** The door is one more section of the paella. The camera waits to be asked for. */
     function abrirPuerta() {
       if (lector && lector.id === state.spreadsheetId) { pintarLector(); return; }
-      lector = { id: state.spreadsheetId, title: pestanaDeGrupos.title, pestanas: null, gente: [], registro: [], leido: 0, fallos: 0, turno: Promise.resolve(), porEscribir: new Set(), marcando: new Set(), persona: null };
+      lector = { id: state.spreadsheetId, title: pestanaDeGrupos.title, pestanas: null, gente: [], registro: [], leido: 0, fallos: 0, turno: Promise.resolve(), porEscribir: new Set(), porConfirmar: new Map(), marcando: new Set(), persona: null };
       lec("Buscar").value = "";
       lec("Lista").innerHTML = "";
       cerrarFichaLector();
@@ -4963,6 +4963,14 @@
       for (const fila of este.registro) {
         const clave = PaellasNucleo.limpiarCodigo(fila[0]);
         if (!clave) continue;
+        // Si se perdió la lectura tras escribir, solo la marca de nuestro intento
+        // confirma el cambio. El estado se calcula con el registro completo.
+        const pendiente = este.porConfirmar.get(clave);
+        if (pendiente && pendiente === fila[5]) {
+          este.porConfirmar.delete(clave);
+          if (este.canEdit) este.porEscribir.add(clave);
+          if (avisoActual?.pendiente === pendiente) quitarAviso("puerta");
+        }
         if (!movimientos.has(clave)) movimientos.set(clave, []);
         movimientos.get(clave).push(fila);
       }
@@ -5190,8 +5198,16 @@
         pintarLector();
         if (err.sinEdicion) return avisar(err.message, { tono: "error", clave: "puerta" });
         playScanBeep("error");
-        avisar("No se sabe si la entrada de " + p.name + " ha quedado apuntada. " + messageFromError(err, "Google no responde."), { tono: "error", clave: "puerta", fija: true, accion: { texto: "Comprobar", fn: function () { if (este === lector && !este.ocupado) comprobarDeNuevo(p); } } });
+        avisoSinConfirmar(este, p, err, false);
       }
+    }
+    function avisoSinConfirmar(este, p, err, anulacion) {
+      const texto = anulacion ? "Anulación sin confirmar. " + p.name :
+        "No se sabe si la entrada de " + p.name + " ha quedado apuntada. " + messageFromError(err, "Google no responde.");
+      const aviso = avisar(texto, { tono: "error", clave: "puerta", fija: true, accion: { texto: "Comprobar", fn: function () {
+        if (este === lector && !este.ocupado) comprobarDeNuevo(p, anulacion);
+      } } });
+      aviso.pendiente = err.pendiente;
     }
     async function deshacerEntrada(este, p) {
       try {
@@ -5208,6 +5224,7 @@
           avisar(err.message, { tono: "error", clave: "puerta" });
           return;
         }
+        if (err.pendiente) return avisoSinConfirmar(este, p, err, true);
         avisar("No se ha podido deshacer la entrada de " + p.name + ". " + messageFromError(err, ""), { tono: "error", clave: "puerta", fija: true, accion: { texto: "Reintentar", fn: function () { deshacerEntrada(este, p); } } });
       }
     }
@@ -5320,7 +5337,12 @@
       const marca = PaellasNucleo.marcaRegistro(que, p);
       const quien = (state.currentUser && (state.currentUser.displayName || state.currentUser.emailAddress)) || "";
       const fila = [p.clave, new Date().toLocaleString("es-ES"), p.name, quien, que, marca];
-      const esta = function () { return este.registro.some(function (f) { return String(f[5] || "") === marca; }); };
+      const esta = function () { return este.registro.some(function (f) { return f[5] === marca && PaellasNucleo.limpiarCodigo(f[0]) === p.clave; }); };
+      const sinConfirmar = function (err) {
+        err.pendiente = marca;
+        este.porConfirmar.set(p.clave, marca);
+        return err;
+      };
       let fallo = null;
       for (let intento = 0; intento < 2; intento += 1) {
         try {
@@ -5335,11 +5357,15 @@
           if (!esFalloPasajero(err)) throw err;
           fallo = err; // It may have arrived: the log says.
         }
-        await leerLector(este);
-        if (esta()) return { marca: marca, hora: fila[1] };
+        try { await leerLector(este); }
+        catch (err) { throw sinConfirmar(err); }
+        if (esta()) {
+          este.porConfirmar.delete(p.clave);
+          return { marca: marca, hora: fila[1] };
+        }
         if (!fallo) break;
       }
-      throw fallo || errorGoogle("Google no ha guardado la entrada.", {});
+      throw sinConfirmar(fallo || errorGoogle("Falta comprobar el registro.", {}));
     }
     /** Read again, write, and read again: { bien } only if our line is the one that counts. */
     function apuntarEntrada(este, p) {
@@ -5411,20 +5437,27 @@
       else cerrarFichaLector();
       return ahora;
     }
-    async function comprobarDeNuevo(p) {
+    async function comprobarDeNuevo(p, anulacion) {
       const este = lector;
       if (!este || este.ocupado) return;
       este.ocupado = true;
+      este.persona = p;
       fichaLector("Comprobando…", "", "", p, { espera: true });
       try {
         await enTurnoLector(este, function () { return leerLector(este); });
         if (este !== lector) return;
-        const ahora = mostrarFichaActual(este, p);
-        if (ahora && este.canEdit && PaellasNucleo.entradaVigente(este.registro, p.clave)) este.porEscribir.add(p.clave);
+        const ahora = buscarEnLector(este, p.clave);
+        if (anulacion && ahora && !ahora.dentro) anulacionConfirmada(este, ahora);
+        else mostrarFichaActual(este, p);
+        ponerEstadosPendientes(este);
         pintarLector();
       } catch (err) {
-        if (este === lector) fichaLector("Sin confirmar", "mal", messageFromError(err, "Google no responde."), p, { si: "Comprobar", alSi: function () { comprobarDeNuevo(p); }, no: "Cancelar" });
+        if (este === lector) fichaLector("Sin confirmar", "mal", messageFromError(err, "Google no responde."), p, { si: "Comprobar", alSi: function () { comprobarDeNuevo(p, anulacion); }, no: "Cancelar" });
       } finally { este.ocupado = false; }
+    }
+    function anulacionConfirmada(este, p) {
+      este.resuelto = true;
+      fichaLector("Anulada", "hecho", p.name + " puede volver a entrar.", null, { no: "Seguir" });
     }
     async function anularEntrada(p) {
       const este = lector;
@@ -5439,8 +5472,7 @@
       try {
         await quitarEntrada(este, p);
         if (este !== lector) return;
-        este.resuelto = true;
-        fichaLector("Anulada", "hecho", p.name + " puede volver a entrar.", null, { no: "Seguir" });
+        anulacionConfirmada(este, p);
         ponerEstadosPendientes(este);
         pintarLector();
       } catch (err) {
@@ -5449,6 +5481,7 @@
         if (err.sinEdicion) return mostrarFichaActual(este, p);
         este.resuelto = true;
         if (err.cambiado) pintarLector();
+        if (err.pendiente) return fichaLector("Sin confirmar", "mal", "Comprueba si se anuló la entrada.", p, { si: "Comprobar", alSi: function () { comprobarDeNuevo(p, true); } });
         fichaLector("No se ha anulado", "mal", messageFromError(err, ""), p, { no: "Seguir" });
       } finally { este.ocupado = false; }
     }

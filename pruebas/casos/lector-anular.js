@@ -105,4 +105,81 @@ module.exports = prueba => {
     assert.equal(n.entradaVigente(filas, codigo).marca, "nueva");
     assert.equal(n.leerRegistro(filas, codigo).enviada, false);
   });
+  prueba("si no llega la lectura tras anular, se comprueba la marca sin duplicar la anulación", async e => {
+    const { p, d, a, fila, log } = await entrar(e);
+    await p.evaluate(() => clearTimeout(relojLector));
+    cortarLecturaTrasApuntar(d);
+    await anular(p, a);
+    assert.equal(log.length, 3);
+    assert.equal(await p.textContent("#lectorFichaTitulo"), "Sin confirmar");
+    assert.equal(await p.textContent("#lectorConfirmarBtn"), "Comprobar");
+    await p.click("#lectorConfirmarBtn");
+    await estable(p);
+    assert.equal(log.length, 3);
+    assert.equal(fila[a.statusCol], "Enviada");
+    assert.ok(!fila[a.scannedAtCol]);
+    assert.equal(await p.textContent("#lectorFichaTitulo"), "Anulada");
+    limpio(p);
+  });
+
+  prueba("tras un corte al deshacer, el siguiente refresco recupera el estado de la hoja", async e => {
+    const { p, d, a, fila, log } = await entrar(e);
+    await p.evaluate(() => clearTimeout(relojLector));
+    cortarLecturaTrasApuntar(d);
+    await p.click(".aviso-accion:has-text('Deshacer')");
+    await estable(p);
+    assert.equal(log.length, 3);
+    assert.equal(log[2][4], "Anulada");
+    await p.evaluate(async () => { lector.leido -= 5000; await refrescarLector(); });
+    await estable(p);
+    assert.equal(fila[a.statusCol], "Enviada");
+    assert.equal(log.length, 3);
+    assert.equal(await p.locator("#lectorLista .es-hecho").count(), 0);
+    await p.waitForSelector("#avisos .aviso-accion", { state: "detached" });
+    limpio(p);
+  });
+
+  prueba("si no llegó la anulación, comprobar mantiene el acceso sin escribir otro intento", async e => {
+    const { p, d, a, fila, log } = await entrar(e);
+    await p.evaluate(() => clearTimeout(relojLector));
+    d.google.fallar({ si: /Registro de entradas.*append/, metodo: "POST", veces: 1, cortar: true, antes: () => {
+      d.google.fallar({ si: /values:batchGet/, metodo: "GET", veces: 1, cuerpo: { valueRanges: [] } });
+    } });
+    await anular(p, a);
+    assert.equal(await p.textContent("#lectorFichaTitulo"), "Sin confirmar");
+    const consultas = d.google.registro.length;
+    await p.click("#lectorConfirmarBtn");
+    await estable(p);
+    assert.equal(log.length, 2);
+    assert.equal(fila[a.statusCol], "HA ENTRADO");
+    assert.equal(await p.textContent("#lectorFichaTitulo"), "Ya ha entrado");
+    assert.ok(!d.google.registro.slice(consultas).some(r => r.metodo === "POST"));
+    limpio(p);
+  });
+
+  prueba("si el móvil sale de la ficha sin confirmar, Puerta acaba de anotar el acceso recuperado", async e => {
+    const d = crearDelegacion(), p = await abrir(e, d);
+    const a = await p.evaluate(() => { clearTimeout(relojLector); return lector.gente[0]; });
+    const log = d.google.filas(d.hoja.id, registro);
+    const fila = d.google.filas(d.hoja.id, d.PESTANA)[a.sheetRow];
+    cortarLecturaTrasApuntar(d);
+    await p.evaluate(codigo => alLeerQr(codigo), a.clave);
+    await p.click("#lectorConfirmarBtn");
+    await estable(p);
+    assert.equal(await p.textContent("#lectorFichaTitulo"), "Sin confirmar");
+    assert.equal(log.length, 2);
+    await p.click("#lectorSeguirBtn");
+    await p.evaluate(async () => { lector.leido -= 5000; await refrescarLector(); });
+    await estable(p);
+    assert.equal(fila[a.statusCol], "HA ENTRADO");
+    assert.ok(fila[a.scannedAtCol]);
+    assert.equal(log.length, 2);
+    limpio(p);
+  });
 };
+
+function cortarLecturaTrasApuntar(d) {
+  d.google.fallar({ si: /Registro de entradas.*append/, metodo: "POST", veces: 1, despues: () => {
+    d.google.fallar({ si: /values:batchGet/, metodo: "GET", veces: 1, cuerpo: { valueRanges: [] } });
+  } });
+}
