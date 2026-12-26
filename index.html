@@ -12278,7 +12278,8 @@
       if (inicioGuardado.cuenta && state.currentUser.emailAddress && inicioGuardado.cuenta !== state.currentUser.emailAddress) olvidarInicio();
       paellas.then(actualizarRecuentos).catch(function (err) { console.warn("Recuentos sin actualizar:", err); });
       try {
-        await irARuta(ruta, { guardada: !conRuta });
+        // Somebody quick has already opened a paella from the list: that is where they are.
+        if (!enEditor()) await irARuta(ruta, { guardada: !conRuta });
       } finally {
         document.documentElement.classList.remove("restoring-session");
         navegando = true;
