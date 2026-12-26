@@ -14,14 +14,14 @@
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
-  <meta name="app-build" content="20261201-2255">
+  <meta name="app-build" content="20261226-1900">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://accounts.google.com; connect-src 'self' https://*.googleapis.com https://accounts.google.com https://script.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <script>
     (function () {
-      var build = "20261201-2255";
+      var build = "20261226-1900";
       try {
         var u = new URL(location.href);
         if (u.searchParams.has("_v")) {
@@ -4272,7 +4272,7 @@
       .sheet-person-ticket { gap: 5px; margin-top: 5px; padding: 7px; }
     }
   </style>
-  <link rel="stylesheet" href="theme-mercado.css?v=20261201-2255">
+  <link rel="stylesheet" href="theme-mercado.css?v=20261226-1900">
 </head>
 <body>
   <div class="app">
@@ -4366,7 +4366,6 @@
             </button>
             <input id="searchInput" class="search" type="search" placeholder="Buscar...">
           </div>
-          <div id="driveStatus" class="pill hidden"></div>
         </div>
       </section>
       <div class="drive-scroll">
@@ -5015,27 +5014,6 @@
     </section>
   </div>
 
-  <div id="trashModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="trashModalTitle">
-    <section class="danger-card">
-      <div class="modal-copy">
-        <div id="trashModalTitle" class="title">Enviar a la papelera</div>
-        <div id="trashModalSubtitle" class="meta">Desliza para confirmar.</div>
-      </div>
-      <div id="trashConfirmSlider" class="confirm-slider" aria-label="Desliza para enviar a la papelera">
-        <div id="trashConfirmFill" class="confirm-slider-fill"></div>
-        <div class="confirm-slider-text">Desliza para enviar a la papelera</div>
-        <div id="trashConfirmHandle" class="confirm-slider-handle" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="9 6 15 12 9 18"></polyline>
-          </svg>
-        </div>
-      </div>
-      <div class="row modal-actions">
-        <button id="trashModalCancelBtn" class="btn small" type="button">Cancelar</button>
-      </div>
-    </section>
-  </div>
-
   <div id="driveTrashModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="driveTrashModalTitle">
     <section id="driveTrashModalCard" class="card modal-card">
       <div class="head">
@@ -5062,27 +5040,6 @@
       <button id="presencePopupCloseBtn" class="presence-popup-close" type="button" aria-label="Cerrar lista de actividad">&times;</button>
     </div>
     <div id="presencePopupList" class="presence-popup-list"></div>
-  </div>
-
-  <div id="formDeleteModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="formDeleteModalTitle">
-    <section class="danger-card">
-      <div class="modal-copy">
-        <div id="formDeleteModalTitle" class="title">Eliminar elemento</div>
-        <div id="formDeleteModalSubtitle" class="meta">Desliza para confirmar.</div>
-      </div>
-      <div id="formDeleteConfirmSlider" class="confirm-slider" aria-label="Desliza para eliminar este elemento">
-        <div id="formDeleteConfirmFill" class="confirm-slider-fill"></div>
-        <div class="confirm-slider-text">Desliza para eliminar</div>
-        <div id="formDeleteConfirmHandle" class="confirm-slider-handle" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="9 6 15 12 9 18"></polyline>
-          </svg>
-        </div>
-      </div>
-      <div class="row modal-actions">
-        <button id="formDeleteModalCancelBtn" class="btn small" type="button">Cancelar</button>
-      </div>
-    </section>
   </div>
 
   <div id="formLinkModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="formLinkModalTitle">
@@ -5222,8 +5179,8 @@
     </div>
   </div>
 
-  <script src="paellas-nucleo.js?v=20261201-2255"></script>
-  <script src="paellas-map.js?v=20261201-2255"></script>
+  <script src="paellas-nucleo.js?v=20261226-1900"></script>
+  <script src="paellas-map.js?v=20261226-1900"></script>
   <script>
     const GOOGLE_CLIENT_ID = "435784295430-cmug30o42f1vu4ijgor9sjb0ro4oo37o.apps.googleusercontent.com";
     // Registered Android client for com.inhouse.paellas; old APKs retain their web redirect.
@@ -5317,12 +5274,6 @@
     let presenceHeartbeatTimer = 0;
     let presenceHeartbeatInFlight = false;
     let presenceClientIdMemory = "";
-    let trashSliderPointerId = null;
-    let trashSliderStartX = 0;
-    let trashSliderMax = 0;
-    let formDeleteSliderPointerId = null;
-    let formDeleteSliderStartX = 0;
-    let formDeleteSliderMax = 0;
 
     const state = {
       tokenClient: null,
@@ -5355,8 +5306,6 @@
       moveAction: null,
       moveFolderStack: [{ id: "root", name: "Mi unidad" }],
       moveFolders: [],
-      trashAction: null,
-      formDeleteAction: null,
       appDialog: null,
       trashItems: [],
       activeDocumentType: "",
@@ -5449,7 +5398,6 @@
       profileLogoutBtn: document.getElementById("profileLogoutBtn"),
       profileName: document.getElementById("profileName"),
       profileEmail: document.getElementById("profileEmail"),
-      driveStatus: document.getElementById("driveStatus"),
       driveTrashBtn: document.getElementById("driveTrashBtn"),
       searchInput: document.getElementById("searchInput"),
       createPaellaBtn: document.getElementById("createPaellaBtn"),
@@ -5640,20 +5588,6 @@
       moveModalCloseBtn: document.getElementById("moveModalCloseBtn"),
       moveModalCancelBtn: document.getElementById("moveModalCancelBtn"),
       moveModalConfirmBtn: document.getElementById("moveModalConfirmBtn"),
-      trashModal: document.getElementById("trashModal"),
-      trashModalTitle: document.getElementById("trashModalTitle"),
-      trashModalSubtitle: document.getElementById("trashModalSubtitle"),
-      trashConfirmSlider: document.getElementById("trashConfirmSlider"),
-      trashConfirmFill: document.getElementById("trashConfirmFill"),
-      trashConfirmHandle: document.getElementById("trashConfirmHandle"),
-      trashModalCancelBtn: document.getElementById("trashModalCancelBtn"),
-      formDeleteModal: document.getElementById("formDeleteModal"),
-      formDeleteModalTitle: document.getElementById("formDeleteModalTitle"),
-      formDeleteModalSubtitle: document.getElementById("formDeleteModalSubtitle"),
-      formDeleteConfirmSlider: document.getElementById("formDeleteConfirmSlider"),
-      formDeleteConfirmFill: document.getElementById("formDeleteConfirmFill"),
-      formDeleteConfirmHandle: document.getElementById("formDeleteConfirmHandle"),
-      formDeleteModalCancelBtn: document.getElementById("formDeleteModalCancelBtn"),
       driveTrashModal: document.getElementById("driveTrashModal"),
       driveTrashModalCard: document.getElementById("driveTrashModalCard"),
       driveTrashCloseBtn: document.getElementById("driveTrashCloseBtn"),
@@ -5814,11 +5748,8 @@
 
     function setLoginStatus(text) { els.loginStatus.textContent = text || ""; }
     function setDriveStatus(text) {
-      els.driveStatus.textContent = text || "";
-      els.driveStatus.classList.toggle("hidden", !text);
-    }
-    function setEditorStatus(text) {
-      els.modeToggleBtn.title = text || (els.saveIndicator ? (els.saveIndicator.title || "") : "");
+      if (text) avisar(text, { clave: "drive", tono: /^(No se|No hay|Error|Falta)/.test(text) ? "error" : "" });
+      else quitarAviso("drive");
     }
     function loadTokenFromStorage() {
       // Tokens are kept in memory only — clean up any data persisted by older versions
@@ -10680,14 +10611,11 @@
       return Array.from({ length: ancho }, function (_, col) { return porCol[col] === undefined ? "" : porCol[col]; });
     }
     function confirmarEliminarGrupo(group) {
-      openFormDeleteModal({
-        modalTitle: "Eliminar grupo",
-        modalSubtitle: "Desliza para eliminar el grupo de " + group.title + " (" + cuantos(group.attendeeCount, "persona", "personas") + "). Sus entradas dejarán de valer.",
-        onConfirm: function () {
-          return deleteSheetGroup(group).catch(function (err) {
-            avisar("No se ha eliminado el grupo. " + messageFromError(err, ""), { tono: "error" });
-          });
-        }
+      confirmar({
+        titulo: "Eliminar el grupo de " + group.title,
+        texto: "Se borrará de la hoja con sus " + cuantos(group.attendeeCount, "persona", "personas") + " y sus entradas dejarán de valer.",
+        confirmar: "Eliminar grupo",
+        alEnviar: function () { return deleteSheetGroup(group); }
       });
     }
     async function deleteSheetGroup(group) {
@@ -10786,10 +10714,11 @@
       const persona = personaDelGrupo(findSheetGroupById(group.id), numero);
       if (!persona) return false;
       const nombre = persona.name || "esta persona";
-      openFormDeleteModal({
-        modalTitle: "Quitar del grupo",
-        modalSubtitle: "Desliza para quitar a " + nombre + ". Su entrada dejará de valer.",
-        onConfirm: function () {
+      confirmar({
+        titulo: "Quitar a " + nombre + " del grupo",
+        texto: "Se borrarán sus datos de la hoja y su entrada dejará de valer.",
+        confirmar: "Quitar",
+        alEnviar: function () {
           const title = state.currentSheetTitle;
           return enTurno(async function () {
             const model = await fijarCodigosAntiguos(title, await releerHoja(title));
@@ -10807,7 +10736,7 @@
               addAssistantToSheetGroup(group.id, persona).then(function () { avisar(nombre + " vuelve a estar en el grupo. Si tenía entrada, hay que enviarle una nueva."); })
                 .catch(function (err) { avisar("No se ha podido deshacer. " + messageFromError(err, ""), { tono: "error" }); });
             } } });
-          }).catch(function (err) { avisar("No se ha quitado a " + nombre + ". " + messageFromError(err, ""), { tono: "error" }); });
+          });
         }
       });
       return true;
@@ -10986,6 +10915,21 @@
       });
       document.getElementById("formularioNota").textContent = formulario.config.nota ? formulario.config.nota(valores) || "" : "";
     }
+    // The tab key stays inside whatever dialog is on top.
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Tab") return;
+      const abiertos = document.querySelectorAll(".modal-overlay.visible");
+      const dialogo = abiertos[abiertos.length - 1];
+      if (!dialogo) return;
+      const zona = dialogo.querySelector(".lector-ficha:not(.hidden)") || dialogo;
+      const paradas = Array.prototype.filter.call(zona.querySelectorAll("a[href], button, input, select, textarea, [tabindex='0'], [contenteditable='true']"), function (n) { return !n.disabled && n.tabIndex >= 0 && n.checkVisibility(); });
+      if (!paradas.length) { event.preventDefault(); return; }
+      const dentro = zona.contains(document.activeElement);
+      const borde = event.shiftKey ? paradas[0] : paradas[paradas.length - 1];
+      if (dentro && document.activeElement !== borde) return;
+      event.preventDefault();
+      paradas[event.shiftKey ? paradas.length - 1 : 0].focus();
+    });
     function cerrarFormulario() {
       if (!formulario) return true;
       if (formulario.enviando) return false;
@@ -12375,112 +12319,41 @@
         setBusy(els.moveModalCard, false);
       });
     }
-    function setTrashSliderOffset(offset) {
-      const slider = els.trashConfirmSlider;
-      const handle = els.trashConfirmHandle;
-      const fill = els.trashConfirmFill;
-      const nextOffset = Math.max(0, Math.min(Number(offset) || 0, trashSliderMax || 0));
-      slider.dataset.offset = String(nextOffset);
-      handle.style.transform = "translateX(" + nextOffset + "px)";
-      fill.style.width = (nextOffset + handle.offsetWidth + 4) + "px";
-    }
-    function resetTrashSlider() {
-      if (!els.trashConfirmSlider) return;
-      els.trashConfirmSlider.classList.remove("dragging");
-      els.trashConfirmSlider.dataset.offset = "0";
-      trashSliderPointerId = null;
-      trashSliderStartX = 0;
-      trashSliderMax = Math.max(0, els.trashConfirmSlider.clientWidth - els.trashConfirmHandle.offsetWidth - 8);
-      setTrashSliderOffset(0);
-    }
-    function closeTrashModal() {
-      state.trashAction = null;
-      els.trashModal.classList.remove("visible");
-      resetTrashSlider();
-    }
     function openTrashModal(item) {
       closeItemActionMenu();
-      state.trashAction = item;
-      els.trashModalTitle.textContent = "Enviar a la papelera";
-      els.trashModalSubtitle.textContent = "Desliza para enviar \"" + (item.name || "este elemento") + "\" a la papelera.";
-      els.trashModal.classList.add("visible");
-      requestAnimationFrame(resetTrashSlider);
-    }
-    function confirmTrashModal() {
-      const item = state.trashAction;
-      if (!item) return;
-      closeTrashModal();
-      handleDriveItemMutation(function () {
-        return trashDriveItem(item);
-      }, "Elemento enviado a la papelera").catch(function (err) {
-        console.error(err);
-        setDriveStatus(messageFromError(err, "No se ha podido enviar a la papelera"));
+      const paella = isPaellaFolder(item);
+      confirmar({
+        titulo: paella ? "Enviar la paella a la papelera" : "Enviar a la papelera",
+        texto: "«" + (item.name || "Sin nombre") + "»" + (paella ? " con todos sus formularios, hojas y entradas." : (item.mimeType === DRIVE_FOLDER_MIME ? " y todo lo que hay dentro." : ".")) + " Puedes recuperarlo desde la papelera durante 30 días.",
+        confirmar: "Enviar a la papelera",
+        alEnviar: function () {
+          return handleDriveItemMutation(function () { return trashDriveItem(item); }).then(function () {
+            avisar("«" + (item.name || "Sin nombre") + "» está en la papelera.", { accion: { texto: "Deshacer", fn: function () {
+              handleDriveItemMutation(function () { return patchDriveItem(item.id, { trashed: false }, ["trashed"]); }, "Recuperado")
+                .catch(function (err) { avisar("No se ha podido recuperar. " + messageFromError(err, ""), { tono: "error" }); });
+            } } });
+          });
+        }
       });
     }
-    function setFormDeleteSliderOffset(offset) {
-      const slider = els.formDeleteConfirmSlider;
-      const handle = els.formDeleteConfirmHandle;
-      const fill = els.formDeleteConfirmFill;
-      const nextOffset = Math.max(0, Math.min(Number(offset) || 0, formDeleteSliderMax || 0));
-      slider.dataset.offset = String(nextOffset);
-      handle.style.transform = "translateX(" + nextOffset + "px)";
-      fill.style.width = (nextOffset + handle.offsetWidth + 4) + "px";
-    }
-    function resetFormDeleteSlider() {
-      if (!els.formDeleteConfirmSlider) return;
-      els.formDeleteConfirmSlider.classList.remove("dragging");
-      els.formDeleteConfirmSlider.dataset.offset = "0";
-      formDeleteSliderPointerId = null;
-      formDeleteSliderStartX = 0;
-      formDeleteSliderMax = Math.max(0, els.formDeleteConfirmSlider.clientWidth - els.formDeleteConfirmHandle.offsetWidth - 8);
-      setFormDeleteSliderOffset(0);
-    }
-    function closeFormDeleteModal() {
-      state.formDeleteAction = null;
-      els.formDeleteModal.classList.remove("visible");
-      resetFormDeleteSlider();
-    }
-    function openFormDeleteModal(action) {
-      if (!action) return;
-      state.formDeleteAction = action;
-      if (action.modalTitle || action.modalSubtitle) {
-        els.formDeleteModalTitle.textContent = action.modalTitle || "Eliminar";
-        els.formDeleteModalSubtitle.textContent = action.modalSubtitle || "Desliza para confirmar.";
-      } else if (action.kind === "section") {
-        els.formDeleteModalTitle.textContent = "Eliminar seccion";
-        els.formDeleteModalSubtitle.textContent = "Desliza para eliminar \"" + (action.title || "esta seccion") + "\" y sus preguntas.";
-      } else {
-        els.formDeleteModalTitle.textContent = "Eliminar pregunta";
-        els.formDeleteModalSubtitle.textContent = "Desliza para eliminar \"" + (action.title || "esta pregunta") + "\".";
-      }
-      els.formDeleteModal.classList.add("visible");
-      requestAnimationFrame(resetFormDeleteSlider);
-    }
-    function confirmFormDeleteModal() {
-      const action = state.formDeleteAction;
-      if (!action) return;
-      closeFormDeleteModal();
-      if (typeof action.onConfirm === "function") {
-        Promise.resolve().then(function () {
-          return action.onConfirm();
-        }).catch(function (err) {
-          console.error(err);
-          setEditorStatus(messageFromError(err, "No se ha podido completar la eliminacion"), "error");
-        });
-        return;
-      }
-      if (action.kind === "section") {
-        let deleteCount = 1;
-        for (let pointer = action.index + 1; pointer < state.formItems.length; pointer += 1) {
-          if (isFormSectionEntry(state.formItems[pointer])) break;
-          deleteCount += 1;
+    /** Asks before something that cannot be taken back lightly. */
+    function confirmar(config) { return abrirFormulario(Object.assign({ peligro: true }, config)); }
+    function confirmarQuitarDelFormulario(item, esSeccion) {
+      const nombre = String(item.title || "").trim();
+      confirmar({
+        titulo: esSeccion ? "Eliminar la sección" : "Eliminar la pregunta",
+        texto: (nombre ? "«" + nombre + "»" : (esSeccion ? "Esta sección" : "Esta pregunta")) + (esSeccion ? " y sus preguntas dejarán de salir en el formulario." : " dejará de salir en el formulario.") + " Las respuestas que ya han llegado se conservan en la hoja.",
+        confirmar: "Eliminar",
+        alEnviar: function () {
+          const index = state.formItems.findIndex(function (otro) { return otro === item || (item.itemId && otro.itemId === item.itemId); });
+          if (index === -1) throw errorGoogle("Otra persona ya la ha eliminado.", {});
+          let cuantas = 1;
+          if (esSeccion) while (index + cuantas < state.formItems.length && !isFormSectionEntry(state.formItems[index + cuantas])) cuantas += 1;
+          state.formItems.splice(index, cuantas);
+          renderFormQuestions();
+          markFormDirty();
         }
-        state.formItems.splice(action.index, deleteCount);
-      } else {
-        state.formItems.splice(action.index, 1);
-      }
-      renderFormQuestions();
-      markFormDirty();
+      });
     }
     function openItemActionMenu(item, context, anchorEl) {
       const canEdit = itemCanEdit(item);
@@ -13816,11 +13689,7 @@
             renderFormQuestions();
           });
           deleteBtn.addEventListener("click", function () {
-            openFormDeleteModal({
-              kind: "section",
-              index: index,
-              title: item.title || "Seccion"
-            });
+            confirmarQuitarDelFormulario(item, true);
           });
           els.formQuestionsList.appendChild(card);
           return;
@@ -13941,11 +13810,7 @@
           markFormDirty();
         });
         deleteBtn.addEventListener("click", function () {
-          openFormDeleteModal({
-            kind: "question",
-            index: index,
-            title: question.title || "Pregunta"
-          });
+          confirmarQuitarDelFormulario(question, false);
         });
         if (!(question.type === "choice" || question.type === "checkbox")) {
           optionsWrap.classList.add("hidden-panel");
@@ -15884,11 +15749,10 @@
     }
     async function saveSheetTitle(title) {
       ensureSheetState(title);
-      if (!state.sheetReadAt[title] || Date.now() - state.sheetReadAt[title] > 800) {
-        const resultado = adoptSheetRows(title, await fetchSheetRowsByTitle(title));
-        announceSheetChanges(title, resultado);
-        if (resultado.cambio) refreshSheetScreen();
-      }
+      // Always read just before writing: somebody may have moved the rows a moment ago.
+      const resultado = adoptSheetRows(title, await fetchSheetRowsByTitle(title));
+      announceSheetChanges(title, resultado);
+      if (resultado.cambio) refreshSheetScreen();
       if (!state.sheetDrafts[title].size) return;
       let payloads = sheetPayloads(title);
       const marcar = function (enviado) {
@@ -15969,11 +15833,12 @@
     function discardSheetDrafts() {
       const quitados = [];
       dirtySheetTitles().forEach(function (title) {
-        state.sheetDrafts[title].forEach(function (draft, key) { quitados.push(sheetColumnName(title, parseCellKey(key).col)); });
+        state.sheetDrafts[title].forEach(function (draft, key) { quitados.push("«" + etiquetaHistorial(sheetColumnName(title, parseCellKey(key).col)) + "»"); });
         state.sheetDrafts[title] = new Map();
       });
       state.changeLogCellDrafts = {};
       state.changeLogPendingRows = [];
+      rebuildCurrentSheetGroupsModel();
       if (state.titleDirty) {
         state.titleDirty = false;
         state.spreadsheetTitle = state.savedSpreadsheetTitle;
@@ -16021,6 +15886,7 @@
         if (documento === currentDriveFileId()) {
           refreshSheetScreen();
           if (ok) { refreshDirtyState(); if (hasPendingChanges()) queueAutosave(500); }
+          programarSincronizacion(); // Saving has just read the sheet.
         }
         return ok && !hasPendingChanges();
       });
@@ -17706,80 +17572,6 @@
     els.driveTrashModal.addEventListener("click", function (event) {
       if (event.target === els.driveTrashModal) closeDriveTrashModal();
     });
-    els.trashModalCancelBtn.addEventListener("click", closeTrashModal);
-    els.trashModal.addEventListener("click", function (event) {
-      if (event.target === els.trashModal) closeTrashModal();
-    });
-    els.trashConfirmHandle.addEventListener("pointerdown", function (event) {
-      if (!state.trashAction) return;
-      event.preventDefault();
-      event.stopPropagation();
-      trashSliderPointerId = event.pointerId;
-      trashSliderMax = Math.max(0, els.trashConfirmSlider.clientWidth - els.trashConfirmHandle.offsetWidth - 8);
-      const currentOffset = Number(els.trashConfirmSlider.dataset.offset || 0);
-      trashSliderStartX = event.clientX - currentOffset;
-      els.trashConfirmSlider.classList.add("dragging");
-      if (els.trashConfirmHandle.setPointerCapture) {
-        els.trashConfirmHandle.setPointerCapture(event.pointerId);
-      }
-    });
-    els.trashConfirmHandle.addEventListener("pointermove", function (event) {
-      if (trashSliderPointerId !== event.pointerId) return;
-      event.preventDefault();
-      setTrashSliderOffset(event.clientX - trashSliderStartX);
-    });
-    function releaseTrashSlider(event) {
-      if (trashSliderPointerId !== null && event && trashSliderPointerId !== event.pointerId) return;
-      const offset = Number(els.trashConfirmSlider.dataset.offset || 0);
-      const reachedEnd = trashSliderMax > 0 && offset >= trashSliderMax * 0.9;
-      if (event && els.trashConfirmHandle.releasePointerCapture) {
-        try { els.trashConfirmHandle.releasePointerCapture(event.pointerId); } catch (err) {}
-      }
-      if (reachedEnd) {
-        confirmTrashModal();
-        return;
-      }
-      resetTrashSlider();
-    }
-    els.trashConfirmHandle.addEventListener("pointerup", releaseTrashSlider);
-    els.trashConfirmHandle.addEventListener("pointercancel", releaseTrashSlider);
-    els.formDeleteModalCancelBtn.addEventListener("click", closeFormDeleteModal);
-    els.formDeleteModal.addEventListener("click", function (event) {
-      if (event.target === els.formDeleteModal) closeFormDeleteModal();
-    });
-    els.formDeleteConfirmHandle.addEventListener("pointerdown", function (event) {
-      if (!state.formDeleteAction) return;
-      event.preventDefault();
-      event.stopPropagation();
-      formDeleteSliderPointerId = event.pointerId;
-      formDeleteSliderMax = Math.max(0, els.formDeleteConfirmSlider.clientWidth - els.formDeleteConfirmHandle.offsetWidth - 8);
-      const currentOffset = Number(els.formDeleteConfirmSlider.dataset.offset || 0);
-      formDeleteSliderStartX = event.clientX - currentOffset;
-      els.formDeleteConfirmSlider.classList.add("dragging");
-      if (els.formDeleteConfirmHandle.setPointerCapture) {
-        els.formDeleteConfirmHandle.setPointerCapture(event.pointerId);
-      }
-    });
-    els.formDeleteConfirmHandle.addEventListener("pointermove", function (event) {
-      if (formDeleteSliderPointerId !== event.pointerId) return;
-      event.preventDefault();
-      setFormDeleteSliderOffset(event.clientX - formDeleteSliderStartX);
-    });
-    function releaseFormDeleteSlider(event) {
-      if (formDeleteSliderPointerId !== null && event && formDeleteSliderPointerId !== event.pointerId) return;
-      const offset = Number(els.formDeleteConfirmSlider.dataset.offset || 0);
-      const reachedEnd = formDeleteSliderMax > 0 && offset >= formDeleteSliderMax * 0.9;
-      if (event && els.formDeleteConfirmHandle.releasePointerCapture) {
-        try { els.formDeleteConfirmHandle.releasePointerCapture(event.pointerId); } catch (err) {}
-      }
-      if (reachedEnd) {
-        confirmFormDeleteModal();
-        return;
-      }
-      resetFormDeleteSlider();
-    }
-    els.formDeleteConfirmHandle.addEventListener("pointerup", releaseFormDeleteSlider);
-    els.formDeleteConfirmHandle.addEventListener("pointercancel", releaseFormDeleteSlider);
     els.appDialogCloseBtn.addEventListener("click", function () {
       closeAppDialog({ action: "cancel", value: getAppDialogValue() });
     });
@@ -18017,7 +17809,6 @@
         closePresencePopup();
         closePaellaAccessPopup();
         closeMoveModal();
-        closeTrashModal();
         closeFormLinkModal();
       }
     });
@@ -18044,7 +17835,11 @@
       closePresencePopup();
       clearPresence();
     }
-    window.addEventListener("pageshow", scheduleViewportMetricsSync);
+    window.addEventListener("pageshow", function (event) {
+      scheduleViewportMetricsSync();
+      // Back from the browser's cache: the page is as it was, with everything stopped.
+      if (event.persisted && currentDriveFileId()) { startCollabPolling(); reanudarSincronizacion(); }
+    });
     window.addEventListener("pagehide", handleSessionPageExit);
     window.addEventListener("beforeunload", function (event) {
       if (!currentDriveFileId() || !(hasPendingChanges() || state.saveInFlight || hasPendingTicketDesign())) return;

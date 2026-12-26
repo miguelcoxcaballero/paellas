@@ -1,0 +1,190 @@
+"use strict";
+const assert = require("assert"), fs = require("fs");
+const { crearDelegacion } = require("../apoyo/datos");
+const { pausa, hasta, desbordes } = require("../apoyo/navegador");
+const { abrirGrupos, editar, abrirFicha, campo, poner, abrirPersona, grupo, guardado, limpio } = require("../apoyo/pasos");
+const LUCIA = "Lucía Ferrer Mas", PAULA = "Paula Navarro Gisbert", TERESA = "Teresa Blanco Ureña";
+const formulario = "#formularioModal.visible";
+const c = (clave) => formulario + " [name='" + clave + "'], " + formulario + " [data-clave='" + clave + "']";
+
+async function listo(e, quien, opciones, datos) {
+  const d = crearDelegacion(datos);
+  const p = await e.persona(d.google, quien || "ana", opciones);
+  await abrirGrupos(p, d);
+  await editar(p);
+  return { d, p };
+}
+const escribir = (p, etiqueta, valor) => p.locator(formulario).getByLabel(etiqueta, { exact: false }).first().fill(valor);
+const cerrado = (p) => p.waitForFunction(() => !document.querySelector("#formularioModal.visible"));
+
+module.exports = (prueba) => {
+  prueba("añadir un grupo con doble clic lo crea una sola vez", async (e) => {
+    const { d, p } = await listo(e, "ana", {}, { latencia: 120 });
+    await p.click("#gruposNuevoBtn");
+    await escribir(p, "Responsable", "Olga Nieto Ferrando");
+    await escribir(p, "Correo", "olga.nieto@example.com");
+    await escribir(p, "Teléfono", "612345678");
+    await p.dblclick("#formularioConfirmarBtn");
+    await cerrado(p);
+    await p.waitForSelector(".grupo-fila:has-text('Olga Nieto Ferrando')");
+    await pausa(1500);
+    const filas = d.google.filas(d.hoja.id, d.PESTANA).filter((f) => f[1] === "Olga Nieto Ferrando");
+    assert.strictEqual(filas.length, 1);
+    assert.strictEqual(filas[0][4], "612345678");
+    limpio(p);
+  });
+
+  prueba("dos personas añaden grupos a la vez y quedan los dos", async (e) => {
+    const { d, p: ana } = await listo(e);
+    const bea = await e.persona(d.google, "bea");
+    await abrirGrupos(bea, d);
+    await editar(bea);
+    for (const [p, n] of [[ana, "Olga Nieto Ferrando"], [bea, "Quim Serra Lloret"]]) { await p.click("#gruposNuevoBtn"); await escribir(p, "Responsable", n); }
+    await Promise.all([ana, bea].map((p) => p.click("#formularioConfirmarBtn")));
+    await Promise.all([ana, bea].map((p) => p.waitForSelector(".grupo-fila:has-text('Olga Nieto Ferrando')", { timeout: 9000 })));
+    await Promise.all([ana, bea].map((p) => p.waitForSelector(".grupo-fila:has-text('Quim Serra Lloret')", { timeout: 9000 })));
+    assert.strictEqual(d.google.filas(d.hoja.id, d.PESTANA).filter((f) => /Olga|Quim/.test(f[1])).length, 2);
+    limpio(ana, bea);
+  });
+
+  prueba("si falla al crear el grupo, el formulario sigue abierto con lo escrito", async (e) => {
+    const { d, p } = await listo(e);
+    await p.click("#gruposNuevoBtn");
+    await escribir(p, "Responsable", "Olga Nieto Ferrando");
+    d.google.fallar({ si: /v4\/spreadsheets/, metodo: "POST", estado: 403 });
+    await p.click("#formularioConfirmarBtn");
+    await p.waitForFunction(() => document.querySelector("#formularioEstado").textContent.trim().length > 5);
+    assert.strictEqual(await p.locator(formulario).getByLabel("Responsable").first().inputValue(), "Olga Nieto Ferrando");
+    d.google.sinFallos();
+    await p.click("#formularioConfirmarBtn");
+    await cerrado(p);
+    await p.waitForSelector(".grupo-fila:has-text('Olga Nieto Ferrando')");
+    assert.strictEqual(d.google.filas(d.hoja.id, d.PESTANA).filter((f) => f[1] === "Olga Nieto Ferrando").length, 1);
+  });
+
+  prueba("eliminar un grupo borra el suyo aunque la hoja se haya movido, y los demás lo ven", async (e) => {
+    const { d, p } = await listo(e);
+    const bea = await e.persona(d.google, "bea");
+    await abrirGrupos(bea, d);
+    await abrirFicha(p, PAULA);
+    d.google.filas(d.hoja.id, d.PESTANA).splice(1, 0, ["", "Grupo Recién Llegado"]);
+    d.google.tocar(d.hoja.id);
+    await p.click("[data-panel='eliminar']");
+    await p.waitForSelector(formulario);
+    await p.click("#formularioConfirmarBtn");
+    await p.waitForFunction((n) => ![...document.querySelectorAll(".grupo-fila")].some((f) => f.textContent.includes(n)), PAULA);
+    await hasta(() => !grupo(d, PAULA), "la fila se borra");
+    assert.ok(grupo(d, LUCIA) && grupo(d, TERESA) && grupo(d, "Grupo Recién Llegado"));
+    await bea.waitForFunction((n) => ![...document.querySelectorAll(".grupo-fila")].some((f) => f.textContent.includes(n)), PAULA, { timeout: 7000 });
+    limpio(p, bea);
+  });
+
+  prueba("añadir una persona, quitar otra y cambiar de responsable", async (e) => {
+    const { d, p } = await listo(e);
+    await abrirFicha(p, TERESA);
+    await p.click("[data-panel='anadir']");
+    await escribir(p, "Nombre", "Gema Roldán Pla");
+    await p.dblclick("#formularioConfirmarBtn");
+    await cerrado(p);
+    await hasta(() => grupo(d, TERESA)["Asistente 04 - nombre completo"] === "Gema Roldán Pla", "se apunta en el primer hueco");
+    assert.strictEqual(Object.values(grupo(d, TERESA)).filter((v) => v === "Gema Roldán Pla").length, 1);
+    await abrirPersona(p, "Óscar Nadal Vives");
+    await p.click("#grupoPanel .persona-abierta [data-panel='quitar'], #grupoPanel [data-panel='quitar']:visible");
+    await p.waitForSelector(formulario);
+    await p.click("#formularioConfirmarBtn");
+    await cerrado(p);
+    await hasta(() => !Object.values(grupo(d, TERESA)).includes("Óscar Nadal Vives"), "se quita");
+    await abrirPersona(p, "Lía Pastor Ferri");
+    await p.click("#grupoPanel [data-panel='responsable']:visible");
+    await p.waitForSelector(formulario);
+    await p.click("#formularioConfirmarBtn");
+    await cerrado(p);
+    await hasta(() => grupo(d, "Lía Pastor Ferri"), "pasa a responsable");
+    const valores = Object.values(grupo(d, "Lía Pastor Ferri"));
+    assert.ok(valores.includes(TERESA) && valores.includes("Gema Roldán Pla"));
+    limpio(p);
+  });
+
+  prueba("el precio por persona no toca a los grupos que ya han pagado", async (e) => {
+    const { d, p } = await listo(e);
+    await p.click("#gruposPrecioBtn");
+    await p.waitForSelector(formulario);
+    await p.locator(formulario + " input").first().fill("9,50");
+    await p.click("#formularioConfirmarBtn");
+    await cerrado(p);
+    await hasta(() => /^38/.test(grupo(d, PAULA)["Pago - importe"]), "4 personas a 9,50 €");
+    assert.strictEqual(grupo(d, LUCIA)["Pago - importe"], "60");
+    await guardado(p);
+    limpio(p);
+  });
+
+  prueba("teléfonos con cero, importes con coma y nombres raros llegan intactos", async (e) => {
+    const { d, p } = await listo(e);
+    await abrirFicha(p, PAULA);
+    await poner(p, "pago.amount", "48,5");
+    await poner(p, "pago.payer", "=D'Angelo & <b>Cía</b>");
+    await guardado(p);
+    assert.strictEqual(grupo(d, PAULA)["Pago - quien paga"], "=D'Angelo & <b>Cía</b>");
+    assert.match(grupo(d, PAULA)["Pago - importe"], /^48[.,]5$/);
+    assert.strictEqual(await p.locator("b:text-is('Cía')").count(), 0);
+    limpio(p);
+  });
+
+  prueba("el sitio en el plano se guarda en la hoja y lo ven los demás", async (e) => {
+    const { d, p } = await listo(e);
+    const bea = await e.persona(d.google, "bea");
+    await abrirGrupos(bea, d);
+    await abrirFicha(p, PAULA);
+    const valor = await p.evaluate((s) => { const x = document.querySelector(s); return [...x.options].map((o) => o.value).filter((v) => v && v !== x.value).pop(); }, campo("plano.mesa"));
+    await p.selectOption(campo("plano.mesa"), valor);
+    await hasta(() => grupo(d, PAULA)["Plano - mesa"] === valor, "la mesa llega a la hoja", 9000);
+    await abrirFicha(bea, PAULA);
+    await bea.waitForFunction(([s, v]) => document.querySelector(s).value === v, [campo("plano.mesa"), valor], { timeout: 7000 });
+    limpio(p, bea);
+  });
+
+  prueba("el historial cuenta quién cambió qué", async (e) => {
+    const { d, p } = await listo(e);
+    await abrirFicha(p, PAULA);
+    await poner(p, "pago.amount", "51");
+    await guardado(p);
+    await p.keyboard.press("Escape");
+    await p.evaluate(() => window.paellasNav("history"));
+    const h = p.locator("#sheetChangeHistoryList");
+    await h.getByText("51").waitFor();
+    const texto = await h.innerText();
+    assert.match(texto, /Paula Navarro Gisbert/);
+    assert.match(texto, /Importe/);
+    assert.match(texto, /48/);
+    assert.match(texto, /Ana Prueba/);
+    await p.fill("#historialBuscar", "zzz");
+    await p.getByText("Nada coincide con la búsqueda").waitFor();
+    limpio(p);
+  });
+
+  for (const ancho of [1280, 820, 390]) {
+    prueba("nada se sale de la pantalla y se maneja con el teclado a " + ancho + " px", async (e) => {
+      const { p } = await listo(e, "ana", { ancho });
+      const mirar = async (donde) => assert.deepStrictEqual(await desbordes(p), [], donde);
+      await mirar("lista");
+      await p.focus(".grupo-fila >> nth=1");
+      await p.keyboard.press("Enter");
+      await p.waitForFunction(() => document.body.classList.contains("group-panel-open"));
+      await mirar("ficha");
+      await p.keyboard.press("Escape");
+      await p.waitForFunction(() => !document.body.classList.contains("group-panel-open"));
+      assert.ok(await p.evaluate(() => document.activeElement.closest(".grupo-fila")), "el foco vuelve a la fila");
+      await p.click("#gruposNuevoBtn");
+      await mirar("grupo nuevo");
+      for (let i = 0; i < 14; i += 1) { await p.keyboard.press("Tab"); assert.ok(await p.evaluate(() => !!document.activeElement.closest("#formularioModal")), "el foco sale del diálogo"); }
+      await p.keyboard.press("Escape");
+      await cerrado(p);
+      for (const vista of ["entries", "history", "table"]) { await p.evaluate((v) => window.paellasNav(v), vista); await pausa(350); await mirar(vista); }
+      if (ancho < 600) {
+        const chicos = await p.evaluate(() => { window.paellasNav("groups"); return new Promise((ok) => setTimeout(() => ok([...document.querySelectorAll("#sheetGroupsView button, #sheetGroupsView select, .mobile-nav button")].filter((n) => n.checkVisibility() && n.getBoundingClientRect().height && n.getBoundingClientRect().height < 40).map((n) => n.textContent.trim().slice(0, 30) + " " + Math.round(n.getBoundingClientRect().height))), 300)); });
+        assert.deepStrictEqual(chicos, []);
+      }
+      limpio(p);
+    });
+  }
+};
