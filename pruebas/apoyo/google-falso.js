@@ -498,7 +498,9 @@ class GoogleFalso {
     if (tipo === "addSheet") {
       const pr = d.properties || {};
       if (hoja.pestanas.some((p) => p.title.toLowerCase() === String(pr.title).toLowerCase())) throw new ErrorGoogle(400, "Invalid requests[0].addSheet: A sheet with the name \"" + pr.title + "\" already exists. Please enter another name.", "INVALID_ARGUMENT");
+      if (pr.sheetId && hoja.pestanas.some((p) => p.sheetId === pr.sheetId)) throw new ErrorGoogle(400, "Invalid requests[0].addSheet: Sheet ID already exists.", "INVALID_ARGUMENT");
       const p = this.nuevaPestana(pr.title || "Hoja " + (hoja.pestanas.length + 1), [], pr.gridProperties);
+      if (pr.sheetId) p.sheetId = pr.sheetId;
       hoja.pestanas.splice(pr.index === undefined ? hoja.pestanas.length : pr.index, 0, p);
       return { addSheet: { properties: { sheetId: p.sheetId, title: p.title, gridProperties: { rowCount: p.rowCount, columnCount: p.columnCount } } } };
     }

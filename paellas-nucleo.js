@@ -36,6 +36,19 @@
     for (let i = 0; i < largo; i += 1) if (texto(a && a[i]) !== texto(b && b[i])) return false;
     return true;
   }
+  /** Lo mismo con las columnas, por su cabecera: { col antigua: col nueva o -1 }. */
+  function seguirColumnas(antes, ahora) {
+    antes = (antes || []).map(function (v) { return texto(v).trim(); });
+    ahora = (ahora || []).map(function (v) { return texto(v).trim(); });
+    return antes.map(function (cab, col) {
+      if (cab === (ahora[col] || "")) return col;
+      if (!cab) return ahora[col] ? -1 : col;
+      const sitio = ahora.indexOf(cab);
+      if (sitio !== -1) return ahora.lastIndexOf(cab) === sitio ? sitio : -1;
+      // La cabecera se ha reescrito en su sitio: sigue siendo la misma columna.
+      return antes.indexOf(ahora[col]) === -1 && antes.length === ahora.length ? col : -1;
+    });
+  }
   /** Para cada fila antigua, su posición en las nuevas o -1 si ya no está. */
   function seguirFilas(antes, ahora) {
     antes = antes || [];
@@ -145,6 +158,7 @@
 
   return {
     seguirFilas: seguirFilas,
+    seguirColumnas: seguirColumnas,
     comoTexto: comoTexto,
     comoImporte: comoImporte,
     codigoNuevo: codigoNuevo,
