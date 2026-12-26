@@ -9718,7 +9718,7 @@
         });
         const video = lec("Video");
         video.srcObject = stream;
-        await video.play().catch(function () {});
+        await video.play();
         if (mia !== camara) return;
         pintarCamara("");
         const leer = await detectorQr();
@@ -9728,6 +9728,10 @@
       } catch (err) {
         if (mia !== camara) return;
         console.warn("No se ha podido usar la cámara:", err);
+        if (mia.stream) {
+          apagarCamara("No se ha podido iniciar la lectura. Vuelve a encender la cámara o usa una foto.");
+          return;
+        }
         apagarCamara(err.name === "NotAllowedError" ? "No hay permiso para usar la cámara. Dáselo en los ajustes del navegador, o busca por nombre." : (err.name === "NotFoundError" ? "Este dispositivo no tiene cámara. Busca por nombre o usa una foto del código." : "No se ha podido abrir la cámara. Busca por nombre o usa una foto del código."));
       }
     }
@@ -9765,13 +9769,13 @@
       if (mia !== camara) return;
       const este = lector;
       const video = lec("Video");
-      if (video.readyState >= 2 && !este.persona && !este.ocupado) {
+      if (video.readyState >= 2 && !este.persona && !este.ocupado && !este.foto) {
         const texto = await Promise.resolve(leer(video, video.videoWidth, video.videoHeight)).catch(function () { return ""; });
         if (mia !== camara) return;
         const ahora = Date.now();
         // The same ticket still in front of the camera does not count again, and a code
         // read while the sheet was being changed belongs to the other one.
-        if (texto && este === lector && (texto !== mia.visto || ahora - mia.vistoA > 1500)) { mia.visto = texto; alLeerQr(texto); }
+        if (texto && este === lector && !este.foto && (texto !== mia.visto || ahora - mia.vistoA > 1500)) { mia.visto = texto; alLeerQr(texto); }
         if (texto) mia.vistoA = ahora;
       } else if (este.persona) mia.vistoA = Date.now();
       relojEscaner = setTimeout(function () { escanear(mia, leer); }, 160);
@@ -9779,18 +9783,27 @@
     async function leerFoto(archivo) {
       const este = lector;
       if (!archivo || !este) return;
+      const turno = este.foto = {};
+      const vigente = () => este === lector && este.foto === turno;
+      let imagen;
       estadoLector("Leyendo la foto…");
       try {
         const leer = await detectorQr();
-        const imagen = await createImageBitmap(archivo);
-        const texto = leer ? await leer(imagen, imagen.width, imagen.height) : "";
-        if (este !== lector) return;
+        if (!vigente()) return;
+        if (!leer) return estadoLector("No se ha podido cargar el lector. Prueba de nuevo o busca por nombre.", "error");
+        imagen = await createImageBitmap(archivo);
+        if (!vigente()) return;
+        const texto = await leer(imagen, imagen.width, imagen.height);
+        if (!vigente()) return;
         estadoLector(texto ? "" : "No se ve ningún código en esa foto. Prueba con otra más cerca y con luz.", texto ? "" : "error");
         if (texto) alLeerQr(texto);
       } catch (err) {
-        if (este !== lector) return;
+        if (!vigente()) return;
         console.warn(err);
         estadoLector("No se ha podido abrir esa foto.", "error");
+      } finally {
+        if (este.foto === turno) este.foto = null;
+        if (imagen) imagen.close();
       }
     }
     // Out of sight the camera is off; it comes back with the page.
