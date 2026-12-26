@@ -4980,10 +4980,12 @@
       return "SIN-" + simpleHash([este.id, p.groupTitle, p.name, p.dni].map(normalizeCompareText).join("|")).toUpperCase();
     }
     function accesoDe(filas, p) {
-      const vigente = filas && PaellasNucleo.entradaVigente(filas, p.clave);
-      if (vigente) return { dentro: true, hora: vigente.hora, por: vigente.por, marca: vigente.marca };
+      const registro = filas && PaellasNucleo.leerRegistro(filas, p.clave);
+      const vigente = registro?.vigente;
+      const enviada = p.status === "Enviada" || (p.status === "HA ENTRADO" && !!registro?.enviada);
+      if (vigente) return { dentro: true, hora: vigente.hora, por: vigente.por, marca: vigente.marca, enviada };
       // Marked by hand in the sheet (or by an older version), with nothing in the log.
-      return { dentro: p.status === "HA ENTRADO" && !filas, hora: p.scannedAt, por: "" };
+      return { dentro: p.status === "HA ENTRADO" && !filas, hora: p.scannedAt, por: "", enviada };
     }
     function enTurnoLector(este, tarea) {
       const turno = este.turno.then(tarea, tarea).catch(async function (err) {
@@ -5315,7 +5317,7 @@
     }
     /** Appends one line to the log and returns once it is known to be there (or not). */
     async function apuntarEnRegistro(este, p, que) {
-      const marca = PaellasNucleo.codigoNuevo().slice(4);
+      const marca = PaellasNucleo.marcaRegistro(que, p);
       const quien = (state.currentUser && (state.currentUser.displayName || state.currentUser.emailAddress)) || "";
       const fila = [p.clave, new Date().toLocaleString("es-ES"), p.name, quien, que, marca];
       const esta = function () { return este.registro.some(function (f) { return String(f[5] || "") === marca; }); };
@@ -5446,6 +5448,7 @@
         if (este !== lector) return;
         if (err.sinEdicion) return mostrarFichaActual(este, p);
         este.resuelto = true;
+        if (err.cambiado) pintarLector();
         fichaLector("No se ha anulado", "mal", messageFromError(err, ""), p, { no: "Seguir" });
       } finally { este.ocupado = false; }
     }
@@ -5499,7 +5502,7 @@
           // Un reintento puede ir detrás de otro teléfono. Prima el registro recién leído.
           const p = buscarEnLector(este, clave);
           if (!p) return;
-          const estado = p.dentro ? "HA ENTRADO" : (p.code ? "Emitida" : "");
+          const estado = p.dentro ? "HA ENTRADO" : p.enviada ? "Enviada" : (p.code ? "Emitida" : "");
           celdas.push({ row: p.sheetRow, col: p.statusCol, value: estado }, { row: p.sheetRow, col: p.scannedAtCol, value: p.dentro ? p.hora : "" });
         });
         await escribirLector(este, celdas);

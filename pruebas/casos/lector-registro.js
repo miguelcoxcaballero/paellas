@@ -23,9 +23,9 @@ module.exports = prueba => {
     d.google.tocar(d.hoja.id);
     // Contar filas procesadas en lugar de medir segundos en un dispositivo concreto.
     const revisadas = await p.evaluate(() => enTurnoLector(lector, async () => {
-      const N = PaellasNucleo, original = N.entradaVigente;
+      const N = PaellasNucleo, original = N.leerRegistro;
       let filas = 0;
-      N.entradaVigente = (movimientos, codigo) => {
+      N.leerRegistro = (movimientos, codigo) => {
         filas += movimientos.length;
         return original(movimientos, codigo);
       };
@@ -33,10 +33,10 @@ module.exports = prueba => {
         await leerLector(lector);
         pintarLector();
         return filas;
-      } finally { N.entradaVigente = original; }
+      } finally { N.leerRegistro = original; }
     }));
     assert.equal(await p.locator("#lectorLista .es-hecho.cobro").count(), lista.length);
-    assert.ok(revisadas <= registro.length, "Se han revisado " + revisadas + " filas para " + lista.length + " accesos");
+    assert.ok(revisadas >= lista.length && revisadas <= registro.length, "Se han revisado " + revisadas + " filas para " + lista.length + " accesos");
     limpio(p);
   });
 
