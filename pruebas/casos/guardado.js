@@ -172,7 +172,7 @@ module.exports = (prueba) => {
     const d = crearDelegacion();
     const carles = await e.persona(d.google, "carles");
     await abrirGrupos(carles, d);
-    assert.strictEqual(await carles.isVisible(".grupo-cobro"), false);
+    assert.strictEqual(await carles.locator("[data-hacer]:visible:enabled").count(), 0);
     assert.strictEqual(await carles.isVisible("#gruposNuevoBtn"), false);
     await abrirFicha(carles, PAULA);
     assert.strictEqual(await carles.locator("#grupoPanel input:visible, #grupoPanel select:visible").count(), 0);

@@ -14,14 +14,14 @@
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-  <meta name="app-build" content="20261226-2230">
+  <meta name="app-build" content="20261227-0030">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://accounts.google.com; connect-src 'self' https://*.googleapis.com https://accounts.google.com https://script.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <script>
     (function () {
-      var build = "20261226-2230";
+      var build = "20261227-0030";
       try {
         var u = new URL(location.href);
         if (u.searchParams.has("_v")) {
@@ -1577,24 +1577,24 @@
       /* Groups view extreme compact */
     }
   </style>
-  <link rel="stylesheet" href="theme-mercado.css?v=20261226-2230">
+  <link rel="stylesheet" href="theme-mercado.css?v=20261227-0030">
 </head>
 <body>
   <div class="app">
     <header class="topbar">
-      <button id="lugarAtras" class="icono lugar-atras hidden" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>
+      <button id="lugarAtras" class="icono lugar-atras hidden" type="button"><span data-ic="arrow_back"></span></button>
       <button id="homeBtn" class="brand brand-button" type="button" aria-label="Inicio"><img class="brand-mark" src="paella.svg" alt="" width="34" height="32"><span class="brand-name">paellas.net</span></button>
       <div id="lugar" class="lugar hidden">
         <nav id="lugarRuta" class="lugar-ruta" aria-label="Dónde estás"></nav>
         <h1 id="lugarNombre" class="lugar-nombre"></h1>
-        <button id="hojaBtn" class="lugar-hoja hidden" type="button" aria-haspopup="menu" aria-expanded="false"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <button id="hojaBtn" class="lugar-hoja hidden" type="button" aria-haspopup="menu" aria-expanded="false"><span></span><span data-ic="keyboard_arrow_down"></span></button>
       </div>
       <div class="topbar-actions">
         <span id="saveIndicator" class="guardado" role="status"></span>
         <div id="presenceAvatars" class="presence-avatars"></div>
         <button id="shareDocBtn" class="btn hidden" type="button">Compartir</button>
         <input id="searchInput" class="search" type="search" placeholder="Buscar paellas" aria-label="Buscar" autocomplete="off" spellcheck="false">
-        <button id="masBtn" class="icono hidden" type="button" aria-label="Más opciones" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" class="es-puntos"><circle cx="12" cy="5.5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="18.5" r="1.7"/></svg></button>
+        <button id="masBtn" class="icono hidden" type="button" aria-label="Más opciones" aria-haspopup="menu" aria-expanded="false"><span data-ic="more_vert"></span></button>
         <div id="profileBox" class="profile-box hidden">
           <button id="profileBtn" class="profile-btn" type="button" aria-label="Menú de cuenta" aria-haspopup="menu" aria-expanded="false">
             <img id="profileAvatar" alt="Perfil" class="hidden">
@@ -1630,10 +1630,10 @@
         <p><button id="loginBtn" class="btn primary" type="button"><svg class="google-g" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Continuar con Google</span></button></p>
         <p id="loginStatus" class="status"></p>
         <ul class="login-feats">
-          <li><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>Inscribe grupos y asistentes</li>
-          <li><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 7a7 7 0 1 0 0 10M4 10h10M4 14h10"/></svg>Controla quién ha pagado</li>
-          <li><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM17 17h4v4h-4"/></svg>Genera y valida entradas QR</li>
-          <li><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Tus datos se guardan en tu propio Google Drive</li>
+          <li><span data-ic="group"></span>Inscribe grupos y asistentes</li>
+          <li><span data-ic="payments"></span>Controla quién ha pagado</li>
+          <li><span data-ic="qr_code_scanner"></span>Genera y valida entradas QR</li>
+          <li><span data-ic="lock"></span>Tus datos se guardan en tu propio Google Drive</li>
         </ul>
       </section>
     </main>
@@ -1642,7 +1642,7 @@
       <div class="drive-scroll">
         <div class="vista-cima">
           <h1 id="inicioTitulo" class="inicio-titulo"></h1>
-          <button id="createPaellaBtn" class="btn primary principal" type="button">Nueva paella</button>
+          <button id="createPaellaBtn" class="btn primary principal" type="button"><span data-ic="add"></span><span>Nueva paella</span></button>
         </div>
         <section id="paellaPanel" class="lista-zona" aria-label="Paellas">
           <ul id="paellasGrid" class="filas"></ul>
@@ -1679,7 +1679,7 @@
               <select id="formTemplateSelect" class="search form-template-select" aria-label="Plantilla" style="display:none">
                 <option value="paella">Paella</option>
               </select>
-              <button id="formApplyTemplateBtn" class="btn small form-template-btn" type="button" title="Aplicar plantilla de paella"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> Plantilla</button>
+              <button id="formApplyTemplateBtn" class="btn small form-template-btn" type="button" title="Aplicar plantilla de paella"><span data-ic="description"></span> Plantilla</button>
               <div id="formPeopleStepper" class="form-people-stepper hidden">
                 <button id="formPeopleMinusBtn" class="form-stepper-btn" type="button" title="Menos personas" aria-label="Menos personas">&minus;</button>
                 <input id="formTemplatePeopleInput" class="form-stepper-value" type="number" min="2" max="40" step="1" value="8" aria-label="Personas" title="Personas">
@@ -1689,8 +1689,8 @@
             </div>
             <div class="form-toolbar-actions">
               <span id="formToolbarMeta" class="form-toolbar-meta"></span>
-              <button id="formAddSectionBtn" class="btn small" type="button"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Sección</button>
-              <button id="formAddQuestionBtn" class="btn small primary" type="button"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Pregunta</button>
+              <button id="formAddSectionBtn" class="btn small" type="button"><span data-ic="add"></span> Sección</button>
+              <button id="formAddQuestionBtn" class="btn small primary" type="button"><span data-ic="add"></span> Pregunta</button>
             </div>
           </div>
           <nav id="formViewSwitch" class="view-tabs form-tabs hidden-panel" role="tablist" aria-label="Secciones del formulario">
@@ -1702,7 +1702,7 @@
       </section>
       <section class="editor-cuerpo">
         <header id="subCabeza" class="sub-cabeza hidden">
-          <button id="subVolver" class="enlace sub-volver" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span></span></button>
+          <button id="subVolver" class="enlace sub-volver" type="button"><span data-ic="arrow_back"></span><span></span></button>
           <h2 id="subTitulo"></h2>
         </header>
         <div class="sheet-bar sheet-pages">
@@ -1719,31 +1719,13 @@
         </div>
         <div id="sheetGroupsView" class="vista grupos hidden-panel">
           <div class="vista-cima">
-            <dl id="gruposResumen" class="resumen"></dl>
-            <button id="gruposNuevoBtn" class="btn primary principal hidden" type="button">Nuevo grupo</button>
+            <div id="gruposResumen" class="cobro-resumen hidden"></div>
+            <button id="gruposNuevoBtn" class="btn primary principal hidden" type="button"><span data-ic="add"></span>Nuevo grupo</button>
           </div>
           <div id="gruposBarra" class="barra">
-            <input id="gruposBuscar" class="search barra-buscar" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar por nombre, DNI o correo" aria-label="Buscar grupos y personas">
-            <button id="gruposFiltrosBtn" class="btn grupos-filtros-btn" type="button" aria-expanded="false" aria-controls="gruposFiltros">Filtrar</button>
-            <div id="gruposFiltros" class="grupos-filtros">
-              <label><span>Fuego</span>
-                <select id="gruposFiltroFuego">
-                  <option value="all">Todos</option>
-                  <option value="any">Con punto de fuego</option>
-                  <option value="paella">Paella</option>
-                  <option value="torra">Torrà</option>
-                  <option value="shared">Compartido</option>
-                  <option value="no">Sin fuego</option>
-                </select>
-              </label>
-              <label><span>Concurso</span>
-                <select id="gruposFiltroConcurso">
-                  <option value="all">Todos</option>
-                  <option value="yes">Participa</option>
-                  <option value="no">No participa</option>
-                </select>
-              </label>
-            </div>
+            <input id="gruposBuscar" class="search barra-buscar" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar" aria-label="Buscar grupos y personas por nombre, DNI o correo">
+            <button id="gruposFiltroFuego" class="icono conmutador" type="button" aria-pressed="false" aria-label="Solo los que piden fuego" title="Solo los que piden fuego"><span class="sin-poner" data-ic="local_fire_department"></span><span class="puesto" data-ic="local_fire_department-fill"></span></button>
+            <button id="gruposFiltroConcurso" class="icono conmutador" type="button" aria-pressed="false" aria-label="Solo los del concurso" title="Solo los del concurso"><span class="sin-poner" data-ic="trophy"></span><span class="puesto" data-ic="trophy-fill"></span></button>
           </div>
           <div id="sheetGroupsList" class="grupos-lista"></div>
           <div id="sheetGroupsEmpty" class="vacio hidden"></div>
@@ -1836,7 +1818,7 @@
                     <div class="sheet-entries-logo-drop" id="entriesLogoDrop0" data-slot="0">
                       <div class="sheet-entries-logo-thumb" id="entriesLogoThumb0"></div>
                       <div class="sheet-entries-logo-drop-hint" id="entriesLogoHint0">
-                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        <span data-ic="upload"></span>
                         <span>Arrastra o<br><button type="button" class="sheet-entries-logo-pick-btn" data-slot="0">selecciona</button></span>
                       </div>
                     </div>
@@ -1850,7 +1832,7 @@
                     <div class="sheet-entries-logo-drop" id="entriesLogoDrop1" data-slot="1">
                       <div class="sheet-entries-logo-thumb" id="entriesLogoThumb1"></div>
                       <div class="sheet-entries-logo-drop-hint" id="entriesLogoHint1">
-                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        <span data-ic="upload"></span>
                         <span>Arrastra o<br><button type="button" class="sheet-entries-logo-pick-btn" data-slot="1">selecciona</button></span>
                       </div>
                     </div>
@@ -1864,7 +1846,7 @@
                     <div class="sheet-entries-logo-drop" id="entriesLogoDrop2" data-slot="2">
                       <div class="sheet-entries-logo-thumb" id="entriesLogoThumb2"></div>
                       <div class="sheet-entries-logo-drop-hint" id="entriesLogoHint2">
-                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        <span data-ic="upload"></span>
                         <span>Arrastra o<br><button type="button" class="sheet-entries-logo-pick-btn" data-slot="2">selecciona</button></span>
                       </div>
                     </div>
@@ -1945,16 +1927,16 @@
               <div id="formLinkedSheetMeta" class="form-link-meta"></div>
               <div class="form-link-actions">
                 <button id="formCopyLinkBtn" class="btn small" type="button">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span data-ic="content_copy"></span>
                   Enlace
                 </button>
                 <button id="formLinkSheetBtn" class="btn small" type="button">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                  <span data-ic="link"></span>
                   Vincular
                 </button>
                 <button id="formCreateLinkedSheetBtn" class="btn small" type="button">+ Hoja</button>
                 <button id="formUnlinkSheetBtn" class="btn small" type="button">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  <span data-ic="link_off"></span>
                 </button>
               </div>
               <div id="formSyncStatus" class="status"></div>
@@ -2192,7 +2174,8 @@
     </section>
   </div>
 
-  <script src="paellas-nucleo.js?v=20261226-2230"></script>
+  <script src="iconos.js?v=20261227-0030"></script>
+  <script src="paellas-nucleo.js?v=20261227-0030"></script>
   <script>
     const GOOGLE_CLIENT_ID = "435784295430-cmug30o42f1vu4ijgor9sjb0ro4oo37o.apps.googleusercontent.com";
     // Registered Android client for com.inhouse.paellas; old APKs retain their web redirect.
@@ -5947,7 +5930,7 @@
       const li = document.createElement("li");
       li.className = "fila-persona";
       li.innerHTML = "<button type='button' class='persona-fila'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span></span><span class='persona-estado'></span></button>" +
-        "<button type='button' class='icono fila-mas' aria-haspopup='menu' aria-expanded='false'><svg class='es-puntos' viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='5.5' r='1.7'/><circle cx='12' cy='12' r='1.7'/><circle cx='12' cy='18.5' r='1.7'/></svg></button>";
+        "<button type='button' class='icono fila-mas' aria-haspopup='menu' aria-expanded='false'>" + trazo("more_vert") + "</button>";
       li.firstElementChild.addEventListener("click", function () { verGrupo(li.persona.groupId); });
       li.lastElementChild.addEventListener("click", function () {
         const p = li.persona;
@@ -6694,6 +6677,18 @@
        change, reuses the nodes by group id and leaves the focused field alone, so
        nothing jumps or loses what is being typed. Fields are named (data-campo), not
        tied to a cell: campoDeGrupo finds the cell when the edit happens. */
+    /** An icon with its number (or alone), said in words for whoever cannot see it. */
+    function dato(icono, texto, dicho, clase) {
+      return "<span class='dato" + (clase ? " " + clase : "") + "' title='" + escapeHtml(dicho) + "'>" + (icono === "paella" ? "<img src='paella.svg' alt=''>" : trazo(icono)) + (texto === "" ? "" : "<span aria-hidden='true'>" + escapeHtml(texto) + "</span>") + "<span class='sr-only'>" + escapeHtml(dicho) + "</span></span>";
+    }
+    function ponerHtml(nodo, html) { if (nodo.dataset.html !== html) { nodo.dataset.html = html; nodo.innerHTML = html; } }
+    const TONOS_AVATAR = ["#FFD98A", "#FFC2A1", "#F6B6B0", "#CFE0A6", "#A9DCC8", "#B5D3EE", "#D3C6F0", "#EBC7DE"];
+    function ponerAvatar(nodo, nombre) {
+      let n = 0;
+      for (const c of String(nombre || "")) n = (n * 31 + c.codePointAt(0)) % 9973;
+      ponerTexto(nodo, (String(nombre || "").trim().charAt(0) || "?").toUpperCase());
+      nodo.style.background = TONOS_AVATAR[n % TONOS_AVATAR.length];
+    }
     const MARCAS_FUEGO = { paella: "Paella", torra: "Torrà", shared: "Comparte fuego", no: "Sin fuego" };
     const CABECERAS_CAMPO = {
       "responsable.name": "Responsable - nombre completo",
@@ -6808,43 +6803,67 @@
       const fuegos = groups.map(fuegoDeGrupo);
       const piden = fuegos.filter(function (f) { return f.pide; }).length;
       const dentro = groups.reduce(function (n, g) { return n + entradasDeGrupo(g).dentro; }, 0);
-      const datos = !groups.length ? [] : [
-        ["Grupos", String(groups.length)],
-        ["Personas", String(personas)],
-        ["Cobrado", euros(suma("paid"))],
-        ["Por cobrar", euros(suma("pending")) + (parciales ? " (" + cuantos(parciales, "pago parcial", "pagos parciales") + ")" : "")],
-        piden ? ["Fuegos concedidos", fuegos.filter(function (f) { return f.concedido; }).length + " de " + piden] : null,
-        dentro ? ["Han entrado", dentro + " de " + personas] : null
-      ].filter(Boolean);
-      pintarResumen(document.getElementById("gruposResumen"), datos);
+      const zona = document.getElementById("gruposResumen");
+      zona.classList.toggle("hidden", !groups.length);
+      if (!groups.length) return;
+      if (!zona.firstChild) zona.innerHTML = "<div class='cobro-importes' aria-hidden='true'><span class='es-cobrado'></span><span class='es-pendiente'></span></div><div class='cobro-barra' role='img'><i></i></div><p class='datos'></p>";
+      const cobrado = suma("paid"), falta = suma("pending");
+      const barra = zona.children[1];
+      const dicho = "Cobrado " + euros(cobrado) + ", por cobrar " + euros(falta) + (parciales ? ", con " + cuantos(parciales, "pago parcial", "pagos parciales") : "");
+      barra.setAttribute("aria-label", dicho);
+      barra.title = zona.firstChild.title = dicho;
+      barra.classList.toggle("llena", !falta && cobrado > 0);
+      barra.firstChild.style.transform = "scaleX(" + (cobrado + falta ? cobrado / (cobrado + falta) : 0) + ")";
+      ponerHtml(zona.querySelector(".es-cobrado"), trazo("check_circle-fill") + "<span>" + euros(cobrado) + "</span>");
+      ponerHtml(zona.querySelector(".es-pendiente"), falta ? "<span>" + euros(falta) + "</span>" + trazo("check_circle") : "");
+      const concedidos = fuegos.filter(function (f) { return f.concedido; }).length;
+      ponerHtml(zona.lastChild, dato("group", String(personas), cuantos(personas, "persona", "personas") + " en " + cuantos(groups.length, "grupo", "grupos")) +
+        (piden ? dato("local_fire_department", concedidos + "/" + piden, concedidos + " de " + piden + " fuegos concedidos") : "") +
+        (dentro ? dato("confirmation_number", dentro + "/" + personas, "Han entrado " + dentro + " de " + personas) : ""));
     }
     let gruposPintados = null;
     function crearFilaGrupo(group) {
       const fila = document.createElement("li");
       fila.className = "grupo";
-      fila.innerHTML = "<button type='button' class='grupo-fila'><span class='grupo-quien'><span class='grupo-nombre'></span><span class='grupo-detalle'></span></span><span class='grupo-cuenta'><span class='grupo-importe'></span><span class='grupo-estado'></span></span></button><button type='button' class='enlace grupo-cobro hidden'></button>";
+      fila.innerHTML = "<button type='button' class='grupo-fila'><span class='avatar' aria-hidden='true'></span><span class='grupo-quien'><span class='grupo-nombre'></span><span class='datos'></span></span><span class='grupo-importe'></span></button>" +
+        "<button type='button' class='icono es-no hidden' data-hacer='rechazar'>" + trazo("close") + "</button><button type='button' class='icono cobro' data-hacer='cobrar'></button>";
       fila.firstElementChild.dataset.grupo = group.id;
       return fila;
     }
+    function datosDeGrupo(group) {
+      const entradas = entradasDeGrupo(group);
+      const pide = firePointFilterKey(group.firePoint.value), tiene = firePointFilterKey(group.firePointGranted.value);
+      const fuego = fuegoDeGrupo(group);
+      const clase = MARCAS_FUEGO[tiene] ? tiene : pide;
+      const icono = { paella: "paella", torra: "outdoor_grill", shared: "handshake" }[clase];
+      return dato("group", String(group.attendeeCount), cuantos(group.attendeeCount, "persona", "personas")) +
+        (fuego.pide && icono ? dato(icono + (fuego.concedido && icono !== "paella" ? "-fill" : ""), "", fuego.concedido ? "Fuego concedido: " + MARCAS_FUEGO[clase].toLowerCase() : fuego.texto, fuego.concedido ? "es-concedido" : "es-pedido") : "") +
+        (normalizeYesNoValue(group.contest.value) === "Sí" ? dato("trophy", "", "Participa en el concurso") : "") +
+        (entradas.dentro ? dato("confirmation_number", entradas.dentro + "/" + entradas.total, "Han entrado " + entradas.dentro + " de " + entradas.total) : "");
+    }
     function pintarFilaGrupo(fila, group) {
       const boton = fila.firstElementChild;
-      const entradas = entradasDeGrupo(group);
-      const fuego = fuegoDeGrupo(group);
+      const seccion = seccionDeGrupo(group);
       const parcial = normalizePaymentStatus(group.payment.status) === GROUP_PAYMENT_STATUS_PARTIAL;
       const importe = parseEuroAmount(group.payment.amount);
+      ponerAvatar(boton.firstElementChild, group.title);
       ponerTexto(boton.querySelector(".grupo-nombre"), group.title);
-      ponerTexto(boton.querySelector(".grupo-detalle"), [
-        cuantos(group.attendeeCount, "persona", "personas"), fuego.texto, normalizeYesNoValue(group.contest.value) === "Sí" ? "Concurso" : ""
-      ].filter(Boolean).join(", "));
+      ponerHtml(boton.querySelector(".datos"), datosDeGrupo(group));
       ponerTexto(boton.querySelector(".grupo-importe"), importe ? euros(importe) : "");
-      ponerTexto(boton.querySelector(".grupo-estado"), entradas.dentro
-        ? (entradas.dentro === entradas.total ? "Han entrado todos" : "Han entrado " + entradas.dentro + " de " + entradas.total)
-        : (parcial ? "Pago parcial" : (importe || seccionDeGrupo(group) === "request" ? "" : "Sin importe")));
-      const peticion = seccionDeGrupo(group) === "request";
-      const cobro = fila.lastElementChild;
-      cobro.classList.toggle("hidden", !estaEditandoGrupos() || seccionDeGrupo(group) === "paid");
-      ponerTexto(cobro, peticion ? "Aceptar" : "Marcar pagado");
-      cobro.setAttribute("aria-label", (peticion ? "Aceptar el grupo de " : "Marcar pagado el grupo de ") + group.title);
+      const edita = estaEditandoGrupos();
+      const cobro = fila.lastElementChild, no = cobro.previousElementSibling;
+      const dicho = seccion === "request" ? "Aceptar" : (seccion === "paid" ? (edita ? "Marcar como pendiente" : "Pagado") : (edita ? "Marcar como pagado" : (parcial ? "Pago parcial" : "Pendiente de pago")));
+      no.classList.toggle("hidden", !edita || seccion !== "request");
+      cobro.classList.toggle("hidden", !edita && seccion === "request");
+      cobro.disabled = !edita;
+      cobro.classList.toggle("recien", !!cobro.dataset.html && seccion === "paid" && !cobro.classList.contains("es-hecho"));
+      cobro.classList.toggle("es-hecho", seccion === "paid");
+      cobro.classList.toggle("es-parcial", parcial);
+      ponerHtml(cobro, trazo(seccion === "request" ? "check" : (seccion === "paid" ? "check_circle-fill" : "check_circle")));
+      cobro.title = dicho;
+      cobro.setAttribute("aria-label", dicho + ": " + group.title);
+      no.title = "Rechazar";
+      no.setAttribute("aria-label", "Rechazar: " + group.title);
       boton.classList.toggle("is-open", group.id === state.grupoAbierto);
       boton.setAttribute("aria-expanded", group.id === state.grupoAbierto ? "true" : "false");
       // What someone else (or a save) just changed glows for a moment.
@@ -6883,10 +6902,7 @@
       document.getElementById("gruposNuevoBtn").classList.toggle("hidden", !editando);
       const buscar = document.getElementById("gruposBuscar");
       if (document.activeElement !== buscar) buscar.value = state.sheetGroupsFilters.search || "";
-      const filtros = [["gruposFiltroFuego", "fire"], ["gruposFiltroConcurso", "contest"]];
-      filtros.forEach(function (f) { document.getElementById(f[0]).value = state.sheetGroupsFilters[f[1]] || "all"; });
-      const puestos = filtros.filter(function (f) { return (state.sheetGroupsFilters[f[1]] || "all") !== "all"; }).length;
-      ponerTexto(document.getElementById("gruposFiltrosBtn"), puestos ? "Filtrar (" + puestos + ")" : "Filtrar");
+      FILTROS_GRUPOS.forEach(function (f) { document.getElementById(f[0]).setAttribute("aria-pressed", state.sheetGroupsFilters[f[1]] === f[2] ? "true" : "false"); });
       els.sheetGroupsList.classList.toggle("hidden", !listo);
       const huellas = new Map();
       conciliar(els.sheetGroupsList, SECCIONES_GRUPOS.map(function (s) {
@@ -6898,7 +6914,8 @@
         return seccion;
       }, function (nodo, s) {
         ponerTexto(nodo.querySelector("h2"), s.titulo);
-        ponerTexto(nodo.querySelector("p"), cuantos(s.groups.length, "grupo", "grupos") + ", " + cuantos(s.groups.reduce(function (n, g) { return n + g.attendeeCount; }, 0), "persona", "personas"));
+        const gente = s.groups.reduce(function (n, g) { return n + g.attendeeCount; }, 0);
+        ponerHtml(nodo.querySelector("p"), dato("group", String(gente), cuantos(s.groups.length, "grupo", "grupos") + ", " + cuantos(gente, "persona", "personas")));
         conciliar(nodo.querySelector("ul"), s.groups, function (g) { return g.id; }, crearFilaGrupo, function (fila, g) { huellas.set(g.id, pintarFilaGrupo(fila, g)); });
       });
       groups.forEach(function (g) { if (!huellas.has(g.id) && gruposPintados && gruposPintados.has(g.id)) huellas.set(g.id, gruposPintados.get(g.id)); });
@@ -6911,14 +6928,15 @@
         if (vacio.dataset.clave !== clave) {
           vacio.dataset.clave = clave;
           pintarLista(document.createElement("ul"), vacio, [], groups.length
-            ? { texto: "Ningún grupo coincide", detalle: "Prueba con otra búsqueda o quita los filtros.", accion: { texto: "Ver todos los grupos", fn: quitarFiltrosGrupos } }
-            : { texto: "Todavía no hay grupos", detalle: formulario ? "Aparecerán aquí en cuanto alguien rellene el formulario. Manda el enlace a quien quiera apuntarse." : (editando ? "Añade el primero con «Nuevo grupo»." : "Aparecerán aquí cuando se apunte alguien."),
+            ? { texto: "Ningún grupo coincide", dibujo: false, accion: { texto: "Ver todos", fn: quitarFiltrosGrupos } }
+            : { texto: "Todavía no hay grupos", detalle: formulario ? "Manda el enlace a quien quiera apuntarse." : "",
               accion: formulario ? { texto: "Copiar el enlace", fn: function () { copiarInscripcion(formularioDeInscripcion()); } } : null });
           vacio.classList.remove("hidden");
         }
       }
       pintarPanelGrupo(groups, visibles, options);
     }
+    const FILTROS_GRUPOS = [["gruposFiltroFuego", "fire", "any"], ["gruposFiltroConcurso", "contest", "yes"]];
     function quitarFiltrosGrupos() {
       state.sheetGroupsFilters = { payment: "all", fire: "all", contest: "all", search: "" };
       refreshGroupsScreen();
@@ -6961,10 +6979,10 @@
     function montarPanelGrupo() {
       panelGrupo.innerHTML =
         "<header class='panel-cabecera'>" +
-          "<button type='button' class='icono' data-panel='cerrar' aria-label='Cerrar grupo'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M6 6l12 12M18 6 6 18'/></svg></button>" +
+          "<button type='button' class='icono' data-panel='cerrar' aria-label='Cerrar grupo'>" + trazo("close") + "</button>" +
           "<div><h2 id='grupoPanelTitulo' tabindex='-1'></h2><p class='panel-detalle'></p></div>" +
-          "<button type='button' class='icono' data-panel='anterior' aria-label='Grupo anterior'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='m6 15 6-6 6 6'/></svg></button>" +
-          "<button type='button' class='icono' data-panel='siguiente' aria-label='Grupo siguiente'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='m6 9 6 6 6-6'/></svg></button>" +
+          "<button type='button' class='icono' data-panel='anterior' aria-label='Grupo anterior'>" + trazo("keyboard_arrow_up") + "</button>" +
+          "<button type='button' class='icono' data-panel='siguiente' aria-label='Grupo siguiente'>" + trazo("keyboard_arrow_down") + "</button>" +
         "</header>" +
         "<div class='panel-cuerpo'>" +
           "<section data-bloque='pago'><h3>Pago</h3>" +
@@ -7050,7 +7068,7 @@
       const n = person.number;
       const zona = "personaDatos" + n;
       nodo.innerHTML =
-        "<button type='button' class='persona-fila' aria-controls='" + zona + "'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span></span><span class='persona-estado'></span><svg viewBox='0 0 24 24' aria-hidden='true'><path d='m6 9 6 6 6-6'/></svg></button>" +
+        "<button type='button' class='persona-fila' aria-controls='" + zona + "'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span></span><span class='persona-estado'></span>" + trazo("keyboard_arrow_down") + "</button>" +
         "<div id='" + zona + "' class='persona-datos hidden'><div class='campos'>" +
           campoPanel("persona." + n + ".name", "Nombre", { entero: true }) +
           campoPanel("persona." + n + ".email", "Correo", { tipo: "email", entero: true }) +
@@ -7535,10 +7553,12 @@
     }
     document.getElementById("gruposNuevoBtn").addEventListener("click", openNewGroupWizard);
     els.sheetGroupsList.addEventListener("click", function (event) {
-      const cobro = event.target.closest(".grupo-cobro");
-      if (cobro) {
-        const group = findSheetGroupById(cobro.previousElementSibling.dataset.grupo);
-        if (group) cambiarPago(group.id, seccionDeGrupo(group) === "request" ? GROUP_PAYMENT_STATUS_PENDING : GROUP_PAYMENT_STATUS_PAID);
+      const boton = event.target.closest("[data-hacer]");
+      if (boton) {
+        const group = findSheetGroupById(boton.parentNode.firstElementChild.dataset.grupo);
+        if (!group) return;
+        if (boton.dataset.hacer === "rechazar") confirmarEliminarGrupo(group);
+        else { haptic("tap"); cambiarPago(group.id, seccionDeGrupo(group) === "pending" ? GROUP_PAYMENT_STATUS_PAID : GROUP_PAYMENT_STATUS_PENDING); }
         return;
       }
       const fila = event.target.closest("[data-grupo]");
@@ -7550,15 +7570,11 @@
       state.sheetGroupsFilters.search = this.value;
       refreshGroupsScreen();
     });
-    [["gruposFiltroFuego", "fire"], ["gruposFiltroConcurso", "contest"]].forEach(function (f) {
-      document.getElementById(f[0]).addEventListener("change", function () {
-        state.sheetGroupsFilters[f[1]] = this.value;
+    FILTROS_GRUPOS.forEach(function (f) {
+      document.getElementById(f[0]).addEventListener("click", function () {
+        state.sheetGroupsFilters[f[1]] = state.sheetGroupsFilters[f[1]] === f[2] ? "all" : f[2];
         refreshGroupsScreen();
       });
-    });
-    document.getElementById("gruposFiltrosBtn").addEventListener("click", function () {
-      const abre = document.getElementById("gruposFiltros").classList.toggle("es-visible");
-      this.setAttribute("aria-expanded", abre ? "true" : "false");
     });
     /* ─── FORM DIALOG ──────────────────────────────────────────────────────
        One dialog for every short form (new group, add a person, price…). It stays
@@ -8192,31 +8208,10 @@
       return !!(item && item.mimeType === DRIVE_FOLDER_MIME && item.appProperties && item.appProperties.paellasType === "paella");
     }
     function driveFolderIconMarkup(color) {
-      const tono = normalizeFolderColor(color) || "#E5A100";
-      return "<svg viewBox='0 0 24 24' aria-hidden='true'><path fill='" + tono + "' d='M10 4.5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8.5a2 2 0 0 0-2-2h-8z'/></svg>";
+      return "<span class='tipo' style='color:" + (normalizeFolderColor(color) || "#D99A00") + "'>" + trazo("folder-fill") + "</span>";
     }
     function driveFileIconMarkup(mimeType) {
-      if (mimeType === DRIVE_FORM_MIME) {
-        return "<svg class='is-form' viewBox='0 0 64 64' fill='none' aria-hidden='true'>" +
-          "<path d='M18 8h22l12 12v30a6 6 0 0 1-6 6H18a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6z' fill='#6D28D9'/>" +
-          "<path d='M40 8v9a3 3 0 0 0 3 3h9z' fill='#C4B5FD'/>" +
-          "<circle cx='22' cy='28' r='2.6' fill='#FFFFFF'/>" +
-          "<rect x='28' y='26' width='16' height='4' rx='2' fill='#FFFFFF' opacity='0.94'/>" +
-          "<circle cx='22' cy='37' r='2.6' fill='#DDD6FE'/>" +
-          "<rect x='28' y='35' width='16' height='4' rx='2' fill='#FFFFFF' opacity='0.84'/>" +
-          "<circle cx='22' cy='46' r='2.6' fill='#DDD6FE'/>" +
-          "<rect x='28' y='44' width='12' height='4' rx='2' fill='#FFFFFF' opacity='0.74'/>" +
-        "</svg>";
-      }
-      return "<svg class='is-sheet' viewBox='0 0 64 64' fill='none' aria-hidden='true'>" +
-        "<path d='M18 8h22l12 12v30a6 6 0 0 1-6 6H18a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6z' fill='#15803D'/>" +
-        "<path d='M40 8v9a3 3 0 0 0 3 3h9z' fill='#86EFAC'/>" +
-        "<rect x='19' y='25' width='26' height='22' rx='3' fill='#FFFFFF' opacity='0.95'/>" +
-        "<rect x='19' y='25' width='26' height='6' rx='2' fill='#DCFCE7'/>" +
-        "<line x1='28' y1='25' x2='28' y2='47' stroke='#16A34A' stroke-width='2'/>" +
-        "<line x1='19' y1='31' x2='45' y2='31' stroke='#16A34A' stroke-width='2'/>" +
-        "<line x1='19' y1='39' x2='45' y2='39' stroke='#16A34A' stroke-width='1.6' opacity='0.65'/>" +
-      "</svg>";
+      return mimeType === DRIVE_FORM_MIME ? "<span class='tipo es-formulario'>" + trazo("assignment-fill") + "</span>" : "<span class='tipo es-hoja'>" + trazo("table_chart-fill") + "</span>";
     }
     function formatDriveDate(value) {
       if (!value) return "";
@@ -8433,7 +8428,7 @@
       cerrar.type = "button";
       cerrar.className = "aviso-cerrar";
       cerrar.setAttribute("aria-label", "Cerrar aviso");
-      cerrar.innerHTML = "<svg viewBox='0 0 24 24' width='18' height='18' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' aria-hidden='true'><path d='M6 6l12 12M18 6 6 18'/></svg>";
+      cerrar.innerHTML = trazo("close");
       cerrar.addEventListener("click", function () { quitarAviso(); });
       nodo.appendChild(cerrar);
       zona.setAttribute("aria-live", config.tono === "error" ? "assertive" : "polite");
@@ -8696,7 +8691,7 @@
       const abrir = document.createElement(datos.enlace ? "a" : (datos.alAbrir ? "button" : "div"));
       if (abrir.tagName === "BUTTON") abrir.type = "button";
       abrir.className = "fila-abrir";
-      abrir.innerHTML = "<span class='fila-icono' aria-hidden='true'></span><span class='fila-textos'><span class='fila-nombre'></span><span class='fila-detalle'></span></span><span class='fila-lado'></span>";
+      abrir.innerHTML = "<span class='fila-icono' aria-hidden='true'></span><span class='fila-textos'><span class='fila-nombre'></span><span class='fila-detalle'></span></span><span class='fila-lado' aria-hidden='true'></span>";
       if (datos.enlace || datos.alAbrir) {
         abrir.draggable = false;
         abrir.addEventListener("click", function (event) {
@@ -8718,7 +8713,7 @@
         mas.className = "icono fila-mas";
         mas.setAttribute("aria-haspopup", "menu");
         mas.setAttribute("aria-expanded", "false");
-        mas.innerHTML = "<svg viewBox='0 0 24 24' aria-hidden='true' fill='currentColor' stroke='none'><circle cx='12' cy='5.5' r='1.7'/><circle cx='12' cy='12' r='1.7'/><circle cx='12' cy='18.5' r='1.7'/></svg>";
+        mas.innerHTML = trazo("more_vert");
         mas.addEventListener("click", function () {
           if (state.activeItemMenu && state.activeItemMenu.anchor === mas) closeItemActionMenu(true);
           else openItemActionMenu(li.datos.item, li.datos.contexto, mas);
@@ -8737,8 +8732,15 @@
       icono.style.background = datos.fondo || "";
       ponerTexto(abrir.querySelector(".fila-nombre"), datos.nombre);
       ponerTexto(abrir.querySelector(".fila-detalle"), datos.detalle || "");
-      ponerTexto(abrir.querySelector(".fila-lado"), datos.lado || "");
+      const todo = datos.cobrado === 1;
+      ponerHtml(abrir.querySelector(".fila-lado"), datos.cuenta ? trazo(todo ? "check_circle-fill" : "group") + "<span>" + datos.cuenta + "</span>" : "");
+      if (datos.paella) {
+        if (datos.peticiones) icono.dataset.avisos = datos.peticiones; else delete icono.dataset.avisos;
+        abrir.setAttribute("aria-label", datos.nombre + (datos.dicho ? ", " + datos.dicho : ""));
+        abrir.title = datos.dicho || "";
+      }
       li.classList.toggle("con-cobro", typeof datos.cobrado === "number");
+      li.classList.toggle("todo-cobrado", todo);
       li.style.setProperty("--cobrado", String(typeof datos.cobrado === "number" ? datos.cobrado : 0));
       const mas = li.querySelector(".fila-mas");
       if (mas) mas.setAttribute("aria-label", "Opciones de «" + (datos.item.name || datos.nombre) + "»");
@@ -8761,6 +8763,7 @@
       const accion = hueco.error ? { texto: "Reintentar", fn: hueco.reintentar } : hueco.accion;
       nota.innerHTML = "";
       nota.classList.toggle("es-error", !!hueco.error);
+      if (!nota.classList.contains("es-breve") && hueco.dibujo !== false && !hueco.error) nota.insertAdjacentHTML("beforeend", "<img class='vacio-dibujo' src='paella.svg' alt=''>");
       const texto = document.createElement("p");
       texto.className = "vacio-texto";
       texto.textContent = hueco.error || hueco.texto;
@@ -8793,13 +8796,13 @@
     /** What is known of a paella's money, in words. */
     function textosDeRecuento(r) {
       if (!r) return null;
-      const peticiones = r.peticiones ? cuantos(r.peticiones, "grupo por aceptar", "grupos por aceptar") : "";
-      if (!r.personas) return { detalle: peticiones || "Sin grupos todavía" };
-      const faltan = r.personas - r.pagadas;
+      const todo = r.personas > 0 && r.pagadas === r.personas;
       return {
-        detalle: r.pagadas.toLocaleString("es-ES") + " de " + r.personas.toLocaleString("es-ES") + " han pagado" + (peticiones ? ", " + peticiones : ""),
-        lado: faltan ? faltan.toLocaleString("es-ES") + " por cobrar" : (peticiones ? "" : "Cuentas cerradas"),
-        cobrado: r.pagadas / r.personas
+        cuenta: r.personas ? r.pagadas.toLocaleString("es-ES") + "/" + r.personas.toLocaleString("es-ES") : "0",
+        peticiones: r.peticiones,
+        cobrado: r.personas ? r.pagadas / r.personas : null,
+        detalle: "",
+        dicho: [!r.personas ? "nadie apuntado todavía" : (todo ? "han pagado todos, " + r.personas : r.pagadas + " de " + r.personas + " han pagado"), r.peticiones ? cuantos(r.peticiones, "grupo por aceptar", "grupos por aceptar") : ""].filter(Boolean).join(", ")
       };
     }
     function filaDeArchivo(item, contexto, cambios) {
@@ -8819,12 +8822,12 @@
     function renderPaellas() {
       const casa = document.body.dataset.homeTab;
       els.createPaellaBtn.classList.toggle("hidden", casa === "trash");
-      ponerTexto(els.createPaellaBtn, casa === "files" ? "Nueva hoja de cálculo" : "Nueva paella");
+      ponerTexto(els.createPaellaBtn.lastElementChild, casa === "files" ? "Nueva hoja de cálculo" : "Nueva paella");
       ponerTexto(document.getElementById("inicioTitulo"), casa === "files" ? state.folderStack[state.folderStack.length - 1].name : (casa === "trash" ? "" : "Tus paellas"));
       const busqueda = buscado();
       const filas = state.paellaItems.filter(function (item) { return coincide(item, busqueda); }).map(function (item) {
         const color = normalizeFolderColor(item.folderColorRgb);
-        const textos = textosDeRecuento(recuentoDePaella(item.id)) || { detalle: fechaDeArchivo(item, "Actualizada el ") };
+        const textos = textosDeRecuento(recuentoDePaella(item.id)) || { detalle: fechaDeArchivo(item) };
         return filaDeArchivo(item, "paella-root", Object.assign({ paella: true, fondo: color ? hexToRgba(color, 0.42) : "" }, textos));
       });
       pintarLista(els.paellasGrid, els.paellasEmpty, filas, {
@@ -10223,10 +10226,10 @@
               "<span class='form-question-title-preview'>" + escapeHtml(item.title || "Sección") + "</span>" +
               "<div class='form-question-actions'>" +
                 "<button class='form-icon-btn section-toggle-btn' type='button' title='" + (item.collapsed ? "Expandir" : "Minimizar") + "'>" +
-                  (item.collapsed ? "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><polyline points='6 9 12 15 18 9'/></svg>" : "<svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'><polyline points='18 15 12 9 6 15'/></svg>") +
+                  trazo(item.collapsed ? "keyboard_arrow_down" : "keyboard_arrow_up") +
                 "</button>" +
                 "<button class='form-icon-btn danger section-delete-btn' type='button' title='Eliminar sección'>" +
-                  "<svg width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg>" +
+                  trazo("delete") +
                 "</button>" +
               "</div>" +
             "</div>" +
@@ -10284,7 +10287,7 @@
             "<span class='form-question-type-badge'>" + escapeHtml(typeLabels[question.type] || question.type) + "</span>" +
             "<div class='form-question-actions'>" +
               "<button class='form-icon-btn danger question-delete-btn' type='button' title='Eliminar pregunta'>" +
-                "<svg width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'><polyline points='3 6 5 6 21 6'/><path d='M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/></svg>" +
+                trazo("delete") +
               "</button>" +
             "</div>" +
           "</div>" +
@@ -10325,7 +10328,7 @@
             row.className = "form-option-row";
             row.innerHTML =
               "<input class='search question-option-input' type='text' value='" + escapeHtml(option || "") + "'>" +
-              "<button class='form-icon-btn danger question-remove-option-btn' type='button' title='Quitar opción'><svg width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'><line x1='18' y1='6' x2='6' y2='18'/><line x1='6' y1='6' x2='18' y2='18'/></svg></button>";
+              "<button class='form-icon-btn danger question-remove-option-btn' type='button' title='Quitar opción'>" + trazo("close") + "</button>";
             const optionInput = row.querySelector(".question-option-input");
             const removeOptionBtn = row.querySelector(".question-remove-option-btn");
             optionInput.disabled = !editing;
@@ -12505,7 +12508,7 @@
     Array.prototype.forEach.call(document.querySelectorAll(".modal-card > .head > button[aria-label='Cerrar']"), function (btn) {
       if (btn.textContent.trim() !== "Cerrar") return;
       btn.classList.add("sheet-close");
-      btn.innerHTML = "<svg viewBox='0 0 24 24' width='20' height='20' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' aria-hidden='true'><path d='M6 6l12 12M18 6 6 18'/></svg>";
+      btn.innerHTML = trazo("close");
     });
     // On a phone the profile menu is a sheet over a scrim; the scrim lives in the
     // profile box so a tap on it is not also a tap on the page underneath.
@@ -12521,15 +12524,7 @@
        APKs that draw the bottom bar natively (NATIVE_NAV) get the same list in a
        {type:"nav"} message and call window.paellasNav(id) on taps. */
     const PESTANAS_FORMULARIO = { "form-main": "formViewMainBtn", "form-responses": "formViewResponsesBtn", "form-settings": "formViewSettingsBtn" };
-    const ICONOS_BARRA = {
-      groups: "<path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/><circle cx='9' cy='7' r='4'/><path d='M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8'/>",
-      entries: "<path d='M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z'/><path d='M14 6v2M14 11v2M14 16v2'/>",
-      door: "<path d='M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3'/><path d='M8 8h2.5v2.5H8zM13.5 8H16v2.5h-2.5zM8 13.5h2.5V16H8zM13.5 13.5H16V16h-2.5z'/>",
-      settings: "<path d='M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2'/><circle cx='16' cy='6' r='2'/><circle cx='10' cy='12' r='2'/><circle cx='16' cy='18' r='2'/>",
-      "form-main": "<path d='M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z'/><path d='M14 3v6h6M8 13h8M8 17h5'/>",
-      "form-responses": "<rect x='3' y='4' width='18' height='16' rx='2'/><path d='M3 10h18M9 4v16'/>",
-      "form-settings": "<path d='M9 15l6-6M10.5 6.5l1-1a4 4 0 0 1 6 6l-1 1M13.5 17.5l-1 1a4 4 0 0 1-6-6l1-1'/>"
-    };
+    const ICONOS_BARRA = { groups: "group", entries: "confirmation_number", door: "qr_code_scanner", settings: "tune", "form-main": "assignment", "form-responses": "table_chart", "form-settings": "link" };
     // The installed app only knows how to draw these.
     const ICONOS_NATIVOS = { door: "table", "form-main": "form", "form-responses": "table", "form-settings": "settings" };
     document.body.dataset.homeTab = "paellas";
@@ -12630,7 +12625,7 @@
           const boton = document.createElement("button");
           boton.type = "button";
           boton.dataset.nav = i.id;
-          boton.innerHTML = "<svg viewBox='0 0 24 24' aria-hidden='true'>" + ICONOS_BARRA[i.id] + "</svg><span></span>";
+          boton.innerHTML = trazo(ICONOS_BARRA[i.id], "sin-poner") + trazo(ICONOS_BARRA[i.id] + "-fill", "puesto") + "<span></span>";
           boton.addEventListener("click", function () { haptic("tap"); irA(i.id); });
           return boton;
         }, function (boton, i) {
@@ -12704,6 +12699,17 @@
           androidAppMessage({ type: "profile", name: els.profileName.textContent || "", email: els.profileEmail.textContent || "" });
         }, true);
       }
+      // On a phone the floating button steps aside while reading down, and comes back.
+      Array.prototype.forEach.call(document.querySelectorAll(".vista, .drive-scroll"), function (zona) {
+        let antes = 0;
+        zona.addEventListener("scroll", function () {
+          const ahora = zona.scrollTop;
+          const alFinal = ahora + zona.clientHeight >= zona.scrollHeight - 24;
+          if (Math.abs(ahora - antes) < 6 && !alFinal) return;
+          document.body.classList.toggle("bajando", ahora > antes && ahora > 24 && !alFinal);
+          antes = ahora;
+        }, { passive: true });
+      });
       syncPlaces();
     })();
     bindEntriesDesignerHandlers();

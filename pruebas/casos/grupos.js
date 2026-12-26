@@ -132,12 +132,12 @@ module.exports = (prueba) => {
   prueba("cobrar y aceptar desde la fila, y deshacerlo", async (e) => {
     const { d, p } = await listo(e);
     const fila = (n) => p.locator(".grupo:has-text('" + n + "')");
-    await fila(PAULA).locator(".grupo-cobro").click();
+    await fila(PAULA).locator("[data-hacer='cobrar']").click();
     await hasta(() => grupo(d, PAULA)["Pago - estado"] === "Pagado", "el cobro llega a la hoja");
     assert.strictEqual(await p.evaluate(() => document.body.classList.contains("group-panel-open")), false);
     await p.click(".aviso-accion:has-text('Deshacer')");
     await hasta(() => grupo(d, PAULA)["Pago - estado"] === "Pendiente de pago", "y se deshace");
-    await fila(TERESA).locator(".grupo-cobro:has-text('Aceptar')").click();
+    await fila(TERESA).getByRole("button", { name: "Aceptar" }).click();
     await hasta(() => grupo(d, TERESA)["Pago - estado"] === "Pendiente de pago", "la petición se acepta");
     await guardado(p);
     limpio(p);
