@@ -5661,6 +5661,9 @@
       document.getElementById("envioModal").classList.remove("visible");
       if (vuelta && vuelta.isConnected) vuelta.focus({ preventScroll: true });
     }
+    function envioVigente(actual) {
+      return envio === actual && state.spreadsheetId === actual.hoja && state.currentSheetTitle === actual.title && state.canEdit;
+    }
     async function enviarMarcadas() {
       if (!envio || envio.enviando) return;
       const actual = envio;
@@ -5679,37 +5682,79 @@
         nodo.textContent = mensaje;
         nodo.dataset.tone = tono || "";
       };
-      let bien = 0, mal = 0;
+      let bien = 0, mal = 0, omitidas = 0, sinAnotar = false;
+      const pendientes = [];
+      const guardar = async function () {
+        if (!pendientes.length) return;
+        try {
+          if (!await apuntarEnviadas(actual, pendientes)) sinAnotar = true;
+        } catch (err) {
+          console.warn("No se ha podido confirmar el estado de la entrada:", err);
+          sinAnotar = true;
+        }
+        pendientes.length = 0;
+      };
       try {
+        if (!envioVigente(actual)) throw errorGoogle("Vuelve a abrir la lista de entradas.", {});
         const claves = new Set(filas.map(function (f) { return f.persona.key; }));
         const gente = await emitirEntradas(Array.from(new Set(filas.map(function (f) { return f.persona.groupId; }))), function (p) { return claves.has(p.key); });
-        const design = await disenoParaEntradas();
-        const evento = effectiveTicketEventName(design);
-        const padre = await getEntradasParentFolderId();
-        if (!padre) throw errorGoogle("No se encuentra la carpeta de la paella en Drive.", {});
-        const carpeta = (await findOrCreateDriveSubfolder(padre, ENTRADAS_FOLDER_NAME)).id;
+        let design, evento, carpeta;
         for (const fila of filas) {
-          if (actual.parar || state.spreadsheetId !== actual.hoja) break;
-          const persona = gente.find(function (p) { return p.key === fila.persona.key; });
-          if (!persona || persona.email !== fila.persona.email) { mal += 1; poner(fila, "Los datos han cambiado", "error"); continue; }
-          setStatusOnElement(estado, "Enviando " + (bien + mal + 1) + " de " + filas.length + "…", "");
+          if (actual.parar || !envioVigente(actual)) break;
+          const anterior = fila.persona;
+          const emitida = gente.find(function (p) { return p.key === anterior.key; });
+          const grupo = findSheetGroupById(anterior.groupId);
+          const persona = emitida && grupo && canEmitTicketsForPaymentStatus(grupo.payment.status) &&
+            buildTicketPeopleFromGroup(grupo).find(function (p) { return p.key === anterior.key && p.code === emitida.code; });
+          if (!persona || persona.email !== anterior.email || persona.name !== anterior.name || (anterior.guardado && anterior.code !== persona.code)) {
+            mal += 1; poner(fila, "Los datos han cambiado", "error"); continue;
+          }
+          // Una marca anterior al envío de otro dispositivo no equivale a pedir un reenvío.
+          if (tieneEntrada(persona) && persona.status !== anterior.status) {
+            omitidas += 1;
+            fila.persona = persona;
+            fila.querySelector("input").checked = false;
+            poner(fila, persona.status === "HA ENTRADO" ? "Ya ha entrado" : "Ya enviada", "good");
+            continue;
+          }
+          if (!carpeta) {
+            design = await disenoParaEntradas();
+            if (actual.parar || !envioVigente(actual)) break;
+            evento = effectiveTicketEventName(design);
+            const padre = await getEntradasParentFolderId();
+            if (!padre) throw errorGoogle("No se encuentra la carpeta de la paella en Drive.", {});
+            if (actual.parar || !envioVigente(actual)) break;
+            carpeta = (await findOrCreateDriveSubfolder(padre, ENTRADAS_FOLDER_NAME)).id;
+            if (actual.parar || !envioVigente(actual)) break;
+          }
+          setStatusOnElement(estado, "Enviando " + (bien + mal + omitidas + 1) + " de " + filas.length + "…", "");
           poner(fila, "Enviando…");
+          fila.removeAttribute("title");
           try {
             await enviarEntrada(persona, design, carpeta, evento, texto);
             bien += 1;
+            if (!tieneEntrada(persona)) pendientes.push(persona);
+            fila.persona = Object.assign({}, persona, { status: persona.status === "HA ENTRADO" ? persona.status : "Enviada" });
             poner(fila, "Enviada", "good");
             fila.querySelector("input").checked = false;
-            apuntarEnviada(actual.title, persona);
+            if (pendientes.length >= 8) await guardar();
           } catch (err) {
             console.warn("No se ha enviado una entrada:", err);
             mal += 1;
-            poner(fila, err.red ? "Sin confirmar" : "No se ha enviado", "error");
+            poner(fila, err.sinRed ? "Sin confirmar" : "No se ha enviado", "error");
             fila.title = messageFromError(err, "");
-            if (err.sesion || err.status === 429 || (err.status === 403 && /limit/i.test(err.message))) { setStatusOnElement(estado, messageFromError(err, ""), "error"); break; }
+            if (err.sesion || err.status === 429 || (err.status === 403 && /limit/i.test(err.message))) break;
           }
         }
-        const quedan = filas.length - bien - mal;
-        setStatusOnElement(estado, (bien ? cuantos(bien, "entrada enviada", "entradas enviadas") + "." : "") + (mal ? " " + cuantos(mal, "no ha salido", "no han salido") + ". Puedes volver a intentarlo." : "") + (quedan ? " " + cuantos(quedan, "queda", "quedan") + " por enviar." : ""), mal || quedan ? "error" : "good");
+        await guardar();
+        const quedan = filas.length - bien - mal - omitidas;
+        const resumen = [];
+        if (bien) resumen.push(cuantos(bien, "entrada enviada", "entradas enviadas") + ".");
+        if (omitidas) resumen.push(cuantos(omitidas, "ya tenía entrada", "ya tenían entrada") + ".");
+        if (mal) resumen.push(cuantos(mal, "no ha salido", "no han salido") + ". Puedes volver a intentarlo.");
+        if (quedan) resumen.push(cuantos(quedan, "queda", "quedan") + " por enviar.");
+        if (sinAnotar) resumen.push("Revisa el estado en la hoja. No se pudo confirmar.");
+        setStatusOnElement(estado, resumen.join(" "), mal || quedan || sinAnotar ? "error" : "good");
         actual.hecho = true;
       } catch (err) {
         console.warn(err);
@@ -5722,11 +5767,38 @@
         refreshGroupsScreen();
       }
     }
-    function apuntarEnviada(title, persona) {
-      const group = findSheetGroupById(persona.groupId);
-      const ahora = group && buildTicketPeopleFromGroup(group).find(function (p) { return p.code === persona.code; });
-      if (!ahora || ahora.status === "HA ENTRADO" || !(ahora.statusCol >= 0)) return;
-      applySheetGroupCellDraft(title, ahora.sheetRow, ahora.statusCol, "Enviada", { delay: 600, skipHistory: true });
+    // La puerta puede registrar un acceso mientras Drive reparte los PDF. Agrupar los
+    // envíos evita un guardado por correo y permite comprobar la hoja antes de anotar.
+    function apuntarEnviadas(actual, personas) {
+      return enTurno(async function () {
+        for (let intento = 0; ; intento += 1) {
+          if (!envioVigente(actual)) return false;
+          const rows = await fetchSheetRowsByTitle(actual.title);
+          if (!envioVigente(actual)) return false;
+          const modelo = buildPaellaGroupsFromSheetRows(rows, actual.title);
+          const ahora = modelo.groups.flatMap(function (g) { return buildTicketPeopleFromGroup(g); });
+          const celdas = [];
+          let completo = true;
+          for (const persona of personas) {
+            const misma = ahora.filter(function (p) { return p.code === persona.code; });
+            const p = misma[0];
+            if (misma.length !== 1 || p.email !== persona.email || p.name !== persona.name || !(p.statusCol >= 0)) { completo = false; continue; }
+            if (!tieneEntrada(p)) celdas.push({ row: p.sheetRow, col: p.statusCol, value: "Enviada" });
+          }
+          if (celdas.length) {
+            try {
+              await escribirLector({ id: actual.hoja, title: actual.title }, celdas);
+            } catch (err) {
+              // Tras un corte se comprueba lo que llegó. Nunca se repite el correo.
+              if (!intento && esFalloPasajero(err)) continue;
+              throw err;
+            }
+            celdas.forEach(function (c) { rows[c.row][c.col] = c.value; });
+          }
+          if (envioVigente(actual)) announceSheetChanges(actual.title, adoptSheetRows(actual.title, rows));
+          return completo;
+        }
+      });
     }
     /* ─── ENTRADAS: WHO HAS IT AND WHO DOES NOT ───────────────────────── */
     function gruposConEntradas() {
