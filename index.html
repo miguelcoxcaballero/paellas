@@ -1123,8 +1123,9 @@
     .sheet-entries-color-wrap input[type="color"] {
       appearance: none;
       -webkit-appearance: none;
-      width: 36px;
-      height: 32px;
+      width: 44px;
+      height: 44px;
+      flex: none;
       border: 1px solid rgba(0,0,0,0.12);
       border-radius: 6px;
       background: transparent;
@@ -1133,11 +1134,12 @@
     }
     .sheet-entries-color-wrap input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
     .sheet-entries-color-wrap input[type="color"]::-webkit-color-swatch { border: none; border-radius: 4px; }
-    .sheet-entries-color-text {
+    .sheet-entries-field input.sheet-entries-color-text {
       flex: 1;
       min-width: 0;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px;
+      font-size: 14px;
+      padding-inline: 8px;
       text-transform: uppercase;
     }
     .sheet-entries-logos-grid {
@@ -1153,206 +1155,49 @@
     .sheet-entries-logo-drop {
       position: relative;
       height: 80px;
-      border: 1.5px dashed rgba(0,0,0,0.18);
-      border-radius: 10px;
-      background: #fafafa;
       cursor: pointer;
       overflow: hidden;
-      transition: border-color .15s, background .15s;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: grid;
+      place-items: center;
+      color: var(--m-muted);
+      font: inherit;
     }
-    .sheet-entries-logo-drop:hover,
-    .sheet-entries-logo-drop.drag-over {
-      border-color: var(--accent, #b95a00);
-      background: rgba(185,90,0,0.04);
-    }
-    .sheet-entries-logo-thumb {
-      position: absolute;
-      inset: 6px;
-      background: center/contain no-repeat;
-    }
-    .sheet-entries-logo-thumb:not(:empty) ~ .sheet-entries-logo-drop-hint { display: none; }
-    .sheet-entries-logo-drop-hint {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      font-size: 10px;
-      color: rgba(0,0,0,0.45);
-      text-align: center;
-      line-height: 1.4;
-      padding: 4px;
-      pointer-events: none;
-    }
-    .sheet-entries-logo-drop-hint svg {
-      opacity: 0.45;
-    }
-    .sheet-entries-logo-pick-btn {
-      pointer-events: all;
-      border: none;
-      background: none;
-      padding: 0;
-      color: var(--accent, #b95a00);
-      font-size: 10px;
-      font-weight: 600;
-      cursor: pointer;
-      text-decoration: underline;
-    }
-    .sheet-entries-logo-pick-btn:hover { opacity: 0.8; }
-    .sheet-entries-logo-slot-foot {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 10px;
-      color: rgba(0,0,0,0.5);
-      padding: 0 2px;
-    }
-    .sheet-entries-logo-clear {
-      border: none;
-      background: none;
-      padding: 0 2px;
-      cursor: pointer;
-      font-size: 14px;
-      color: rgba(0,0,0,0.4);
-      line-height: 1;
-    }
-    .sheet-entries-logo-clear:hover { color: #c00; }
-    .ticket-preview-logos {
-      display: flex;
-      align-items: center;
-      gap: 3px;
-      flex-shrink: 0;
-    }
-    .ticket-preview-logo-img {
-      max-width: 22px;
-      max-height: 22px;
-      width: auto;
-      height: auto;
-      object-fit: contain;
-      border-radius: 2px;
-    }
+    .sheet-entries-logo-drop:enabled:hover,
+    .sheet-entries-logo-drop.drag-over { border-color: currentColor !important; }
+    .sheet-entries-logo-thumb { position: absolute; inset: 8px; background: center/contain no-repeat; }
+    .sheet-entries-logo-drop-hint { display: grid; place-items: center; gap: 4px; font-size: 13px; }
+    .sheet-entries-logo-slot-foot { display: flex; justify-content: flex-end; }
+    .sheet-entries-logo-clear { color: var(--m-muted); border: none; background: none; font: inherit; font-size: 14px; cursor: pointer; min-height: 44px; }
+    .sheet-entries-logo-clear:hover { text-decoration: underline; }
+    .diseno.solo-lectura .sheet-entries-field,
+    .diseno.solo-lectura .sheet-entries-field-row,
+    .diseno.solo-lectura #entriesDesignResetBtn { display: none; }
+    .diseno.solo-lectura .sheet-entries-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .diseno.solo-lectura .sheet-entries-preview-wrap { position: static; order: -1; }
+    .diseno.solo-lectura .sheet-entries-actions { justify-content: center; }
     .sheet-entries-actions {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 8px 12px;
       padding-top: 6px;
-      border-top: 1px solid rgba(0,0,0,0.06);
     }
-    .sheet-entries-save-status {
-      font-size: 12px;
-      color: rgba(0,0,0,0.5);
-    }
-    .sheet-entries-save-status.is-good { color: #2f7a39; }
-    .sheet-entries-preview-wrap {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      position: sticky;
-      top: 16px;
-    }
-    .sheet-entries-preview {
-      display: flex;
-      justify-content: center;
-    }
+    .sheet-entries-actions .btn.small { min-height: 44px; }
+    .sheet-entries-save-status { font-size: 14px; color: var(--m-muted); overflow-wrap: anywhere; }
+    .sheet-entries-save-status:empty { display: none; }
+    .sheet-entries-save-status.is-good { color: #236733; }
+    .sheet-entries-preview-wrap { display: grid; justify-items: center; }
+    .sheet-entries-preview { width: min(100%, 360px); }
     .ticket-preview {
+      display: block;
       width: 100%;
-      max-width: 320px;
       aspect-ratio: 105 / 148;
-      background: #fff;
-      border-radius: 8px;
-      box-shadow: 0 4px 18px rgba(0,0,0,0.12);
-      overflow: hidden;
-      display: grid;
-      grid-template-rows: auto 1fr auto;
+      background: white;
       font-family: Helvetica, Arial, sans-serif;
     }
-    .ticket-preview-header {
-      background: #b95a00;
-      color: #fff;
-      padding: 10px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      min-height: 56px;
-    }
-    .ticket-preview-header-text {
-      min-width: 0;
-      flex: 1;
-    }
-    .ticket-preview-event {
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 0.01em;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .ticket-preview-sub {
-      font-size: 10px;
-      opacity: 0.85;
-      margin-top: 2px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .ticket-preview-qr-img {
-      display: block;
-      border-radius: 2px;
-    }
-    .ticket-preview-body {
-      padding: 10px 12px;
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 8px 10px;
-      align-content: start;
-      color: #222;
-    }
-    .ticket-preview-name {
-      grid-column: 1 / 2;
-      font-size: 16px;
-      font-weight: 700;
-    }
-    .ticket-preview-qr {
-      grid-column: 2 / 3;
-      grid-row: 1 / 3;
-      align-self: start;
-    }
-    .ticket-preview-fields {
-      grid-column: 1 / 3;
-      margin: 4px 0 0;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .ticket-preview-fields > div {
-      display: flex;
-      flex-direction: column;
-      gap: 1px;
-    }
-    .ticket-preview-fields dt {
-      font-size: 8px;
-      color: rgba(0,0,0,0.5);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      font-weight: 600;
-    }
-    .ticket-preview-fields dd {
-      margin: 0;
-      font-size: 11px;
-      font-weight: 700;
-      color: #1a1a1a;
-    }
-    .ticket-preview-footer {
-      padding: 8px 12px 10px;
-      border-top: 1px solid rgba(0,0,0,0.08);
-      font-size: 9px;
-      color: rgba(0,0,0,0.5);
-      text-align: left;
+    @media (max-width: 760px) {
+      .diseno:not(.solo-lectura) .sheet-entries-preview { width: min(100%, clamp(180px, 30svh, 300px)); }
+      .sheet-entries-actions .btn { flex: 1 1 auto; }
     }
     .sheet-group-field {
       display: grid;
@@ -1790,79 +1635,66 @@
             <div class="sheet-entries-form">
               <label class="sheet-entries-field">
                 <span>Nombre del evento</span>
-                <input id="entriesDesignEventName" class="search" type="text" placeholder="Usa el título del documento" maxlength="60">
+                <input id="entriesDesignEventName" class="search" type="text" placeholder="Nombre de la paella" maxlength="60">
               </label>
               <label class="sheet-entries-field">
                 <span>Subtítulo (opcional)</span>
-                <input id="entriesDesignSubtitle" class="search" type="text" placeholder="Ej: Fiestas 2026" maxlength="60">
+                <input id="entriesDesignSubtitle" class="search" type="text" placeholder="Grupo y participante" maxlength="60">
               </label>
               <div class="sheet-entries-field-row">
-                <label class="sheet-entries-field sheet-entries-field-color">
-                  <span>Color de cabecera</span>
+                <div class="sheet-entries-field">
+                  <span>Fondo de cabecera</span>
                   <div class="sheet-entries-color-wrap">
-                    <input id="entriesDesignHeaderColor" type="color" value="#b95a00">
-                    <input id="entriesDesignHeaderColorText" class="search sheet-entries-color-text" type="text" value="#b95a00" maxlength="7">
+                    <input id="entriesDesignHeaderColor" aria-label="Fondo de cabecera" type="color" value="#b95a00">
+                    <input id="entriesDesignHeaderColorText" aria-label="Fondo de cabecera en hexadecimal" class="search sheet-entries-color-text" type="text" value="#b95a00" maxlength="7" spellcheck="false">
                   </div>
-                </label>
-                <label class="sheet-entries-field sheet-entries-field-color">
-                  <span>Color de texto cabecera</span>
+                </div>
+                <div class="sheet-entries-field">
+                  <span>Texto de cabecera</span>
                   <div class="sheet-entries-color-wrap">
-                    <input id="entriesDesignHeaderTextColor" type="color" value="#ffffff">
-                    <input id="entriesDesignHeaderTextColorText" class="search sheet-entries-color-text" type="text" value="#ffffff" maxlength="7">
+                    <input id="entriesDesignHeaderTextColor" aria-label="Texto de cabecera" type="color" value="#ffffff">
+                    <input id="entriesDesignHeaderTextColorText" aria-label="Texto de cabecera en hexadecimal" class="search sheet-entries-color-text" type="text" value="#ffffff" maxlength="7" spellcheck="false">
                   </div>
-                </label>
+                </div>
               </div>
               <label class="sheet-entries-field">
                 <span>Texto del pie</span>
-                <input id="entriesDesignFooterText" class="search" type="text" value="CÓDIGO INTRANSFERIBLE Y DE UN SOLO USO" maxlength="80">
+                <input id="entriesDesignFooterText" class="search" type="text" placeholder="Código intransferible y de un solo uso" maxlength="80">
               </label>
               <div class="sheet-entries-field">
-                <span>Logos (hasta 3)</span>
+                <span>Logos</span>
                 <div class="sheet-entries-logos-grid">
                   <div class="sheet-entries-logo-slot" id="entriesLogoSlot0" data-slot="0">
-                    <div class="sheet-entries-logo-drop" id="entriesLogoDrop0" data-slot="0">
-                      <div class="sheet-entries-logo-thumb" id="entriesLogoThumb0"></div>
-                      <div class="sheet-entries-logo-drop-hint" id="entriesLogoHint0">
-                        <span data-ic="upload"></span>
-                        <span>Arrastra o<br><button type="button" class="sheet-entries-logo-pick-btn" data-slot="0">selecciona</button></span>
-                      </div>
-                    </div>
+                    <button class="sheet-entries-logo-drop" id="entriesLogoDrop0" type="button" aria-label="Elegir logo 1">
+                      <span class="sheet-entries-logo-thumb" id="entriesLogoThumb0"></span>
+                      <span class="sheet-entries-logo-drop-hint" id="entriesLogoHint0"><span data-ic="upload"></span>Logo 1</span>
+                    </button>
                     <div class="sheet-entries-logo-slot-foot">
-                      <span>Logo 1</span>
-                      <button type="button" class="sheet-entries-logo-clear hidden" id="entriesLogoClear0" data-slot="0" title="Quitar logo">×</button>
+                      <button type="button" class="sheet-entries-logo-clear hidden" id="entriesLogoClear0" aria-label="Quitar logo 1">Quitar</button>
                     </div>
                     <input type="file" hidden accept="image/png,image/jpeg,image/jpg,image/webp" id="entriesLogoInput0" data-slot="0">
                   </div>
                   <div class="sheet-entries-logo-slot" id="entriesLogoSlot1" data-slot="1">
-                    <div class="sheet-entries-logo-drop" id="entriesLogoDrop1" data-slot="1">
-                      <div class="sheet-entries-logo-thumb" id="entriesLogoThumb1"></div>
-                      <div class="sheet-entries-logo-drop-hint" id="entriesLogoHint1">
-                        <span data-ic="upload"></span>
-                        <span>Arrastra o<br><button type="button" class="sheet-entries-logo-pick-btn" data-slot="1">selecciona</button></span>
-                      </div>
-                    </div>
+                    <button class="sheet-entries-logo-drop" id="entriesLogoDrop1" type="button" aria-label="Elegir logo 2">
+                      <span class="sheet-entries-logo-thumb" id="entriesLogoThumb1"></span>
+                      <span class="sheet-entries-logo-drop-hint" id="entriesLogoHint1"><span data-ic="upload"></span>Logo 2</span>
+                    </button>
                     <div class="sheet-entries-logo-slot-foot">
-                      <span>Logo 2</span>
-                      <button type="button" class="sheet-entries-logo-clear hidden" id="entriesLogoClear1" data-slot="1" title="Quitar logo">×</button>
+                      <button type="button" class="sheet-entries-logo-clear hidden" id="entriesLogoClear1" aria-label="Quitar logo 2">Quitar</button>
                     </div>
                     <input type="file" hidden accept="image/png,image/jpeg,image/jpg,image/webp" id="entriesLogoInput1" data-slot="1">
                   </div>
                   <div class="sheet-entries-logo-slot" id="entriesLogoSlot2" data-slot="2">
-                    <div class="sheet-entries-logo-drop" id="entriesLogoDrop2" data-slot="2">
-                      <div class="sheet-entries-logo-thumb" id="entriesLogoThumb2"></div>
-                      <div class="sheet-entries-logo-drop-hint" id="entriesLogoHint2">
-                        <span data-ic="upload"></span>
-                        <span>Arrastra o<br><button type="button" class="sheet-entries-logo-pick-btn" data-slot="2">selecciona</button></span>
-                      </div>
-                    </div>
+                    <button class="sheet-entries-logo-drop" id="entriesLogoDrop2" type="button" aria-label="Elegir logo 3">
+                      <span class="sheet-entries-logo-thumb" id="entriesLogoThumb2"></span>
+                      <span class="sheet-entries-logo-drop-hint" id="entriesLogoHint2"><span data-ic="upload"></span>Logo 3</span>
+                    </button>
                     <div class="sheet-entries-logo-slot-foot">
-                      <span>Logo 3</span>
-                      <button type="button" class="sheet-entries-logo-clear hidden" id="entriesLogoClear2" data-slot="2" title="Quitar logo">×</button>
+                      <button type="button" class="sheet-entries-logo-clear hidden" id="entriesLogoClear2" aria-label="Quitar logo 3">Quitar</button>
                     </div>
                     <input type="file" hidden accept="image/png,image/jpeg,image/jpg,image/webp" id="entriesLogoInput2" data-slot="2">
                   </div>
                 </div>
-                <div class="sheet-entries-help sheet-entries-help-small">PNG con fondo transparente preferentemente. Se muestran en la esquina derecha de la cabecera.</div>
               </div>
               <div class="sheet-entries-actions">
                 <button id="entriesDesignResetBtn" class="btn small" type="button">Restablecer</button>
@@ -1873,27 +1705,7 @@
             </div>
             <div class="sheet-entries-preview-wrap">
               <div id="entriesDesignPreview" class="sheet-entries-preview">
-                <div class="ticket-preview">
-                  <div id="entriesPreviewHeader" class="ticket-preview-header">
-                    <div class="ticket-preview-header-text">
-                      <div id="entriesPreviewEventName" class="ticket-preview-event">ENTRADA OFICIAL</div>
-                      <div id="entriesPreviewSubtitle" class="ticket-preview-sub">Grupo: Ejemplo - Responsable</div>
-                    </div>
-                    <div id="entriesPreviewLogos" class="ticket-preview-logos"></div>
-                  </div>
-                  <div class="ticket-preview-body">
-                    <div class="ticket-preview-name">Nombre Apellidos</div>
-                    <div class="ticket-preview-qr" aria-hidden="true">
-                      <img id="entriesPreviewQrImg" class="ticket-preview-qr-img" alt="QR" width="90" height="90">
-                    </div>
-                    <dl class="ticket-preview-fields">
-                      <div><dt>DNI</dt><dd>00000000A</dd></div>
-                      <div><dt>EMAIL</dt><dd>ejemplo@correo.com</dd></div>
-                      <div><dt>TELÉFONO</dt><dd>600 000 000</dd></div>
-                    </dl>
-                  </div>
-                  <div id="entriesPreviewFooter" class="ticket-preview-footer">CÓDIGO INTRANSFERIBLE Y DE UN SOLO USO</div>
-                </div>
+                <div class="ticket-preview" aria-hidden="true"></div>
               </div>
             </div>
           </div>
@@ -2436,6 +2248,7 @@
       addSheetTabBtn: document.getElementById("addSheetTabBtn"),
       viewTabs: document.getElementById("viewTabs"),
       sheetEntriesView: document.getElementById("sheetEntriesView"),
+      entriesDesignerView: document.getElementById("disenoView"),
       entriesDesignEventName: document.getElementById("entriesDesignEventName"),
       entriesDesignSubtitle: document.getElementById("entriesDesignSubtitle"),
       entriesDesignHeaderColor: document.getElementById("entriesDesignHeaderColor"),
@@ -2446,12 +2259,7 @@
       entriesDesignResetBtn: document.getElementById("entriesDesignResetBtn"),
       entriesDesignSaveStatus: document.getElementById("entriesDesignSaveStatus"),
       entriesDesignRetryBtn: document.getElementById("entriesDesignRetryBtn"),
-      entriesPreviewHeader: document.getElementById("entriesPreviewHeader"),
-      entriesPreviewEventName: document.getElementById("entriesPreviewEventName"),
-      entriesPreviewSubtitle: document.getElementById("entriesPreviewSubtitle"),
-      entriesPreviewLogos: document.getElementById("entriesPreviewLogos"),
-      entriesPreviewQrImg: document.getElementById("entriesPreviewQrImg"),
-      entriesPreviewFooter: document.getElementById("entriesPreviewFooter"),
+      entriesDesignPreview: document.getElementById("entriesDesignPreview"),
       formToolbar: document.getElementById("formToolbar"),
       formToolbarMeta: document.getElementById("formToolbarMeta"),
       formTemplateSelect: document.getElementById("formTemplateSelect"),
@@ -5175,36 +4983,22 @@
       const sesion = state.ticketDesignSession;
       return !!(sesion && isTicketDesignSessionOpen(sesion) && (sesion.guardado || Object.keys(sesion.cambios).length));
     }
-    function generatePreviewQr() {
-      if (!els.entriesPreviewQrImg) return;
-      loadLocalLibrary("qrcode.js", "qrcode").then(function () {
-        els.entriesPreviewQrImg.src = createQrDataUrl("ENTRADA-DE-MUESTRA");
-      }).catch(function () { /* the preview works without the sample QR */ });
+    // La muestra del editor y el PDF de prueba usan los mismos datos, medidas y saltos de línea.
+    function sampleTicket(design, preview) {
+      const example = {
+        name: "Nombre Apellidos", role: "responsable", number: "01", groupTitle: "Grupo de prueba",
+        dni: "00000000A", email: "ejemplo@example.com", phone: "600 000 000",
+        info: "Entrada normal", sheetRow: 1, code: "PREVIEW-SAMPLE"
+      };
+      return renderTicketPdfBlob([example], {
+        spreadsheetId: "preview", sheetTitle: "Hoja1", eventName: effectiveTicketEventName(design),
+        design: design, preview: preview
+      });
     }
+    let previewFrame, previewId = 0;
     function updateEntriesDesignPreview() {
       const d = currentTicketDesign();
-      if (!els.entriesPreviewHeader) return;
-      els.entriesPreviewHeader.style.background = d.headerColor;
-      els.entriesPreviewHeader.style.color = d.headerTextColor;
-      if (els.entriesPreviewEventName) {
-        els.entriesPreviewEventName.textContent = effectiveTicketEventName(d);
-      }
-      if (els.entriesPreviewSubtitle) {
-        els.entriesPreviewSubtitle.textContent = d.subtitle ? d.subtitle : "Grupo: Ejemplo - Responsable";
-        els.entriesPreviewSubtitle.style.opacity = "0.88";
-      }
-      if (els.entriesPreviewLogos) {
-        els.entriesPreviewLogos.innerHTML = "";
-        (d.logos || []).forEach(function (url) {
-          if (!url) return;
-          const img = document.createElement("img");
-          img.className = "ticket-preview-logo-img";
-          img.src = url;
-          img.alt = "logo";
-          els.entriesPreviewLogos.appendChild(img);
-        });
-      }
-      const view = els.sheetEntriesView;
+      const view = els.entriesDesignerView;
       if (view) {
         [0, 1, 2].forEach(function (i) {
           const thumb = view.querySelector("#entriesLogoThumb" + i);
@@ -5213,17 +5007,39 @@
           const url = d.logos && d.logos[i];
           if (thumb) thumb.style.backgroundImage = url ? "url('" + url + "')" : "";
           if (hint) hint.style.display = url ? "none" : "";
+          view.querySelector("#entriesLogoDrop" + i).setAttribute("aria-label", (url ? "Cambiar logo " : "Elegir logo ") + (i + 1));
           if (clearBtn) clearBtn.classList.toggle("hidden", !url);
         });
       }
-      if (els.entriesPreviewFooter) {
-        els.entriesPreviewFooter.textContent = d.footerText || DEFAULT_TICKET_DESIGN.footerText;
+      const panel = els.entriesDesignPreview;
+      if (!panel || state.spreadsheetViewMode !== "design") return;
+      const sesion = ticketDesignSession();
+      if (!sesion.previewKey) sesion.previewKey = Symbol();
+      if (panel.ticketPreviewKey !== sesion.previewKey) {
+        const placeholder = document.createElement("div");
+        placeholder.className = "ticket-preview";
+        panel.replaceChildren(placeholder);
+        panel.ticketPreviewKey = sesion.previewKey;
       }
-      generatePreviewQr();
+      const id = ++previewId;
+      const vigente = () => id === previewId && isTicketDesignSessionOpen(sesion) && state.spreadsheetViewMode === "design";
+      cancelAnimationFrame(previewFrame);
+      previewFrame = requestAnimationFrame(async function () {
+        if (!vigente()) return;
+        try {
+          const svg = await sampleTicket(Object.assign({}, d), true);
+          if (vigente()) panel.replaceChildren(svg);
+        } catch {
+          if (vigente()) panel.textContent = "Vista previa no disponible";
+        }
+      });
     }
     function fillEntriesDesignInputs() {
       const d = currentTicketDesign();
-      if (els.entriesDesignEventName) els.entriesDesignEventName.value = d.eventName || "";
+      if (els.entriesDesignEventName) {
+        els.entriesDesignEventName.placeholder = effectiveTicketEventName({});
+        els.entriesDesignEventName.value = d.eventName || "";
+      }
       if (els.entriesDesignSubtitle) els.entriesDesignSubtitle.value = d.subtitle || "";
       if (els.entriesDesignHeaderColor) els.entriesDesignHeaderColor.value = d.headerColor;
       if (els.entriesDesignHeaderColorText) els.entriesDesignHeaderColorText.value = d.headerColor;
@@ -5274,26 +5090,42 @@
       });
     }
     function handleEntriesLogoFile(file, slotIndex) {
-      if (!file) return;
+      if (!file || !state.canEdit) return;
+      const sesion = ticketDesignSession();
       const reader = new FileReader();
+      // Una foto puede terminar de procesarse tras cambiar de paella, quitarla o elegir otra.
+      const pendientes = sesion.lecturasLogo || (sesion.lecturasLogo = []);
+      const turno = Symbol();
+      pendientes[slotIndex] = turno;
+      const vigente = () => isTicketDesignSessionOpen(sesion) && state.canEdit &&
+        sesion.lecturasLogo[slotIndex] === turno;
       reader.onload = function () {
         const raw = reader.result;
-        if (typeof raw !== "string") return;
+        if (!vigente() || typeof raw !== "string") return;
         resizeLogoImage(raw, 400).then(function (resized) {
+          if (!vigente()) return;
           const d = currentTicketDesign();
           const logos = (d.logos || ["", "", ""]).slice();
           logos[slotIndex] = resized;
           commitTicketDesignField({ logos: logos });
         }).catch(function (err) {
-          console.warn(err);
-          showEntriesDesignSaveStatus("No se pudo cargar la imagen");
-        });
+          if (vigente()) showEntriesDesignSaveStatus("No se pudo cargar la imagen");
+        }).finally(function () { if (vigente()) pendientes[slotIndex] = null; });
       };
-      reader.onerror = function () { showEntriesDesignSaveStatus("No se pudo leer el archivo"); };
+      reader.onerror = function () {
+        if (!vigente()) return;
+        pendientes[slotIndex] = null;
+        showEntriesDesignSaveStatus("No se pudo leer el archivo");
+      };
       reader.readAsDataURL(file);
     }
     function renderEntriesDesignerView() {
       const sesion = ticketDesignSession();
+      if (els.entriesDesignerView) {
+        els.entriesDesignerView.querySelectorAll("input, .sheet-entries-logo-slot button, #entriesDesignResetBtn")
+          .forEach(function (control) { control.disabled = !state.canEdit; });
+        els.entriesDesignerView.classList.toggle("solo-lectura", !state.canEdit);
+      }
       if (!Object.keys(sesion.cambios).length && !sesion.enviando) state.ticketDesign = loadTicketDesignFromStorage();
       fillEntriesDesignInputs();
       updateEntriesDesignPreview();
@@ -5308,7 +5140,7 @@
       });
     }
     function bindEntriesDesignerHandlers() {
-      if (!els.sheetEntriesView) return;
+      if (!els.entriesDesignerView) return;
       function onTextCommit(field, source) {
         if (!source) return;
         source.addEventListener("input", function () {
@@ -5337,22 +5169,14 @@
       bindColorPair("headerColor", els.entriesDesignHeaderColor, els.entriesDesignHeaderColorText);
       bindColorPair("headerTextColor", els.entriesDesignHeaderTextColor, els.entriesDesignHeaderTextColorText);
       [0, 1, 2].forEach(function (i) {
-        const dropZone = els.sheetEntriesView.querySelector("#entriesLogoDrop" + i);
-        const fileInput = els.sheetEntriesView.querySelector("#entriesLogoInput" + i);
-        const clearBtn = els.sheetEntriesView.querySelector("#entriesLogoClear" + i);
-        const pickBtn = els.sheetEntriesView.querySelector(".sheet-entries-logo-pick-btn[data-slot='" + i + "']");
+        const dropZone = els.entriesDesignerView.querySelector("#entriesLogoDrop" + i);
+        const fileInput = els.entriesDesignerView.querySelector("#entriesLogoInput" + i);
+        const clearBtn = els.entriesDesignerView.querySelector("#entriesLogoClear" + i);
         if (dropZone && fileInput) {
-          dropZone.addEventListener("click", function (e) {
-            if (e.target === pickBtn || (pickBtn && pickBtn.contains(e.target))) return;
-            fileInput.click();
-          });
-          pickBtn && pickBtn.addEventListener("click", function (e) {
-            e.stopPropagation();
-            fileInput.click();
-          });
+          dropZone.addEventListener("click", function () { if (state.canEdit) fileInput.click(); });
           dropZone.addEventListener("dragover", function (e) {
             e.preventDefault();
-            dropZone.classList.add("drag-over");
+            if (state.canEdit) dropZone.classList.add("drag-over");
           });
           dropZone.addEventListener("dragleave", function () {
             dropZone.classList.remove("drag-over");
@@ -5372,6 +5196,8 @@
         if (clearBtn) {
           clearBtn.addEventListener("click", function (e) {
             e.stopPropagation();
+            const sesion = ticketDesignSession();
+            if (sesion.lecturasLogo) sesion.lecturasLogo[i] = null;
             const d = currentTicketDesign();
             const logos = (d.logos || ["", "", ""]).slice();
             logos[i] = "";
@@ -5381,34 +5207,17 @@
       });
       if (els.entriesDesignResetBtn) {
         els.entriesDesignResetBtn.addEventListener("click", function () {
+          ticketDesignSession().lecturasLogo = [];
           commitTicketDesignField(Object.assign({}, DEFAULT_TICKET_DESIGN, { logos: ["", "", ""] }));
           fillEntriesDesignInputs();
         });
       }
-      const testBtn = els.sheetEntriesView.querySelector("#entriesDesignTestBtn");
+      const testBtn = els.entriesDesignerView.querySelector("#entriesDesignTestBtn");
       if (testBtn) {
         testBtn.addEventListener("click", function () {
-          const design = currentTicketDesign();
-          const samplePeople = [{
-            name: "Nombre Apellidos",
-            role: "responsable",
-            number: "01",
-            groupTitle: "Grupo de prueba",
-            dni: "00000000A",
-            email: "ejemplo@correo.com",
-            phone: "600 000 000",
-            info: "Entrada normal",
-            sheetRow: 1,
-            code: "PREVIEW-SAMPLE"
-          }];
           testBtn.disabled = true;
           testBtn.textContent = "Generando…";
-          renderTicketPdfBlob(samplePeople, {
-            spreadsheetId: "preview",
-            sheetTitle: "Hoja1",
-            eventName: effectiveTicketEventName(design),
-            design: design
-          }).then(function (blob) {
+          sampleTicket(Object.assign({}, currentTicketDesign()), false).then(function (blob) {
             downloadBlob(blob, "entrada-prueba.pdf");
           }).catch(function (err) {
             showEntriesDesignSaveStatus(messageFromError(err, "Error al generar la entrada"));
@@ -5420,9 +5229,9 @@
       }
     }
     function renderTicketPdfBlob(ticketPeople, options) {
-      return loadTicketLibraries().then(function () { return drawTicketPdfBlob(ticketPeople, options); });
+      return loadTicketLibraries().then(function () { return drawTicketPages(ticketPeople, options); });
     }
-    function drawTicketPdfBlob(ticketPeople, options) {
+    function drawTicketPages(ticketPeople, options) {
       const config = options || {};
       const jsPDF = window.jspdf && window.jspdf.jsPDF;
       if (!jsPDF) return Promise.reject(new Error("No se ha cargado el generador de PDF."));
@@ -5460,6 +5269,24 @@
         const logoGroupX = activeLogos.length ? (HEADER_RIGHT - totalLogoW) : HEADER_RIGHT;
         const titleMaxWidth = logoGroupX - TEXT_LEFT - (activeLogos.length ? 3 : 0);
         const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: [105, 148], compress: true, putOnlyUsedFonts: true });
+        // Solo la salida cambia. El SVG conserva el milímetro del PDF como unidad.
+        const svg = config.preview ? document.createElementNS("http://www.w3.org/2000/svg", "svg") : null;
+        function shape(tag, attrs, value) {
+          const node = document.createElementNS(svg.namespaceURI, tag);
+          for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+          if (value) node.textContent = value;
+          svg.appendChild(node);
+        }
+        if (svg) {
+          svg.setAttribute("class", "ticket-preview");
+          svg.setAttribute("viewBox", "0 0 105 148");
+          svg.setAttribute("role", "img");
+          svg.setAttribute("aria-label", ["Vista previa", config.eventName, subtitleOverride, footerText].filter(Boolean).join(". "));
+        }
+        function picture(url, x, y, width, height) {
+          if (svg) shape("image", { href: url, x, y, width, height });
+          else doc.addImage(url, url.startsWith("data:image/jpeg") ? "JPEG" : "PNG", x, y, width, height, undefined, "FAST");
+        }
         // Medir con la misma fuente y el mismo interlineado que se usan en el PDF.
         function block(text, width, weight, size, minimum, rows) {
           const value = String(text).replace(/\s+/g, " ").trim();
@@ -5477,7 +5304,13 @@
         function printBlock(part, x, top) {
           doc.setFont("helvetica", part.weight);
           doc.setFontSize(part.size);
-          doc.text(part.lines, x, top + part.baseline, { lineHeightFactor: 1.15 });
+          if (svg) {
+            const size = part.size * 25.4 / 72;
+            part.lines.forEach((s, i) => shape("text", {
+              x, y: top + part.baseline + size * i * 1.15, fill: doc.getTextColor(),
+              "font-size": size, "font-weight": part.weight
+            }, s));
+          } else doc.text(part.lines, x, top + part.baseline, { lineHeightFactor: 1.15 });
         }
         const title = block(config.eventName || "ENTRADA OFICIAL", titleMaxWidth, "bold", 14, 10.5, 3);
         const topHeight = Math.max(title.height, ...slotWidths.map(slot => slot.h));
@@ -5495,7 +5328,8 @@
           const headerHeight = Math.max(26, topHeight + caption.height + 9);
           const top = (headerHeight - topHeight - caption.height - 2) / 2;
           doc.setFillColor(headerRgb.r, headerRgb.g, headerRgb.b);
-          doc.rect(0, 0, 105, headerHeight, "F");
+          if (svg) shape("rect", { width: 105, height: headerHeight, fill: doc.getFillColor() });
+          else doc.rect(0, 0, 105, headerHeight, "F");
           doc.setTextColor(headerTextRgb.r, headerTextRgb.g, headerTextRgb.b);
           printBlock(title, TEXT_LEFT, top + (topHeight - title.height) / 2);
           printBlock(caption, TEXT_LEFT, top + topHeight + 2);
@@ -5504,8 +5338,7 @@
           activeLogos.forEach(function (logoUrl, li) {
             const slot = slotWidths[li];
             try {
-              const fmt = logoUrl.indexOf("data:image/jpeg") === 0 ? "JPEG" : "PNG";
-              doc.addImage(logoUrl, fmt, lx, top + (topHeight - slot.h) / 2, slot.w, slot.h, undefined, "FAST");
+              picture(logoUrl, lx, top + (topHeight - slot.h) / 2, slot.w, slot.h);
             } catch (err) {
               console.warn("No se pudo insertar el logo:", err);
             }
@@ -5514,7 +5347,7 @@
 
           const qrY = headerHeight + 5;
           const qrSize = 39;
-          doc.addImage(qrDataUrl, "PNG", 96 - qrSize, qrY, qrSize, qrSize, undefined, "FAST");
+          picture(qrDataUrl, 96 - qrSize, qrY, qrSize, qrSize);
           const name = block(person.name || "Asistente", 45, "bold", 16, 10, 4);
           doc.setTextColor(30, 30, 30);
           printBlock(name, TEXT_LEFT, qrY + 5);
@@ -5558,11 +5391,12 @@
 
           doc.setDrawColor(220, 220, 220);
           doc.setLineWidth(.3);
-          doc.line(10, dividerY, 95, dividerY);
+          if (svg) shape("line", { x1: 10, x2: 95, y1: dividerY, y2: dividerY, stroke: "#dcdcdc", "stroke-width": .3 });
+          else doc.line(10, dividerY, 95, dividerY);
           doc.setTextColor(88, 88, 88);
           printBlock(footer, TEXT_LEFT, dividerY + 4);
         }); // end people.forEach
-        return doc.output("blob");
+        return svg || doc.output("blob");
       }); // end Promise.all logoDims
     }
     function downloadBlob(blob, fileName) {

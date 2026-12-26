@@ -1,0 +1,172 @@
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const { crearDelegacion } = require("../apoyo/datos");
+const { abrirGrupos, irA, hasta, limpio } = require("../apoyo/pasos");
+
+async function abrir(e, usuario = "ana", ancho = 390) {
+  const d = crearDelegacion();
+  const p = await e.persona(d.google, usuario, { ancho });
+  await abrirGrupos(p, d);
+  await irA(p, "entries");
+  await p.click("#entradasDisenoBtn");
+  await p.waitForSelector("#entriesDesignPreview");
+  return { p, d };
+}
+function archivo(d) {
+  const f = [...d.google.archivos.values()].find(f => /json/.test(f.mimeType) && !f.trashed);
+  return f && JSON.parse(String(f.contenido));
+}
+async function logo(p, color) {
+  const datos = await p.evaluate(color => {
+    const lienzo = document.createElement("canvas");
+    lienzo.width = 800;
+    lienzo.height = 200;
+    const c = lienzo.getContext("2d");
+    c.fillStyle = color;
+    c.fillRect(0, 0, 800, 200);
+    return lienzo.toDataURL().split(",")[1];
+  }, color);
+  return { name: "logo.png", mimeType: "image/png", buffer: Buffer.from(datos, "base64") };
+}
+
+module.exports = prueba => {
+  prueba("los tres logotipos se pueden elegir, ver y quitar desde el diseñador de Entradas", async e => {
+    const { p, d } = await abrir(e);
+    for (const i of [0, 1, 2]) {
+      const imagen = await logo(p, ["red", "green", "blue"][i]);
+      const [selector] = await Promise.all([
+        p.waitForEvent("filechooser", { timeout: 6000 }),
+        p.click("#entriesLogoDrop" + i)
+      ]);
+      await selector.setFiles(imagen);
+      await p.waitForSelector("#entriesLogoClear" + i + ":visible", { timeout: 6000 });
+      await hasta(() => archivo(d)?.logos[i], "imagen en Drive");
+      assert.match(await p.locator("#entriesLogoThumb" + i).evaluate(n => n.style.backgroundImage), /data:image\/png/);
+    }
+    const antes = archivo(d).logos;
+    assert.equal(new Set(antes).size, 3);
+    await irA(p, "groups");
+    await irA(p, "entries");
+    await p.click("#entradasDisenoBtn");
+    await p.click("#entriesLogoClear1");
+    await hasta(() => archivo(d).logos[1] === "", "cambia solo el logo central");
+    assert.deepEqual(archivo(d).logos, [antes[0], "", antes[2]]);
+    await p.waitForFunction(() => document.querySelectorAll("#entriesDesignPreview image").length === 3);
+    assert.ok(await p.isVisible("#entriesLogoHint1"));
+    limpio(p);
+  });
+
+  prueba("Entrada de prueba descarga una sola página sin emitir invitaciones ni tocar la hoja", async e => {
+    const { p, d } = await abrir(e, "ana", 1200);
+    const antes = JSON.stringify(d.google.filas(d.hoja.id, d.PESTANA));
+    const [descarga] = await Promise.all([
+      p.waitForEvent("download", { timeout: 8000 }),
+      p.click("#entriesDesignTestBtn")
+    ]);
+    assert.equal(descarga.suggestedFilename(), "entrada-prueba.pdf");
+    const pdf = fs.readFileSync(await descarga.path()).toString("latin1");
+    assert.equal((pdf.match(/\/Type \/Page\b/g) || []).length, 1);
+    assert.equal(JSON.stringify(d.google.filas(d.hoja.id, d.PESTANA)), antes);
+    assert.equal(d.google.avisos.length, 0);
+    assert.equal(archivo(d), undefined);
+    limpio(p);
+  });
+
+  prueba("una cuenta lectora puede revisar y probar el diseño pero no editarlo", async e => {
+    const { p, d } = await abrir(e, "carles");
+    assert.equal(await p.evaluate(() => state.canEdit), false);
+    assert.equal(await p.locator("#disenoView input:enabled, #disenoView .sheet-entries-logo-slot button:enabled:visible, #entriesDesignResetBtn:enabled:visible").count(), 0);
+    assert.ok(await p.isEnabled("#entriesDesignTestBtn"));
+    assert.equal(archivo(d), undefined);
+    limpio(p);
+  });
+
+  prueba("una imagen que termina tarde no cambia el diseño de la siguiente paella", async e => {
+    const { p, d } = await abrir(e);
+    await p.evaluate(() => {
+      window.lenta = Promise.withResolvers();
+      resizeLogoImage = () => { lenta.iniciada = true; return lenta.promise; };
+    });
+    await p.setInputFiles("#entriesLogoInput0", await logo(p, "blue"));
+    await p.waitForFunction(() => lenta.iniciada, null, { timeout: 2000 });
+    await p.evaluate(() => returnToDrive());
+    await p.click("#paellasGrid .fila-abrir:has-text('" + d.bienvenida.name + "')");
+    await p.waitForFunction(() => /bienvenida/.test(state.spreadsheetTitle) && currentSheetGroupsModel());
+    await irA(p, "entries");
+    await p.click("#entradasDisenoBtn");
+    const actual = await p.evaluate(async () => {
+      lenta.resolve("data:image/png;base64,AA==");
+      await lenta.promise;
+      return currentTicketDesign().logos;
+    });
+    assert.deepEqual(actual, ["", "", ""]);
+    assert.equal(archivo(d), undefined);
+    limpio(p);
+  });
+
+  prueba("la muestra con tres logos respeta las mismas líneas e imágenes que la descarga de prueba", async e => {
+    const { p } = await abrir(e, "ana", 320);
+    const titulo = "Paellas de Ingeniería Aeroespacial y Diseño Industrial 2027";
+    const subtitulo = "Fiesta de primavera de la Delegación de Estudiantes";
+    for (const i of [0, 1, 2]) {
+      await p.setInputFiles("#entriesLogoInput" + i, await logo(p, "blue"));
+      await p.waitForSelector("#entriesLogoClear" + i + ":visible");
+    }
+    await p.fill("#entriesDesignEventName", titulo);
+    await p.fill("#entriesDesignSubtitle", subtitulo);
+    await p.waitForFunction(s => !hasPendingTicketDesign() &&
+      document.querySelector("#entriesDesignPreview svg")?.getAttribute("aria-label")?.includes(s), subtitulo);
+    const datos = await p.evaluate(async () => {
+      const pdf = { imagenes: [], lineas: [] };
+      const original = window.jspdf.jsPDF;
+      window.jspdf.jsPDF = function (...args) {
+        const doc = new original(...args);
+        const txt = doc.text.bind(doc), img = doc.addImage.bind(doc);
+        doc.text = (texto, x, y, opciones) => {
+          [].concat(texto).forEach((t, i) => pdf.lineas.push([t, x, y + i * doc.getFontSize() * 25.4 / 72 * 1.15]));
+          return txt(texto, x, y, opciones);
+        };
+        doc.addImage = (...a) => { pdf.imagenes.push(a.slice(2, 6)); return img(...a); };
+        return doc;
+      };
+      try { await sampleTicket(currentTicketDesign(), false); }
+      finally { window.jspdf.jsPDF = original; }
+      const muestra = document.querySelector("#entriesDesignPreview svg");
+      const atributos = (n, nombres) => nombres.map(k => Number(n.getAttribute(k)));
+      const imagenes = [...muestra.querySelectorAll("image")].map(n => atributos(n, ["x", "y", "width", "height"]));
+      const lineas = [...muestra.querySelectorAll("text")].map(n => [n.textContent, ...atributos(n, ["x", "y"])]);
+      const redondear = obj => JSON.parse(JSON.stringify(obj, (_, v) => typeof v === "number" ? +v.toFixed(5) : v));
+      return { pdf: redondear(pdf), vista: redondear({ imagenes, lineas }), ancho: document.documentElement.scrollWidth };
+    });
+    assert.equal(datos.vista.imagenes.length, 4);
+    assert.ok(datos.vista.lineas.length > 10);
+    assert.deepEqual(datos.vista, datos.pdf);
+    assert.equal(datos.ancho, 320);
+    for (const [width, height] of [[320, 568], [390, 844], [568, 320], [1280, 800]]) {
+      await p.setViewportSize({ width, height });
+      const fuera = await p.locator("#disenoView button:visible, #disenoView input[type=color]").evaluateAll(controles =>
+        controles.filter(c => {
+          const r = c.getBoundingClientRect();
+          return r.width < 44 || r.height < 44 || r.x < 0 || r.right > innerWidth + 1;
+        }).map(c => c.id));
+      assert.deepEqual(fuera, [], "Controles a " + width + " px");
+    }
+    limpio(p);
+  });
+
+  prueba("restablecer mientras carga un logo cancela la edición pendiente", async e => {
+    const { p, d } = await abrir(e);
+    await p.evaluate(() => {
+      window.lenta = Promise.withResolvers();
+      resizeLogoImage = () => { lenta.iniciada = true; return lenta.promise; };
+    });
+    await p.setInputFiles("#entriesLogoInput1", await logo(p, "green"));
+    await p.waitForFunction(() => lenta.iniciada);
+    await p.click("#entriesDesignResetBtn");
+    await p.evaluate(async () => { lenta.resolve("data:image/png;base64,AA=="); await lenta.promise; });
+    await p.waitForFunction(() => !hasPendingTicketDesign());
+    assert.deepEqual(archivo(d).logos, ["", "", ""]);
+    limpio(p);
+  });
+};
