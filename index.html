@@ -8816,130 +8816,122 @@
       }
 
       return Promise.all(activeLogos.map(loadImgDims)).then(function (logoDims) {
-        // Logo slot layout: max height 13mm, max width 13mm per logo
-        const LOGO_MAX_H = 13;
-        const LOGO_MAX_W = 13;
+        const logoSize = activeLogos.length === 3 ? 11 : 13;
         const LOGO_GAP = 2;
         const HEADER_RIGHT = 95;
         const TEXT_LEFT = 10;
-        const HEADER_H = 26;
 
         const slotWidths = logoDims.map(function (dim) {
           const ratio = dim.w / dim.h;
-          const scaledW = Math.min(LOGO_MAX_W, LOGO_MAX_H * ratio);
-          const scaledH = Math.min(LOGO_MAX_H, LOGO_MAX_W / ratio);
+          const scaledW = Math.min(logoSize, logoSize * ratio);
+          const scaledH = Math.min(logoSize, logoSize / ratio);
           return { w: Math.round(scaledW * 100) / 100, h: Math.round(scaledH * 100) / 100 };
         });
         const totalLogoW = slotWidths.reduce(function (s, slot) { return s + slot.w; }, 0) + (activeLogos.length > 1 ? (activeLogos.length - 1) * LOGO_GAP : 0);
         const logoGroupX = activeLogos.length ? (HEADER_RIGHT - totalLogoW) : HEADER_RIGHT;
-        const titleMaxWidth = activeLogos.length ? Math.max(44, logoGroupX - TEXT_LEFT - 3) : 85;
-
+        const titleMaxWidth = logoGroupX - TEXT_LEFT - (activeLogos.length ? 3 : 0);
         const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: [105, 148], compress: true, putOnlyUsedFonts: true });
+        // Medir con la misma fuente y el mismo interlineado que se usan en el PDF.
+        function block(text, width, weight, size, minimum, rows) {
+          const value = String(text).replace(/\s+/g, " ").trim();
+          doc.setFont("helvetica", weight);
+          for (;;) {
+            doc.setFontSize(size);
+            const lines = doc.splitTextToSize(value, width);
+            if (lines.length <= rows || size <= minimum) {
+              const mm = size * 25.4 / 72;
+              return { lines, weight, size, baseline: mm * .8, height: mm * (1 + (lines.length - 1) * 1.15) };
+            }
+            size = Math.max(minimum, size - .5);
+          }
+        }
+        function printBlock(part, x, top) {
+          doc.setFont("helvetica", part.weight);
+          doc.setFontSize(part.size);
+          doc.text(part.lines, x, top + part.baseline, { lineHeightFactor: 1.15 });
+        }
+        const title = block(config.eventName || "ENTRADA OFICIAL", titleMaxWidth, "bold", 14, 10.5, 3);
+        const topHeight = Math.max(title.height, ...slotWidths.map(slot => slot.h));
+        const footer = block(footerText, 85, "normal", 8, 7.5, 2);
+        const dividerY = Math.min(134, 139 - footer.height);
 
         people.forEach(function (person, index) {
           if (index > 0) doc.addPage([105, 148], "portrait");
           const qrText = buildTicketQrText(config.spreadsheetId, config.sheetTitle, person.sheetRow, person.role, person.number, person.code);
           const qrDataUrl = createQrDataUrl(qrText);
 
-          doc.setFillColor(255, 255, 255);
-          doc.rect(0, 0, 105, 148, "F");
-
+          const role = person.role === "responsable" ? "Responsable" : ("Asistente #" + (person.number || ""));
+          const group = "Grupo: " + (person.groupTitle || "Sin grupo") + " - " + role;
+          const caption = block(subtitleOverride || group, 85, "normal", 10, 8.5, 2);
+          const headerHeight = Math.max(26, topHeight + caption.height + 9);
+          const top = (headerHeight - topHeight - caption.height - 2) / 2;
           doc.setFillColor(headerRgb.r, headerRgb.g, headerRgb.b);
-          doc.rect(0, 0, 105, 26, "F");
-
+          doc.rect(0, 0, 105, headerHeight, "F");
           doc.setTextColor(headerTextRgb.r, headerTextRgb.g, headerTextRgb.b);
-          doc.setFont("helvetica", "bold");
+          printBlock(title, TEXT_LEFT, top + (topHeight - title.height) / 2);
+          printBlock(caption, TEXT_LEFT, top + topHeight + 2);
 
-          let eventName = String(config.eventName || "ENTRADA OFICIAL").trim();
-          if (eventName.length > 32) eventName = eventName.substring(0, 30) + "...";
+          let lx = logoGroupX;
+          activeLogos.forEach(function (logoUrl, li) {
+            const slot = slotWidths[li];
+            try {
+              const fmt = logoUrl.indexOf("data:image/jpeg") === 0 ? "JPEG" : "PNG";
+              doc.addImage(logoUrl, fmt, lx, top + (topHeight - slot.h) / 2, slot.w, slot.h, undefined, "FAST");
+            } catch (err) {
+              console.warn("No se pudo insertar el logo:", err);
+            }
+            lx += slot.w + LOGO_GAP;
+          });
 
-          doc.setFontSize(14);
-          doc.text(eventName, 10, 13, { maxWidth: titleMaxWidth });
-
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(10);
-
-          const roleInGroup = person.role === "responsable" ? "Responsable" : ("Asistente #" + (person.number || ""));
-          const groupText = "Grupo: " + String(person.groupTitle || "Sin Grupo").substring(0, 50) + " - " + roleInGroup;
-          const headerSubText = subtitleOverride ? (subtitleOverride + " · " + groupText) : groupText;
-
-          doc.setTextColor(
-            Math.round(headerTextRgb.r * 0.85 + 255 * 0.15),
-            Math.round(headerTextRgb.g * 0.85 + 230 * 0.15),
-            Math.round(headerTextRgb.b * 0.85 + 200 * 0.15)
-          );
-          doc.text(headerSubText, 10, 21, { maxWidth: titleMaxWidth });
-
-          if (activeLogos.length) {
-            var lx = logoGroupX;
-            activeLogos.forEach(function (logoUrl, li) {
-              const slot = slotWidths[li];
-              const drawY = (HEADER_H - slot.h) / 2;
-              try {
-                const fmt = logoUrl.indexOf("data:image/jpeg") === 0 ? "JPEG" : "PNG";
-                doc.addImage(logoUrl, fmt, lx, drawY, slot.w, slot.h, undefined, "FAST");
-              } catch (err) {
-                console.warn("No se pudo insertar el logo:", err);
-              }
-              lx += slot.w + LOGO_GAP;
-            });
+          const qrY = headerHeight + 5;
+          const qrSize = 39;
+          doc.addImage(qrDataUrl, "PNG", 96 - qrSize, qrY, qrSize, qrSize, undefined, "FAST");
+          const name = block(person.name || "Asistente", 45, "bold", 16, 10, 4);
+          doc.setTextColor(30, 30, 30);
+          printBlock(name, TEXT_LEFT, qrY + 5);
+          let bottom = qrY + 5 + name.height;
+          if (subtitleOverride) {
+            const team = block(group, 45, "normal", 9.5, 7.5, 3);
+            doc.setTextColor(78, 78, 78);
+            printBlock(team, TEXT_LEFT, bottom + 2);
+            bottom += 2 + team.height;
           }
-        
-        // QR Code (Right aligned)
-        doc.addImage(qrDataUrl, "PNG", 64, 34, 32, 32, undefined, "FAST");
-        
-        // Info Section (Left side)
-        let leftY = 38;
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(16);
-        doc.setTextColor(30, 30, 30);
-        const nameWrapped = doc.splitTextToSize(String(person.name || "Asistente"), 52);
-        doc.text(nameWrapped, 10, leftY);
-        leftY += nameWrapped.length * 6 + 4;
-        
-        // Details List (Below QR / Name bounds)
-        let currentY = Math.max(leftY, 72);
-        
-        const drawField = function(label, value, x, y, valWidth) {
-          doc.setFontSize(7);
-          doc.setTextColor(140, 140, 140);
-          doc.setFont("helvetica", "normal");
-          doc.text(String(label).toUpperCase(), x, y);
-          doc.setFontSize(10);
-          doc.setTextColor(20, 20, 20);
-          doc.setFont("helvetica", "bold");
-          const valStr = String(value || "-");
-          const valWrapped = doc.splitTextToSize(valStr, valWidth || 40);
-          doc.text(valWrapped, x, y + 4.5);
-          return 4.5 + (valWrapped.length * 4.5);
-        };
-        
-        let r1 = drawField("DNI", person.dni, 10, currentY, 85);
-        currentY += r1 + 6;
-        
-        let r2 = drawField("EMAIL", person.email, 10, currentY, 85);
-        currentY += r2 + 6;
-        
-        if (person.phone) {
-          let rPhone = drawField("TELÉFONO", person.phone, 10, currentY, 85);
-          currentY += rPhone + 6;
-        }
-        
-        if (person.info) {
-          let rInfo = drawField("TIPO DE ENTRADA / OBSERVACIONES", person.info, 10, currentY, 85);
-          currentY += rInfo + 6;
-        }
-        
-        // Footer message (Replacing old status/code)
-        doc.setDrawColor(230, 230, 230);
-        doc.setLineWidth(0.5);
-        doc.line(10, 134, 95, 134);
-        
-        doc.setFontSize(8);
-        doc.setTextColor(150, 150, 150);
-        doc.setFont("helvetica", "normal");
-        doc.text(footerText, 10, 140, { maxWidth: 85 });
 
+          const start = Math.max(bottom, qrY + qrSize) + 5;
+          function details(compact) {
+            const space = compact ? 1 : 1.5;
+            const field = (label, value, width) => ({
+              label: block(label, width, "normal", 7.5, 7.5, 1),
+              value: block(value || "-", width, "bold", compact ? 8 : 10, compact ? 7.5 : 8.5, 2)
+            });
+            const first = [field("DNI", person.dni, 40)];
+            if (person.phone) first.push(field("TELÉFONO", person.phone, 40));
+            const rows = [first, [field("EMAIL", person.email, 85)]];
+            if (person.info) rows.push([field("TIPO DE ENTRADA / OBSERVACIONES", person.info, 85)]);
+            const heights = rows.map(row => Math.max(...row.map(f => f.label.height + space + f.value.height)));
+            const gap = Math.min(8, (dividerY - start - heights.reduce((a, b) => a + b, 0)) / rows.length);
+            return { rows, heights, gap, space };
+          }
+          let fields = details(false);
+          if (fields.gap < 2) fields = details(true);
+          if (fields.gap < 1) throw new Error("El texto no cabe en la entrada de " + String(person.name || "esta persona").slice(0, 60) + ".");
+          let y = start;
+          fields.rows.forEach((row, i) => {
+            row.forEach((f, column) => {
+              const x = TEXT_LEFT + column * 45;
+              doc.setTextColor(88, 88, 88);
+              printBlock(f.label, x, y);
+              doc.setTextColor(20, 20, 20);
+              printBlock(f.value, x, y + f.label.height + fields.space);
+            });
+            y += fields.heights[i] + fields.gap;
+          });
+
+          doc.setDrawColor(220, 220, 220);
+          doc.setLineWidth(.3);
+          doc.line(10, dividerY, 95, dividerY);
+          doc.setTextColor(88, 88, 88);
+          printBlock(footer, TEXT_LEFT, dividerY + 4);
         }); // end people.forEach
         return doc.output("blob");
       }); // end Promise.all logoDims
