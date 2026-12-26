@@ -16,4 +16,6 @@ Hace falta Node y Playwright con Chromium (instalado aquí o de forma global). N
 
 `google.fallar({ si: /append/, metodo: "POST", estado: 503, veces: 1 })` provoca fallos; también admite `espera`, `cortar`, `trasGuardar` (Google guarda, pero la respuesta se pierde) y `cuerpo`.
 
+Con `PAELLAS_PROBAR_IMPRESION=1` y Poppler (`pdftoppm`) instalado, `entradas-pdf` pinta además las 23 páginas y lee cada QR.
+
 Lo que no se puede comprobar aquí: las cuentas y cuotas reales de Google, una cámara de verdad y la aplicación de Android.

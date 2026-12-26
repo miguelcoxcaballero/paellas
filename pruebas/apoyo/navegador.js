@@ -24,7 +24,10 @@ class Entorno {
   async abrir() {
     this.servidor = await servir();
     this.url = "http://127.0.0.1:" + this.servidor.address().port + "/";
-    this.navegador = await playwright().chromium.launch();
+    this.navegador = await playwright().chromium.launch({
+      // Nada sale de este ordenador: ni siquiera la conexión que Chromium adelanta al pulsar un enlace.
+      args: ["--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"]
+    });
     this.contextos = [];
     return this;
   }

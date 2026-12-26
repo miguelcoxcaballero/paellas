@@ -1,0 +1,128 @@
+"use strict";
+const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const { crearDelegacion } = require("../apoyo/datos");
+const { abrirGrupos, irA, limpio } = require("../apoyo/pasos");
+
+// Con PAELLAS_PROBAR_IMPRESION=1, Poppler pinta cada página completa a ancho de móvil.
+// Las imágenes se pasan en memoria al mismo lector de fotos que utiliza la puerta.
+async function comprobarImpresion(p, pdf, codigos) {
+  for (const [i, codigo] of codigos.entries()) {
+    const png = execFileSync("pdftoppm", [
+      "-f", String(i + 1), "-singlefile", "-scale-to-x", "320", "-scale-to-y", "-1", "-png", "-"
+    ], { input: pdf, stdio: "pipe" });
+    const leido = await p.evaluate(async imagen => {
+      const foto = new Image();
+      foto.src = "data:image/png;base64," + imagen;
+      await foto.decode();
+      const leer = await detectorQr();
+      return leer(foto, foto.naturalWidth, foto.naturalHeight);
+    }, png.toString("base64"));
+    assert.equal(leido, codigo, "El QR de la página " + (i + 1) + " no corresponde a su entrada");
+  }
+}
+
+module.exports = prueba => {
+  prueba("las 23 entradas caben en un PDF ligero sin reducir la resolución de los QR", async e => {
+    const d = crearDelegacion();
+    const p = await e.persona(d.google, "ana", { ancho: 375 });
+    await abrirGrupos(p, d);
+    await irA(p, "entries");
+    const resultado = await p.evaluate(async () => {
+      const grupos = currentSheetGroupsModel().groups.filter(g => canEmitTicketsForPaymentStatus(g.payment.status));
+      const personas = await emitirEntradas(grupos.map(g => g.id));
+      const diseno = await disenoParaEntradas();
+      const pdf = await dibujarEntradas(personas, diseno);
+      const individual = await dibujarEntradas(personas.slice(0, 1), diseno);
+      const lector = new FileReader();
+      const url = await new Promise((ok, fallo) => {
+        lector.onload = () => ok(lector.result);
+        lector.onerror = fallo;
+        lector.readAsDataURL(pdf);
+      });
+      return { codigos: personas.map(p => p.code), datos: url.split(",")[1], individual: individual.size };
+    });
+    assert.equal(new Set(resultado.codigos).size, 23);
+    assert.ok(resultado.individual < 64 * 1024, "Una entrada sin logos ocupa " + resultado.individual + " bytes");
+    const pdf = Buffer.from(resultado.datos, "base64");
+    assert.ok(pdf.length < 1024 * 1024, "La descarga completa ocupa " + pdf.length + " bytes");
+    const texto = pdf.toString("latin1");
+    assert.equal((texto.match(/\/Type \/Page\b/g) || []).length, 23);
+    assert.ok((texto.match(/\/Width 4\d\d\b/g) || []).length >= 23);
+    if (process.env.PAELLAS_PROBAR_IMPRESION === "1") {
+      await comprobarImpresion(p, pdf, resultado.codigos);
+    }
+    limpio(p);
+  });
+
+  prueba("el título, los tres logos y los datos largos respetan el QR y el pie de página", async e => {
+    const d = crearDelegacion();
+    const p = await e.persona(d.google, "ana", { ancho: 390 });
+    await abrirGrupos(p, d);
+    await irA(p, "entries");
+    const paginas = await p.evaluate(async () => {
+      await loadTicketLibraries();
+      const base = { name: "Prueba", groupTitle: "Grupo de prueba", code: "PAE-PRUEBA01",
+        role: "asistente", number: "03", email: "ejemplo@example.com", phone: "000000000", dni: "00000000A" };
+      const personas = [base, ...[60, 80, 65, 110].map((n, i) => ({
+        ...base, name: i === 2 ? "W".repeat(n) : "Nombre con apellidos ".repeat(6).slice(0, n),
+        groupTitle: "Nombre de grupo ".repeat(6).slice(0, [48, 65, 50, 90][i]),
+        email: "m".repeat([55, 49, 64, 50][i]) + "@entradas.example.com",
+        info: "Accede por la puerta principal con la entrada y el DNI. ".repeat(7).slice(0, [80, 135, 150, 340][i])
+      }))];
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 80;
+      const logos = Array(3).fill(canvas.toDataURL());
+      const eventName = "Paellas de Ingeniería Aeroespacial y Diseño Industrial 2027";
+      const modelos = [
+        { eventName, subtitle: "Delegación de Estudiantes del Campus de Vera, Valencia", logos },
+        { eventName: "E".repeat(60), subtitle: "X".repeat(60), logos, footerText: "W".repeat(80) },
+        { eventName: "M".repeat(60), subtitle: "W".repeat(60), logos, footerText: "M".repeat(80) },
+        { eventName }, { eventName: "Festa de la primavera", logos }
+      ];
+      // Medidas en milímetros de las operaciones reales de jsPDF, antes de comprimir.
+      const original = window.jspdf.jsPDF, medidas = [];
+      window.jspdf.jsPDF = function (...args) {
+        const doc = new original(...args);
+        const hoja = () => medidas[medidas.length - 1];
+        for (const metodo of ["rect", "text", "addImage", "line"]) {
+          const imprimir = doc[metodo].bind(doc);
+          doc[metodo] = (...a) => {
+            if (metodo === "rect" && a[3] < 100) medidas.push({ cabecera: a[3], cajas: [] });
+            if (metodo === "line") hoja().pie = a[1];
+            if (metodo === "addImage") hoja().cajas.push({ x: a[2], y: a[3], w: a[4], h: a[5] });
+            if (metodo === "text") {
+              const [texto, x, base, opciones] = a;
+              const alto = doc.getFontSize() * 25.4 / 72;
+              const lineas = opciones?.maxWidth ? doc.splitTextToSize(texto, opciones.maxWidth) : [].concat(texto);
+              lineas.forEach((s, i) => hoja().cajas.push({ x, y: base + alto * (i * 1.15 - .75),
+                w: doc.getTextWidth(s), h: alto * .9, s, color: doc.getTextColor() }));
+            }
+            return imprimir(...a);
+          };
+        }
+        return doc;
+      };
+      try {
+        for (const modelo of modelos) await dibujarEntradas(personas, modelo);
+        return medidas;
+      } finally { window.jspdf.jsPDF = original; }
+    });
+    assert.equal(paginas.length, 25);
+    for (const [i, pagina] of paginas.entries()) {
+      const { cabecera, pie, cajas } = pagina;
+      assert.equal(cajas.filter(c => !c.s && c.w >= 32).length, 1);
+      for (const [j, a] of cajas.entries()) {
+        assert.ok(a.x + a.w <= 98 && a.y >= 0 && a.y + a.h <= 146, "Márgenes, entrada " + i);
+        if (a.color === "#ffffff") assert.ok(a.y + a.h <= cabecera, "Cabecera, entrada " + i);
+        assert.ok(a.y >= pie || a.y + a.h <= pie, "Pie, entrada " + i);
+        for (const b of cajas.slice(j + 1)) {
+          const ancho = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+          const alto = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+          assert.ok(ancho <= .1 || alto <= .1, "Solapamiento en la entrada " + i);
+        }
+      }
+    }
+    limpio(p);
+  });
+};

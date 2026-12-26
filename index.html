@@ -14,14 +14,14 @@
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-  <meta name="app-build" content="20261227-1000">
+  <meta name="app-build" content="20261227-1100">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://accounts.google.com; connect-src 'self' https://*.googleapis.com https://accounts.google.com https://script.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <script>
     (function () {
-      var build = "20261227-1000";
+      var build = "20261227-1100";
       try {
         var u = new URL(location.href);
         if (u.searchParams.has("_v")) {
@@ -560,138 +560,6 @@
       background: var(--bg2);
       position: relative;
     }
-    .sheet-entries-layout {
-      display: grid;
-      grid-template-columns: minmax(300px, 1fr) minmax(260px, 380px);
-      gap: 18px;
-      align-items: start;
-      max-width: 980px;
-      margin: 0 auto;
-    }
-    @media (max-width: 860px) {
-      .sheet-entries-layout { grid-template-columns: 1fr; }
-    }
-    .ticket-preview-logos {
-      display: flex;
-      align-items: center;
-      gap: 3px;
-      flex-shrink: 0;
-    }
-    .ticket-preview-logo-img {
-      max-width: 22px;
-      max-height: 22px;
-      width: auto;
-      height: auto;
-      object-fit: contain;
-      border-radius: 2px;
-    }
-    .sheet-entries-preview-wrap {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      position: sticky;
-      top: 16px;
-    }
-    .sheet-entries-preview {
-      display: flex;
-      justify-content: center;
-    }
-    .ticket-preview {
-      width: 100%;
-      max-width: 320px;
-      aspect-ratio: 105 / 148;
-      background: #fff;
-      border-radius: 8px;
-      box-shadow: 0 4px 18px rgba(0,0,0,0.12);
-      overflow: hidden;
-      display: grid;
-      grid-template-rows: auto 1fr auto;
-      font-family: Helvetica, Arial, sans-serif;
-    }
-    .ticket-preview-header {
-      background: #b95a00;
-      color: #fff;
-      padding: 10px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      min-height: 56px;
-    }
-    .ticket-preview-header-text {
-      min-width: 0;
-      flex: 1;
-    }
-    .ticket-preview-event {
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 0.01em;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .ticket-preview-sub {
-      font-size: 10px;
-      opacity: 0.85;
-      margin-top: 2px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .ticket-preview-qr-img {
-      display: block;
-      border-radius: 2px;
-    }
-    .ticket-preview-body {
-      padding: 10px 12px;
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 8px 10px;
-      align-content: start;
-      color: #222;
-    }
-    .ticket-preview-name {
-      grid-column: 1 / 2;
-      font-size: 16px;
-      font-weight: 700;
-    }
-    .ticket-preview-qr {
-      grid-column: 2 / 3;
-      grid-row: 1 / 3;
-      align-self: start;
-    }
-    .ticket-preview-fields {
-      grid-column: 1 / 3;
-      margin: 4px 0 0;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .ticket-preview-fields > div {
-      display: flex;
-      flex-direction: column;
-      gap: 1px;
-    }
-    .ticket-preview-fields dt {
-      font-size: 8px;
-      color: rgba(0,0,0,0.5);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      font-weight: 600;
-    }
-    .ticket-preview-fields dd {
-      margin: 0;
-      font-size: 11px;
-      font-weight: 700;
-      color: #1a1a1a;
-    }
-    .ticket-preview-footer {
-      padding: 8px 12px 10px;
-      border-top: 1px solid rgba(0,0,0,0.08);
-      font-size: 9px;
-      color: rgba(0,0,0,0.5);
-      text-align: left;
-    }
     .sheet-group-field {
       display: grid;
       gap: 2px;
@@ -881,7 +749,7 @@
       /* Groups view extreme compact */
     }
   </style>
-  <link rel="stylesheet" href="theme-mercado.css?v=20261227-1000">
+  <link rel="stylesheet" href="theme-mercado.css?v=20261227-1100">
 </head>
 <body>
   <div class="app">
@@ -1088,7 +956,7 @@
                 </span>
               </div>
               <div class="diseno-acciones">
-                <button id="entriesDesignTestBtn" class="enlace" type="button"><span data-ic="download"></span>Probar</button>
+                <button id="entriesDesignTestBtn" class="enlace" type="button"><span data-ic="download"></span><span>Probar</span></button>
                 <button id="entriesDesignResetBtn" class="enlace" type="button"><span data-ic="restart_alt"></span>Restablecer</button>
                 <span id="entriesDesignSaveStatus" class="diseno-estado" aria-live="polite"></span>
                 <button id="entriesDesignRetryBtn" class="enlace hidden" type="button"></button>
@@ -1096,27 +964,7 @@
             </div>
             <div class="sheet-entries-preview-wrap">
               <div id="entriesDesignPreview" class="sheet-entries-preview">
-                <div class="ticket-preview">
-                  <div id="entriesPreviewHeader" class="ticket-preview-header">
-                    <div class="ticket-preview-header-text">
-                      <div id="entriesPreviewEventName" class="ticket-preview-event">ENTRADA OFICIAL</div>
-                      <div id="entriesPreviewSubtitle" class="ticket-preview-sub">Grupo: Ejemplo - Responsable</div>
-                    </div>
-                    <div id="entriesPreviewLogos" class="ticket-preview-logos"></div>
-                  </div>
-                  <div class="ticket-preview-body">
-                    <div class="ticket-preview-name">Nombre Apellidos</div>
-                    <div class="ticket-preview-qr" aria-hidden="true">
-                      <img id="entriesPreviewQrImg" class="ticket-preview-qr-img" alt="QR" width="90" height="90">
-                    </div>
-                    <dl class="ticket-preview-fields">
-                      <div><dt>DNI</dt><dd>00000000A</dd></div>
-                      <div><dt>EMAIL</dt><dd>ejemplo@correo.com</dd></div>
-                      <div><dt>TELÉFONO</dt><dd>600 000 000</dd></div>
-                    </dl>
-                  </div>
-                  <div id="entriesPreviewFooter" class="ticket-preview-footer">CÓDIGO INTRANSFERIBLE Y DE UN SOLO USO</div>
-                </div>
+                <div class="ticket-preview" aria-hidden="true"></div>
               </div>
             </div>
           </div>
@@ -1257,11 +1105,13 @@
     </div>
   </div>
 
-  <div id="envioModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="envioTitulo">
+  <div id="envioModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="envioTitulo" aria-describedby="envioTexto">
     <section id="envioCard" class="card modal-card formulario envio">
-      <h2 id="envioTitulo" class="formulario-titulo">Enviar entradas</h2>
+      <div class="envio-cabecera">
+        <h2 id="envioTitulo" class="formulario-titulo" tabindex="-1">Enviar entradas</h2>
+        <label id="envioTodasFila" class="envio-todas"><input id="envioTodas" type="checkbox"><span id="envioCuantas"></span></label>
+      </div>
       <p id="envioTexto" class="formulario-texto con-aviso hidden"></p>
-      <label id="envioTodasFila" class="envio-todas"><input id="envioTodas" type="checkbox"><span id="envioCuantas"></span></label>
       <ul id="envioLista" class="personas"></ul>
       <label class="campo-icono es-texto" title="Mensaje del correo"><span data-ic="mail"></span><textarea id="envioMensaje" aria-label="Mensaje del correo" rows="3" maxlength="500"></textarea></label>
       <div id="envioEstado" class="status" aria-live="polite"></div>
@@ -1272,8 +1122,8 @@
     </section>
   </div>
 
-  <script src="iconos.js?v=20261227-1000"></script>
-  <script src="paellas-nucleo.js?v=20261227-1000"></script>
+  <script src="iconos.js?v=20261227-1100"></script>
+  <script src="paellas-nucleo.js?v=20261227-1100"></script>
   <script>
     const GOOGLE_CLIENT_ID = "435784295430-cmug30o42f1vu4ijgor9sjb0ro4oo37o.apps.googleusercontent.com";
     // Registered Android client for com.inhouse.paellas; old APKs retain their web redirect.
@@ -1503,6 +1353,7 @@
       addSheetTabBtn: document.getElementById("addSheetTabBtn"),
       viewTabs: document.getElementById("viewTabs"),
       sheetEntriesView: document.getElementById("sheetEntriesView"),
+      entriesDesignerView: document.getElementById("disenoView"),
       entriesDesignEventName: document.getElementById("entriesDesignEventName"),
       entriesDesignSubtitle: document.getElementById("entriesDesignSubtitle"),
       entriesDesignHeaderColor: document.getElementById("entriesDesignHeaderColor"),
@@ -1511,12 +1362,7 @@
       entriesDesignResetBtn: document.getElementById("entriesDesignResetBtn"),
       entriesDesignSaveStatus: document.getElementById("entriesDesignSaveStatus"),
       entriesDesignRetryBtn: document.getElementById("entriesDesignRetryBtn"),
-      entriesPreviewHeader: document.getElementById("entriesPreviewHeader"),
-      entriesPreviewEventName: document.getElementById("entriesPreviewEventName"),
-      entriesPreviewSubtitle: document.getElementById("entriesPreviewSubtitle"),
-      entriesPreviewLogos: document.getElementById("entriesPreviewLogos"),
-      entriesPreviewQrImg: document.getElementById("entriesPreviewQrImg"),
-      entriesPreviewFooter: document.getElementById("entriesPreviewFooter"),
+      entriesDesignPreview: document.getElementById("entriesDesignPreview"),
       sheetWrap: document.getElementById("sheetWrap"),
       sheetSpacer: document.getElementById("sheetSpacer"),
       sheetGrid: document.getElementById("sheetGrid"),
@@ -3943,25 +3789,54 @@
       sesion.archivo = creado.id;
       return creado;
     }
+    // Cada posición del logo se modifica por separado, igual que el título o el pie.
+    function mergeTicketDesign(base, ...patches) {
+      const result = Object.assign({}, base);
+      for (const patch of patches) {
+        if (!patch) continue;
+        const logos = patch.logos && Object.assign((result.logos || []).slice(), patch.logos);
+        Object.assign(result, patch);
+        if (logos) result.logos = logos;
+      }
+      return result;
+    }
     function showTicketDesign(sesion, design) {
       if (!isTicketDesignSessionOpen(sesion)) return;
-      state.ticketDesign = Object.assign({}, design, sesion.enviando || {}, sesion.cambios);
+      state.ticketDesign = mergeTicketDesign(design, sesion.enviando, sesion.cambios);
       saveTicketDesignToStorage(state.ticketDesign);
       fillEntriesDesignInputs();
       updateEntriesDesignPreview();
     }
-    function loadTicketDesign() {
+    async function loadTicketDesign() {
       const sesion = ticketDesignSession();
-      return readTicketDesignFromDrive(sesion).then(function (design) {
+      const turno = Symbol();
+      sesion.lectura = turno;
+      try {
+        const design = await readTicketDesignFromDrive(sesion);
+        if (sesion.lectura !== turno || !isTicketDesignSessionOpen(sesion)) return;
         sesion.leido = true;
         if (design) showTicketDesign(sesion, design);
         return design;
+      } catch (error) {
+        if (sesion.lectura === turno && isTicketDesignSessionOpen(sesion)) throw error;
+      }
+    }
+    function showTicketSaveError(sesion) {
+      const err = sesion.errorGuardado;
+      if (!err || !isTicketDesignSessionOpen(sesion)) return;
+      showEntriesDesignSaveStatus(err.danado ? err.message : "Sin guardar en Drive. " + messageFromError(err, ""), "error", state.canEdit === false ? null : {
+        texto: err.danado ? "Sustituirlo por este" : "Reintentar",
+        fn: function () { if (isTicketDesignSessionOpen(sesion)) saveTicketDesignChanges(!!err.danado); }
       });
     }
     function saveTicketDesignChanges(sustituir) {
       const sesion = ticketDesignSession();
       if (sesion.guardado) return sesion.guardado;
       if (!Object.keys(sesion.cambios).length) return Promise.resolve(true);
+      if (state.canEdit === false) return Promise.resolve(false);
+      // La escritura relee la última versión de Drive y sustituye la lectura de apertura.
+      sesion.lectura = null;
+      sesion.errorGuardado = null;
       showEntriesDesignSaveStatus("Guardando…");
       sesion.guardado = (async function () {
         while (Object.keys(sesion.cambios).length) {
@@ -3971,7 +3846,7 @@
           try { previo = await readTicketDesignFromDrive(sesion); }
           catch (err) { if (!(sustituir && err.danado)) throw err; }
           sesion.leido = true;
-          const design = normalizeTicketDesignFromObj(Object.assign({}, previo || sesion.local, sesion.enviando));
+          const design = normalizeTicketDesignFromObj(mergeTicketDesign(previo || sesion.local, sesion.enviando));
           await writeTicketDesignToDrive(sesion, design);
           sesion.enviando = null;
           showTicketDesign(sesion, design);
@@ -3980,14 +3855,10 @@
         return true;
       })().catch(function (err) {
         console.warn("No se ha podido guardar el diseño:", err);
-        sesion.cambios = Object.assign({}, sesion.enviando || {}, sesion.cambios);
+        sesion.cambios = mergeTicketDesign(sesion.enviando, sesion.cambios);
         sesion.enviando = null;
-        if (isTicketDesignSessionOpen(sesion)) {
-          showEntriesDesignSaveStatus((err.danado ? err.message : "Sin guardar en Drive. " + messageFromError(err, "")), "error", {
-            texto: err.danado ? "Sustituirlo por este" : "Reintentar",
-            fn: function () { saveTicketDesignChanges(!!err.danado); }
-          });
-        }
+        sesion.errorGuardado = err;
+        showTicketSaveError(sesion);
         return false;
       }).then(function (ok) {
         sesion.guardado = null;
@@ -3999,52 +3870,58 @@
       const sesion = state.ticketDesignSession;
       return !!(sesion && isTicketDesignSessionOpen(sesion) && (sesion.guardado || Object.keys(sesion.cambios).length));
     }
-    function generatePreviewQr() {
-      if (!els.entriesPreviewQrImg) return;
-      loadLocalLibrary("qrcode.js", "qrcode").then(function () {
-        els.entriesPreviewQrImg.src = createQrDataUrl("ENTRADA-DE-MUESTRA");
-      }).catch(function () { /* the preview works without the sample QR */ });
+    // La muestra del editor y el PDF de prueba usan los mismos datos, medidas y saltos de línea.
+    function sampleTicket(design, preview) {
+      const example = {
+        name: "Nombre Apellidos", role: "responsable", number: "01", groupTitle: "Grupo de prueba",
+        dni: "00000000A", email: "ejemplo@example.com", phone: "600 000 000",
+        info: "Entrada normal", sheetRow: 1, code: "PREVIEW-SAMPLE"
+      };
+      return renderTicketPdfBlob([example], {
+        spreadsheetId: "preview", sheetTitle: "Hoja1", eventName: effectiveTicketEventName(design),
+        design: design, preview: preview
+      });
     }
+    let previewFrame, previewId = 0;
     function updateEntriesDesignPreview() {
       const d = currentTicketDesign();
-      if (!els.entriesPreviewHeader) return;
-      els.entriesPreviewHeader.style.background = d.headerColor;
-      els.entriesPreviewHeader.style.color = d.headerTextColor;
-      if (els.entriesPreviewEventName) {
-        els.entriesPreviewEventName.textContent = effectiveTicketEventName(d);
-      }
-      if (els.entriesPreviewSubtitle) {
-        els.entriesPreviewSubtitle.textContent = d.subtitle ? d.subtitle : "Grupo: Ejemplo - Responsable";
-        els.entriesPreviewSubtitle.style.opacity = "0.88";
-      }
-      if (els.entriesPreviewLogos) {
-        els.entriesPreviewLogos.innerHTML = "";
-        (d.logos || []).forEach(function (url) {
-          if (!url) return;
-          const img = document.createElement("img");
-          img.className = "ticket-preview-logo-img";
-          img.src = url;
-          img.alt = "logo";
-          els.entriesPreviewLogos.appendChild(img);
-        });
-      }
       [0, 1, 2].forEach(function (i) {
         const hueco = document.getElementById("entriesLogoDrop" + i);
         const url = d.logos && d.logos[i];
         hueco.style.backgroundImage = url ? "url('" + url + "')" : "";
         hueco.classList.toggle("con-logo", !!url);
+        hueco.title = (url ? "Cambiar el logo " : "Elegir el logo ") + (i + 1);
+        hueco.setAttribute("aria-label", hueco.title);
         document.getElementById("entriesLogoClear" + i).classList.toggle("hidden", !url);
       });
-      if (els.entriesPreviewFooter) {
-        els.entriesPreviewFooter.textContent = d.footerText || DEFAULT_TICKET_DESIGN.footerText;
+      const panel = els.entriesDesignPreview;
+      if (!panel || state.spreadsheetViewMode !== "design") return;
+      const sesion = ticketDesignSession();
+      if (!sesion.previewKey) sesion.previewKey = Symbol();
+      if (panel.ticketPreviewKey !== sesion.previewKey) {
+        const placeholder = document.createElement("div");
+        placeholder.className = "ticket-preview";
+        panel.replaceChildren(placeholder);
+        panel.ticketPreviewKey = sesion.previewKey;
       }
-      generatePreviewQr();
+      const id = ++previewId;
+      const vigente = () => id === previewId && isTicketDesignSessionOpen(sesion) && state.spreadsheetViewMode === "design";
+      cancelAnimationFrame(previewFrame);
+      previewFrame = requestAnimationFrame(async function () {
+        if (!vigente()) return;
+        try {
+          const svg = await sampleTicket(Object.assign({}, d), true);
+          if (vigente()) panel.replaceChildren(svg);
+        } catch {
+          if (vigente()) panel.textContent = "Vista previa no disponible";
+        }
+      });
     }
     function fillEntriesDesignInputs() {
       const d = currentTicketDesign();
       if (els.entriesDesignEventName) {
+        els.entriesDesignEventName.placeholder = effectiveTicketEventName({});
         els.entriesDesignEventName.value = d.eventName || "";
-        els.entriesDesignEventName.placeholder = effectiveTicketEventName(Object.assign({}, d, { eventName: "" }));
       }
       if (els.entriesDesignSubtitle) els.entriesDesignSubtitle.value = d.subtitle || "";
       if (els.entriesDesignHeaderColor) els.entriesDesignHeaderColor.value = d.headerColor;
@@ -4068,9 +3945,9 @@
       const sesion = ticketDesignSession();
       const d = currentTicketDesign();
       if (!sesion.local) sesion.local = Object.assign({}, d);
-      Object.assign(d, patch);
-      Object.assign(sesion.cambios, patch);
-      saveTicketDesignToStorage(d);
+      state.ticketDesign = mergeTicketDesign(d, patch);
+      sesion.cambios = mergeTicketDesign(sesion.cambios, patch);
+      saveTicketDesignToStorage(state.ticketDesign);
       updateEntriesDesignPreview();
       saveTicketDesignChanges();
     }
@@ -4094,33 +3971,47 @@
       });
     }
     function handleEntriesLogoFile(file, slotIndex) {
-      if (!file) return;
+      if (!file || !state.canEdit) return;
+      const sesion = ticketDesignSession();
       const reader = new FileReader();
+      // Una foto puede terminar de procesarse tras cambiar de paella, quitarla o elegir otra.
+      const pendientes = sesion.lecturasLogo || (sesion.lecturasLogo = []);
+      const turno = Symbol();
+      pendientes[slotIndex] = turno;
+      const vigente = () => isTicketDesignSessionOpen(sesion) && state.canEdit &&
+        sesion.lecturasLogo[slotIndex] === turno;
       reader.onload = function () {
         const raw = reader.result;
-        if (typeof raw !== "string") return;
+        if (!vigente() || typeof raw !== "string") return;
         resizeLogoImage(raw, 400).then(function (resized) {
-          const d = currentTicketDesign();
-          const logos = (d.logos || ["", "", ""]).slice();
-          logos[slotIndex] = resized;
-          commitTicketDesignField({ logos: logos });
+          if (!vigente()) return;
+          commitTicketDesignField({ logos: { [slotIndex]: resized } });
         }).catch(function (err) {
-          console.warn(err);
-          showEntriesDesignSaveStatus("No se pudo cargar la imagen");
-        });
+          if (vigente()) showEntriesDesignSaveStatus("No se pudo cargar la imagen");
+        }).finally(function () { if (vigente()) pendientes[slotIndex] = null; });
       };
-      reader.onerror = function () { showEntriesDesignSaveStatus("No se pudo leer el archivo"); };
+      reader.onerror = function () {
+        if (!vigente()) return;
+        pendientes[slotIndex] = null;
+        showEntriesDesignSaveStatus("No se pudo leer el archivo");
+      };
       reader.readAsDataURL(file);
     }
     function renderEntriesDesignerView() {
       const sesion = ticketDesignSession();
+      if (els.entriesDesignerView) {
+        els.entriesDesignerView.querySelectorAll("input, .diseno-logo button, #entriesDesignResetBtn")
+          .forEach(function (control) { control.disabled = !state.canEdit; });
+        els.entriesDesignerView.classList.toggle("solo-lectura", !state.canEdit);
+      }
       if (!Object.keys(sesion.cambios).length && !sesion.enviando) state.ticketDesign = loadTicketDesignFromStorage();
       fillEntriesDesignInputs();
       updateEntriesDesignPreview();
       if (sesion.guardado) return;
+      if (sesion.errorGuardado) return showTicketSaveError(sesion);
       showEntriesDesignSaveStatus("Abriendo el diseño guardado…");
-      loadTicketDesign().then(function () {
-        if (isTicketDesignSessionOpen(sesion) && !sesion.guardado) showEntriesDesignSaveStatus("");
+      loadTicketDesign().then(function (design) {
+        if (design !== undefined && isTicketDesignSessionOpen(sesion) && !sesion.guardado) showEntriesDesignSaveStatus("");
       }).catch(function (err) {
         console.warn("No se ha podido leer el diseño:", err);
         if (!isTicketDesignSessionOpen(sesion) || sesion.guardado) return;
@@ -4145,10 +4036,10 @@
         const fileInput = document.getElementById("entriesLogoInput" + i);
         const clearBtn = document.getElementById("entriesLogoClear" + i);
         if (dropZone && fileInput) {
-          dropZone.addEventListener("click", function () { fileInput.click(); });
+          dropZone.addEventListener("click", function () { if (state.canEdit) fileInput.click(); });
           dropZone.addEventListener("dragover", function (e) {
             e.preventDefault();
-            dropZone.classList.add("drag-over");
+            if (state.canEdit) dropZone.classList.add("drag-over");
           });
           dropZone.addEventListener("dragleave", function () {
             dropZone.classList.remove("drag-over");
@@ -4167,10 +4058,9 @@
         }
         if (clearBtn) {
           clearBtn.addEventListener("click", function () {
-            const d = currentTicketDesign();
-            const logos = (d.logos || ["", "", ""]).slice();
-            logos[i] = "";
-            commitTicketDesignField({ logos: logos });
+            const sesion = ticketDesignSession();
+            if (sesion.lecturasLogo) sesion.lecturasLogo[i] = null;
+            commitTicketDesignField({ logos: { [i]: "" } });
             dropZone.focus();
           });
         }
@@ -4179,6 +4069,7 @@
         els.entriesDesignResetBtn.addEventListener("click", function () {
           const antes = JSON.parse(JSON.stringify(currentTicketDesign()));
           const sesion = ticketDesignSession();
+          sesion.lecturasLogo = [];
           commitTicketDesignField(Object.assign({}, DEFAULT_TICKET_DESIGN, { logos: ["", "", ""] }));
           fillEntriesDesignInputs();
           avisar("El diseño vuelve al original.", { clave: "diseno", accion: { texto: "Deshacer", fn: function () {
@@ -4191,41 +4082,24 @@
       const testBtn = document.getElementById("entriesDesignTestBtn");
       if (testBtn) {
         testBtn.addEventListener("click", function () {
-          const design = currentTicketDesign();
-          const samplePeople = [{
-            name: "Nombre Apellidos",
-            role: "responsable",
-            number: "01",
-            groupTitle: "Grupo de prueba",
-            dni: "00000000A",
-            email: "ejemplo@correo.com",
-            phone: "600 000 000",
-            info: "Entrada normal",
-            sheetRow: 1,
-            code: "PREVIEW-SAMPLE"
-          }];
           testBtn.disabled = true;
-          showEntriesDesignSaveStatus("Preparando el PDF…");
-          renderTicketPdfBlob(samplePeople, {
-            spreadsheetId: "preview",
-            sheetTitle: "Hoja1",
-            eventName: effectiveTicketEventName(design),
-            design: design
-          }).then(function (blob) {
+          const nombre = testBtn.lastElementChild;
+          nombre.textContent = "Preparando…";
+          sampleTicket(Object.assign({}, currentTicketDesign()), false).then(function (blob) {
             downloadBlob(blob, "entrada-prueba.pdf");
-            showEntriesDesignSaveStatus("");
           }).catch(function (err) {
             showEntriesDesignSaveStatus(messageFromError(err, "Error al generar la entrada"));
           }).finally(function () {
             testBtn.disabled = false;
+            nombre.textContent = "Probar";
           });
         });
       }
     }
     function renderTicketPdfBlob(ticketPeople, options) {
-      return loadTicketLibraries().then(function () { return drawTicketPdfBlob(ticketPeople, options); });
+      return loadTicketLibraries().then(function () { return drawTicketPages(ticketPeople, options); });
     }
-    function drawTicketPdfBlob(ticketPeople, options) {
+    function drawTicketPages(ticketPeople, options) {
       const config = options || {};
       const jsPDF = window.jspdf && window.jspdf.jsPDF;
       if (!jsPDF) return Promise.reject(new Error("No se ha cargado el generador de PDF."));
@@ -4248,132 +4122,149 @@
       }
 
       return Promise.all(activeLogos.map(loadImgDims)).then(function (logoDims) {
-        // Logo slot layout: max height 13mm, max width 13mm per logo
-        const LOGO_MAX_H = 13;
-        const LOGO_MAX_W = 13;
+        const logoSize = activeLogos.length === 3 ? 11 : 13;
         const LOGO_GAP = 2;
         const HEADER_RIGHT = 95;
         const TEXT_LEFT = 10;
-        const HEADER_H = 26;
 
         const slotWidths = logoDims.map(function (dim) {
           const ratio = dim.w / dim.h;
-          const scaledW = Math.min(LOGO_MAX_W, LOGO_MAX_H * ratio);
-          const scaledH = Math.min(LOGO_MAX_H, LOGO_MAX_W / ratio);
+          const scaledW = Math.min(logoSize, logoSize * ratio);
+          const scaledH = Math.min(logoSize, logoSize / ratio);
           return { w: Math.round(scaledW * 100) / 100, h: Math.round(scaledH * 100) / 100 };
         });
         const totalLogoW = slotWidths.reduce(function (s, slot) { return s + slot.w; }, 0) + (activeLogos.length > 1 ? (activeLogos.length - 1) * LOGO_GAP : 0);
         const logoGroupX = activeLogos.length ? (HEADER_RIGHT - totalLogoW) : HEADER_RIGHT;
-        const titleMaxWidth = activeLogos.length ? Math.max(44, logoGroupX - TEXT_LEFT - 3) : 85;
-
-        const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: [105, 148] });
+        const titleMaxWidth = logoGroupX - TEXT_LEFT - (activeLogos.length ? 3 : 0);
+        const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: [105, 148], compress: true, putOnlyUsedFonts: true });
+        // Solo la salida cambia. El SVG conserva el milímetro del PDF como unidad.
+        const svg = config.preview ? document.createElementNS("http://www.w3.org/2000/svg", "svg") : null;
+        function shape(tag, attrs, value) {
+          const node = document.createElementNS(svg.namespaceURI, tag);
+          for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+          if (value) node.textContent = value;
+          svg.appendChild(node);
+        }
+        if (svg) {
+          svg.setAttribute("class", "ticket-preview");
+          svg.setAttribute("viewBox", "0 0 105 148");
+          svg.setAttribute("role", "img");
+          svg.setAttribute("aria-label", ["Vista previa", config.eventName, subtitleOverride, footerText].filter(Boolean).join(". "));
+        }
+        function picture(url, x, y, width, height) {
+          if (svg) shape("image", { href: url, x, y, width, height });
+          else doc.addImage(url, url.startsWith("data:image/jpeg") ? "JPEG" : "PNG", x, y, width, height, undefined, "FAST");
+        }
+        // Medir con la misma fuente y el mismo interlineado que se usan en el PDF.
+        function block(text, width, weight, size, minimum, rows) {
+          const value = String(text).replace(/\s+/g, " ").trim();
+          doc.setFont("helvetica", weight);
+          for (;;) {
+            doc.setFontSize(size);
+            const lines = doc.splitTextToSize(value, width);
+            if (lines.length <= rows || size <= minimum) {
+              const mm = size * 25.4 / 72;
+              return { lines, weight, size, baseline: mm * .8, height: mm * (1 + (lines.length - 1) * 1.15) };
+            }
+            size = Math.max(minimum, size - .5);
+          }
+        }
+        function printBlock(part, x, top) {
+          doc.setFont("helvetica", part.weight);
+          doc.setFontSize(part.size);
+          if (svg) {
+            const size = part.size * 25.4 / 72;
+            part.lines.forEach((s, i) => shape("text", {
+              x, y: top + part.baseline + size * i * 1.15, fill: doc.getTextColor(),
+              "font-size": size, "font-weight": part.weight
+            }, s));
+          } else doc.text(part.lines, x, top + part.baseline, { lineHeightFactor: 1.15 });
+        }
+        const title = block(config.eventName || "ENTRADA OFICIAL", titleMaxWidth, "bold", 14, 10.5, 3);
+        const topHeight = Math.max(title.height, ...slotWidths.map(slot => slot.h));
+        const footer = block(footerText, 85, "normal", 8, 7.5, 2);
+        const dividerY = Math.min(134, 139 - footer.height);
 
         people.forEach(function (person, index) {
           if (index > 0) doc.addPage([105, 148], "portrait");
           const qrText = buildTicketQrText(config.spreadsheetId, config.sheetTitle, person.sheetRow, person.role, person.number, person.code);
           const qrDataUrl = createQrDataUrl(qrText);
 
-          doc.setFillColor(255, 255, 255);
-          doc.rect(0, 0, 105, 148, "F");
-
+          const role = person.role === "responsable" ? "Responsable" : ("Asistente #" + (person.number || ""));
+          const group = "Grupo: " + (person.groupTitle || "Sin grupo") + " - " + role;
+          const caption = block(subtitleOverride || group, 85, "normal", 10, 8.5, 2);
+          const headerHeight = Math.max(26, topHeight + caption.height + 9);
+          const top = (headerHeight - topHeight - caption.height - 2) / 2;
           doc.setFillColor(headerRgb.r, headerRgb.g, headerRgb.b);
-          doc.rect(0, 0, 105, 26, "F");
-
+          if (svg) shape("rect", { width: 105, height: headerHeight, fill: doc.getFillColor() });
+          else doc.rect(0, 0, 105, headerHeight, "F");
           doc.setTextColor(headerTextRgb.r, headerTextRgb.g, headerTextRgb.b);
-          doc.setFont("helvetica", "bold");
+          printBlock(title, TEXT_LEFT, top + (topHeight - title.height) / 2);
+          printBlock(caption, TEXT_LEFT, top + topHeight + 2);
 
-          let eventName = String(config.eventName || "ENTRADA OFICIAL").trim();
-          if (eventName.length > 32) eventName = eventName.substring(0, 30) + "...";
+          let lx = logoGroupX;
+          activeLogos.forEach(function (logoUrl, li) {
+            const slot = slotWidths[li];
+            try {
+              picture(logoUrl, lx, top + (topHeight - slot.h) / 2, slot.w, slot.h);
+            } catch (err) {
+              console.warn("No se pudo insertar el logo:", err);
+            }
+            lx += slot.w + LOGO_GAP;
+          });
 
-          doc.setFontSize(14);
-          doc.text(eventName, 10, 13, { maxWidth: titleMaxWidth });
-
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(10);
-
-          const roleInGroup = person.role === "responsable" ? "Responsable" : ("Asistente #" + (person.number || ""));
-          const groupText = "Grupo: " + String(person.groupTitle || "Sin Grupo").substring(0, 50) + " - " + roleInGroup;
-          const headerSubText = subtitleOverride ? (subtitleOverride + " · " + groupText) : groupText;
-
-          doc.setTextColor(
-            Math.round(headerTextRgb.r * 0.85 + 255 * 0.15),
-            Math.round(headerTextRgb.g * 0.85 + 230 * 0.15),
-            Math.round(headerTextRgb.b * 0.85 + 200 * 0.15)
-          );
-          doc.text(headerSubText, 10, 21, { maxWidth: titleMaxWidth });
-
-          if (activeLogos.length) {
-            var lx = logoGroupX;
-            activeLogos.forEach(function (logoUrl, li) {
-              const slot = slotWidths[li];
-              const drawY = (HEADER_H - slot.h) / 2;
-              try {
-                const fmt = logoUrl.indexOf("data:image/jpeg") === 0 ? "JPEG" : "PNG";
-                doc.addImage(logoUrl, fmt, lx, drawY, slot.w, slot.h, undefined, "FAST");
-              } catch (err) {
-                console.warn("No se pudo insertar el logo:", err);
-              }
-              lx += slot.w + LOGO_GAP;
-            });
+          const qrY = headerHeight + 5;
+          const qrSize = 39;
+          picture(qrDataUrl, 96 - qrSize, qrY, qrSize, qrSize);
+          const name = block(person.name || "Asistente", 45, "bold", 16, 10, 4);
+          doc.setTextColor(30, 30, 30);
+          printBlock(name, TEXT_LEFT, qrY + 5);
+          let bottom = qrY + 5 + name.height;
+          if (subtitleOverride) {
+            const team = block(group, 45, "normal", 9.5, 7.5, 3);
+            doc.setTextColor(78, 78, 78);
+            printBlock(team, TEXT_LEFT, bottom + 2);
+            bottom += 2 + team.height;
           }
-        
-        // QR Code (Right aligned)
-        doc.addImage(qrDataUrl, "PNG", 64, 34, 32, 32);
-        
-        // Info Section (Left side)
-        let leftY = 38;
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(16);
-        doc.setTextColor(30, 30, 30);
-        const nameWrapped = doc.splitTextToSize(String(person.name || "Asistente"), 52);
-        doc.text(nameWrapped, 10, leftY);
-        leftY += nameWrapped.length * 6 + 4;
-        
-        // Details List (Below QR / Name bounds)
-        let currentY = Math.max(leftY, 72);
-        
-        const drawField = function(label, value, x, y, valWidth) {
-          doc.setFontSize(7);
-          doc.setTextColor(140, 140, 140);
-          doc.setFont("helvetica", "normal");
-          doc.text(String(label).toUpperCase(), x, y);
-          doc.setFontSize(10);
-          doc.setTextColor(20, 20, 20);
-          doc.setFont("helvetica", "bold");
-          const valStr = String(value || "-");
-          const valWrapped = doc.splitTextToSize(valStr, valWidth || 40);
-          doc.text(valWrapped, x, y + 4.5);
-          return 4.5 + (valWrapped.length * 4.5);
-        };
-        
-        let r1 = drawField("DNI", person.dni, 10, currentY, 85);
-        currentY += r1 + 6;
-        
-        let r2 = drawField("EMAIL", person.email, 10, currentY, 85);
-        currentY += r2 + 6;
-        
-        if (person.phone) {
-          let rPhone = drawField("TELÉFONO", person.phone, 10, currentY, 85);
-          currentY += rPhone + 6;
-        }
-        
-        if (person.info) {
-          let rInfo = drawField("TIPO DE ENTRADA / OBSERVACIONES", person.info, 10, currentY, 85);
-          currentY += rInfo + 6;
-        }
-        
-        // Footer message (Replacing old status/code)
-        doc.setDrawColor(230, 230, 230);
-        doc.setLineWidth(0.5);
-        doc.line(10, 134, 95, 134);
-        
-        doc.setFontSize(8);
-        doc.setTextColor(150, 150, 150);
-        doc.setFont("helvetica", "normal");
-        doc.text(footerText, 10, 140, { maxWidth: 85 });
 
+          const start = Math.max(bottom, qrY + qrSize) + 5;
+          function details(compact) {
+            const space = compact ? 1 : 1.5;
+            const field = (label, value, width) => ({
+              label: block(label, width, "normal", 7.5, 7.5, 1),
+              value: block(value || "-", width, "bold", compact ? 8 : 10, compact ? 7.5 : 8.5, 2)
+            });
+            const first = [field("DNI", person.dni, 40)];
+            if (person.phone) first.push(field("TELÉFONO", person.phone, 40));
+            const rows = [first, [field("EMAIL", person.email, 85)]];
+            if (person.info) rows.push([field("TIPO DE ENTRADA / OBSERVACIONES", person.info, 85)]);
+            const heights = rows.map(row => Math.max(...row.map(f => f.label.height + space + f.value.height)));
+            const gap = Math.min(8, (dividerY - start - heights.reduce((a, b) => a + b, 0)) / rows.length);
+            return { rows, heights, gap, space };
+          }
+          let fields = details(false);
+          if (fields.gap < 2) fields = details(true);
+          if (fields.gap < 1) throw new Error("El texto no cabe en la entrada de " + String(person.name || "esta persona").slice(0, 60) + ".");
+          let y = start;
+          fields.rows.forEach((row, i) => {
+            row.forEach((f, column) => {
+              const x = TEXT_LEFT + column * 45;
+              doc.setTextColor(88, 88, 88);
+              printBlock(f.label, x, y);
+              doc.setTextColor(20, 20, 20);
+              printBlock(f.value, x, y + f.label.height + fields.space);
+            });
+            y += fields.heights[i] + fields.gap;
+          });
+
+          doc.setDrawColor(220, 220, 220);
+          doc.setLineWidth(.3);
+          if (svg) shape("line", { x1: 10, x2: 95, y1: dividerY, y2: dividerY, stroke: "#dcdcdc", "stroke-width": .3 });
+          else doc.line(10, dividerY, 95, dividerY);
+          doc.setTextColor(88, 88, 88);
+          printBlock(footer, TEXT_LEFT, dividerY + 4);
         }); // end people.forEach
-        return doc.output("blob");
+        return svg || doc.output("blob");
       }); // end Promise.all logoDims
     }
     function downloadBlob(blob, fileName) {
@@ -4587,7 +4478,10 @@
       setStatusOnElement(document.getElementById("envioEstado"), "", "");
       pintarEnvio();
       document.getElementById("envioModal").classList.add("visible");
-      enfocar(document.getElementById("envioConfirmarBtn"));
+      lista.scrollTop = 0;
+      document.getElementById("envioCard").scrollTop = 0;
+      // Un segundo Intro al abrir no debe confirmar un envío colectivo.
+      enfocar(document.getElementById("envioTitulo"));
     }
     function pintarEnvio() {
       const filas = filasEnvio();
@@ -4597,7 +4491,7 @@
       boton.disabled = envio.enviando || !marcadas;
       document.getElementById("envioCancelBtn").textContent = envio.enviando ? "Parar" : (envio.hecho ? "Cerrar" : "Cancelar");
       document.getElementById("envioMensaje").disabled = envio.enviando;
-      const libres = filas.filter(function (f) { return !f.querySelector("input").disabled; });
+      const libres = filas.filter(function (f) { return envio.enviando ? !f.casilla : !f.querySelector("input").disabled; });
       const todas = document.getElementById("envioTodas");
       document.getElementById("envioTodasFila").classList.toggle("hidden", filas.length < 2);
       todas.disabled = envio.enviando || !libres.length;
@@ -4614,6 +4508,9 @@
       document.getElementById("envioModal").classList.remove("visible");
       if (vuelta && vuelta.isConnected) vuelta.focus({ preventScroll: true });
     }
+    function envioVigente(actual) {
+      return envio === actual && state.spreadsheetId === actual.hoja && state.currentSheetTitle === actual.title && state.canEdit;
+    }
     async function enviarMarcadas() {
       if (!envio || envio.enviando) return;
       const actual = envio;
@@ -4626,42 +4523,85 @@
       filasEnvio().forEach(function (f) { f.casilla = f.querySelector("input").disabled; f.querySelector("input").disabled = true; });
       setStatusOnElement(estado, "Preparando las entradas…", "");
       pintarEnvio();
+      document.getElementById("envioCancelBtn").focus({ preventScroll: true });
       const poner = function (fila, mensaje, tono) {
         const nodo = fila.querySelector(".envio-estado");
         nodo.textContent = mensaje;
         nodo.dataset.tone = tono || "";
       };
-      let bien = 0, mal = 0;
+      let bien = 0, mal = 0, omitidas = 0, sinAnotar = false;
+      const pendientes = [];
+      const guardar = async function () {
+        if (!pendientes.length) return;
+        try {
+          if (!await apuntarEnviadas(actual, pendientes)) sinAnotar = true;
+        } catch (err) {
+          console.warn("No se ha podido confirmar el estado de la entrada:", err);
+          sinAnotar = true;
+        }
+        pendientes.length = 0;
+      };
       try {
+        if (!envioVigente(actual)) throw errorGoogle("Vuelve a abrir la lista de entradas.", {});
         const claves = new Set(filas.map(function (f) { return f.persona.key; }));
         const gente = await emitirEntradas(Array.from(new Set(filas.map(function (f) { return f.persona.groupId; }))), function (p) { return claves.has(p.key); });
-        const design = await disenoParaEntradas();
-        const evento = effectiveTicketEventName(design);
-        const padre = await getEntradasParentFolderId();
-        if (!padre) throw errorGoogle("No se encuentra la carpeta de la paella en Drive.", {});
-        const carpeta = (await findOrCreateDriveSubfolder(padre, ENTRADAS_FOLDER_NAME)).id;
+        let design, evento, carpeta;
         for (const fila of filas) {
-          if (actual.parar || state.spreadsheetId !== actual.hoja) break;
-          const persona = gente.find(function (p) { return p.key === fila.persona.key; });
-          if (!persona || persona.email !== fila.persona.email) { mal += 1; poner(fila, "Los datos han cambiado", "error"); continue; }
-          setStatusOnElement(estado, "Enviando " + (bien + mal + 1) + " de " + filas.length + "…", "");
+          if (actual.parar || !envioVigente(actual)) break;
+          const anterior = fila.persona;
+          const emitida = gente.find(function (p) { return p.key === anterior.key; });
+          const grupo = findSheetGroupById(anterior.groupId);
+          const persona = emitida && grupo && canEmitTicketsForPaymentStatus(grupo.payment.status) &&
+            buildTicketPeopleFromGroup(grupo).find(function (p) { return p.key === anterior.key && p.code === emitida.code; });
+          if (!persona || persona.email !== anterior.email || persona.name !== anterior.name || (anterior.guardado && anterior.code !== persona.code)) {
+            mal += 1; poner(fila, "Los datos han cambiado", "error"); continue;
+          }
+          // Una marca anterior al envío de otro dispositivo no equivale a pedir un reenvío.
+          if (tieneEntrada(persona) && persona.status !== anterior.status) {
+            omitidas += 1;
+            fila.persona = persona;
+            fila.querySelector("input").checked = false;
+            poner(fila, persona.status === "HA ENTRADO" ? "Ya ha entrado" : "Ya enviada", "good");
+            continue;
+          }
+          if (!carpeta) {
+            design = await disenoParaEntradas();
+            if (actual.parar || !envioVigente(actual)) break;
+            evento = effectiveTicketEventName(design);
+            const padre = await getEntradasParentFolderId();
+            if (!padre) throw errorGoogle("No se encuentra la carpeta de la paella en Drive.", {});
+            if (actual.parar || !envioVigente(actual)) break;
+            carpeta = (await findOrCreateDriveSubfolder(padre, ENTRADAS_FOLDER_NAME)).id;
+            if (actual.parar || !envioVigente(actual)) break;
+          }
+          setStatusOnElement(estado, "Enviando " + (bien + mal + omitidas + 1) + " de " + filas.length + "…", "");
           poner(fila, "Enviando…");
+          fila.removeAttribute("title");
           try {
             await enviarEntrada(persona, design, carpeta, evento, texto);
             bien += 1;
+            if (!tieneEntrada(persona)) pendientes.push(persona);
+            fila.persona = Object.assign({}, persona, { status: persona.status === "HA ENTRADO" ? persona.status : "Enviada" });
             poner(fila, "Enviada", "good");
             fila.querySelector("input").checked = false;
-            apuntarEnviada(actual.title, persona);
+            if (pendientes.length >= 8) await guardar();
           } catch (err) {
             console.warn("No se ha enviado una entrada:", err);
             mal += 1;
-            poner(fila, err.red ? "Sin confirmar" : "No se ha enviado", "error");
+            poner(fila, err.sinRed ? "Sin confirmar" : "No se ha enviado", "error");
             fila.title = messageFromError(err, "");
-            if (err.sesion || err.status === 429 || (err.status === 403 && /limit/i.test(err.message))) { setStatusOnElement(estado, messageFromError(err, ""), "error"); break; }
+            if (err.sesion || err.status === 429 || (err.status === 403 && /limit/i.test(err.message))) break;
           }
         }
-        const quedan = filas.length - bien - mal;
-        setStatusOnElement(estado, (bien ? cuantos(bien, "entrada enviada", "entradas enviadas") + "." : "") + (mal ? " " + cuantos(mal, "no ha salido", "no han salido") + "; puedes volver a intentarlo." : "") + (quedan ? " " + cuantos(quedan, "queda", "quedan") + " por enviar." : ""), mal || quedan ? "error" : "good");
+        await guardar();
+        const quedan = filas.length - bien - mal - omitidas;
+        const resumen = [];
+        if (bien) resumen.push(cuantos(bien, "entrada enviada", "entradas enviadas") + ".");
+        if (omitidas) resumen.push(cuantos(omitidas, "ya tenía entrada", "ya tenían entrada") + ".");
+        if (mal) resumen.push(cuantos(mal, "no ha salido", "no han salido") + ". Puedes volver a intentarlo.");
+        if (quedan) resumen.push(cuantos(quedan, "queda", "quedan") + " por enviar.");
+        if (sinAnotar) resumen.push("Revisa el estado en la hoja. No se pudo confirmar.");
+        setStatusOnElement(estado, resumen.join(" "), mal || quedan || sinAnotar ? "error" : "good");
         actual.hecho = true;
       } catch (err) {
         console.warn(err);
@@ -4674,11 +4614,38 @@
         refreshGroupsScreen();
       }
     }
-    function apuntarEnviada(title, persona) {
-      const group = findSheetGroupById(persona.groupId);
-      const ahora = group && buildTicketPeopleFromGroup(group).find(function (p) { return p.code === persona.code; });
-      if (!ahora || ahora.status === "HA ENTRADO" || !(ahora.statusCol >= 0)) return;
-      applySheetGroupCellDraft(title, ahora.sheetRow, ahora.statusCol, "Enviada", { delay: 600, skipHistory: true });
+    // La puerta puede registrar un acceso mientras Drive reparte los PDF. Agrupar los
+    // envíos evita un guardado por correo y permite comprobar la hoja antes de anotar.
+    function apuntarEnviadas(actual, personas) {
+      return enTurno(async function () {
+        for (let intento = 0; ; intento += 1) {
+          if (!envioVigente(actual)) return false;
+          const rows = await fetchSheetRowsByTitle(actual.title);
+          if (!envioVigente(actual)) return false;
+          const modelo = buildPaellaGroupsFromSheetRows(rows, actual.title);
+          const ahora = modelo.groups.flatMap(function (g) { return buildTicketPeopleFromGroup(g); });
+          const celdas = [];
+          let completo = true;
+          for (const persona of personas) {
+            const misma = ahora.filter(function (p) { return p.code === persona.code; });
+            const p = misma[0];
+            if (misma.length !== 1 || p.email !== persona.email || p.name !== persona.name || !(p.statusCol >= 0)) { completo = false; continue; }
+            if (!tieneEntrada(p)) celdas.push({ row: p.sheetRow, col: p.statusCol, value: "Enviada" });
+          }
+          if (celdas.length) {
+            try {
+              await escribirLector({ id: actual.hoja, title: actual.title }, celdas);
+            } catch (err) {
+              // Tras un corte se comprueba lo que llegó. Nunca se repite el correo.
+              if (!intento && esFalloPasajero(err)) continue;
+              throw err;
+            }
+            celdas.forEach(function (c) { rows[c.row][c.col] = c.value; });
+          }
+          if (envioVigente(actual)) announceSheetChanges(actual.title, adoptSheetRows(actual.title, rows));
+          return completo;
+        }
+      });
     }
     /* ─── ENTRADAS: WHO HAS IT AND WHO DOES NOT ───────────────────────── */
     function gruposConEntradas() {
@@ -4845,7 +4812,7 @@
     /** The door is one more section of the paella. The camera waits to be asked for. */
     function abrirPuerta() {
       if (lector && lector.id === state.spreadsheetId) { pintarLector(); return; }
-      lector = { id: state.spreadsheetId, title: pestanaDeGrupos.title, pestanas: null, gente: [], registro: [], leido: 0, fallos: 0, turno: Promise.resolve(), porEscribir: new Map(), marcando: new Set(), persona: null };
+      lector = { id: state.spreadsheetId, title: pestanaDeGrupos.title, pestanas: null, gente: [], registro: [], leido: 0, fallos: 0, turno: Promise.resolve(), porEscribir: new Set(), marcando: new Set(), persona: null };
       lec("Buscar").value = "";
       lec("Lista").innerHTML = "";
       cerrarFichaLector();
@@ -4921,7 +4888,7 @@
     }
     function accesoDe(este, p) {
       const vigente = PaellasNucleo.entradaVigente(este.registro, p.clave);
-      if (vigente) return { dentro: true, hora: vigente.hora, por: vigente.por };
+      if (vigente) return { dentro: true, hora: vigente.hora, por: vigente.por, marca: vigente.marca };
       // Marked by hand in the sheet (or by an older version), with nothing in the log.
       const enRegistro = este.registro.some(function (fila) { return PaellasNucleo.limpiarCodigo(fila[0]) === p.clave; });
       return { dentro: p.status === "HA ENTRADO" && !enRegistro, hora: p.scannedAt, por: "" };
@@ -5043,7 +5010,7 @@
       ponerTexto(lec("Nada"), este.leido && consulta && !lista.length ? "Nadie coincide con «" + lec("Buscar").value.trim() + "»." : "");
       if (este.persona && !este.ocupado && !este.resuelto) {
         const ahora = buscarEnLector(este, este.persona.clave);
-        if (ahora && ahora.dentro !== este.persona.dentro) abrirFichaLector(ahora);
+        if (ahora && (ahora.dentro !== este.persona.dentro || ahora.marca !== este.persona.marca || cambioEnPuerta(este.persona, ahora))) abrirFichaLector(ahora);
       }
     }
     /** What is missing in the payment of their group, or nothing. */
@@ -5052,6 +5019,11 @@
       if (pago === GROUP_PAYMENT_STATUS_PAID) return null;
       const importe = parseEuroAmount(p.pago.amount);
       return { titulo: pago === GROUP_PAYMENT_STATUS_REQUEST ? "Grupo sin aceptar" : (pago === GROUP_PAYMENT_STATUS_PARTIAL ? "Ha pagado una parte" : "No ha pagado"), corto: importe ? euros(importe) : "" };
+    }
+    function cambioEnPuerta(antes, ahora) {
+      return antes.name !== ahora.name || antes.dni !== ahora.dni ||
+        normalizePaymentStatus(antes.pago.status) !== normalizePaymentStatus(ahora.pago.status) ||
+        (!!deudaDe(ahora) && antes.pago.amount !== ahora.pago.amount);
     }
     function crearFilaPuerta() {
       const fila = document.createElement("li");
@@ -5094,8 +5066,11 @@
         if (este !== lector) return;
         pintarLector();
         if (resultado.bien) {
-          avisar(p.name + " ha entrado.", { clave: "puerta", accion: { texto: "Deshacer", fn: function () { deshacerEntrada(este, p); } } });
+          avisar(p.name + " ha entrado.", { clave: "puerta", accion: { texto: "Deshacer", fn: function () { deshacerEntrada(este, resultado.persona); } } });
           ponerEstadosPendientes(este);
+        } else if (resultado.revisar) {
+          if (!este.ocupado && !este.persona) abrirFichaLector(resultado.revisar);
+          else avisar(p.name + ": revisa los datos antes de darle acceso.", { tono: "error", clave: "puerta" });
         } else if (resultado.ya && !este.ocupado) abrirFichaLector(Object.assign({}, resultado.ya, { dentro: true }));
         else avisar(p.name + ": " + (resultado.ya ? "ya había entrado." : resultado.titulo.toLowerCase() + ". " + resultado.detalle), { tono: "error", clave: "puerta" });
       } catch (err) {
@@ -5115,6 +5090,11 @@
         avisar(p.name + " puede volver a entrar.", { clave: "puerta" });
       } catch (err) {
         console.warn(err);
+        if (err.cambiado) {
+          if (este === lector) pintarLector();
+          avisar(err.message, { tono: "error", clave: "puerta" });
+          return;
+        }
         avisar("No se ha podido deshacer la entrada de " + p.name + ". " + messageFromError(err, ""), { tono: "error", clave: "puerta", fija: true, accion: { texto: "Reintentar", fn: function () { deshacerEntrada(este, p); } } });
       }
     }
@@ -5243,19 +5223,26 @@
         const ahora = buscarEnLector(este, p.clave);
         if (!ahora) return { titulo: "Ya no está en la lista", detalle: "Alguien ha cambiado su grupo hace un momento." };
         if (ahora.dentro) return { ya: ahora };
+        if (cambioEnPuerta(p, ahora)) return { revisar: ahora };
         const linea = await apuntarEnRegistro(este, ahora, PaellasNucleo.ENTRA);
         const vigente = PaellasNucleo.entradaVigente(este.registro, p.clave);
-        if (!vigente || vigente.marca !== linea.marca) return { ya: buscarEnLector(este, p.clave) || ahora };
-        este.porEscribir.set(p.clave, { status: "HA ENTRADO", scannedAt: linea.hora });
-        return { bien: true };
+        if (!vigente) return { titulo: "Entrada anulada", detalle: "Comprueba el último acceso." };
+        if (vigente.marca !== linea.marca) return { ya: buscarEnLector(este, p.clave) || ahora };
+        este.porEscribir.add(p.clave);
+        return { bien: true, persona: Object.assign({}, ahora, { marca: linea.marca }) };
       });
     }
     function quitarEntrada(este, p) {
       return enTurnoLector(este, async function () {
         await leerLector(este);
         await prepararUnaVez(este);
-        await apuntarEnRegistro(este, p, PaellasNucleo.ANULADA);
-        este.porEscribir.set(p.clave, { status: p.code ? "Emitida" : "", scannedAt: "" });
+        const ahora = buscarEnLector(este, p.clave);
+        // Deshacer se refiere a aquel acceso, no a otra entrada posterior con el mismo QR.
+        if (!ahora || ahora.marca !== p.marca) throw errorGoogle("El acceso ha cambiado. Revisa la ficha.", { cambiado: true });
+        if (!ahora.dentro) return;
+        await apuntarEnRegistro(este, ahora, PaellasNucleo.ANULADA);
+        if (PaellasNucleo.entradaVigente(este.registro, p.clave)) throw errorGoogle("Hay un acceso posterior.", { cambiado: true });
+        este.porEscribir.add(p.clave);
       });
     }
     async function dejarEntrar(p) {
@@ -5266,7 +5253,8 @@
       try {
         const resultado = await apuntarEntrada(este, p);
         if (este !== lector) return;
-        if (resultado.ya) abrirFichaLector(Object.assign({}, resultado.ya, { dentro: true }));
+        if (resultado.revisar) abrirFichaLector(resultado.revisar);
+        else if (resultado.ya) abrirFichaLector(Object.assign({}, resultado.ya, { dentro: true }));
         else if (!resultado.bien) { este.resuelto = true; playScanBeep("error"); fichaLector(resultado.titulo, "mal", resultado.detalle, p, { no: "Seguir" }); }
         else {
           este.resuelto = true;
@@ -5297,7 +5285,7 @@
         if (este !== lector) return;
         const ahora = buscarEnLector(este, p.clave);
         const vigente = PaellasNucleo.entradaVigente(este.registro, p.clave);
-        if (ahora && vigente) este.porEscribir.set(p.clave, { status: "HA ENTRADO", scannedAt: vigente.hora });
+        if (ahora && vigente) este.porEscribir.add(p.clave);
         if (ahora) abrirFichaLector(ahora); else cerrarFichaLector();
         pintarLector();
       } catch (err) {
@@ -5372,11 +5360,13 @@
       if (!este.porEscribir.size) return Promise.resolve();
       return enTurnoLector(este, async function () {
         const celdas = [];
-        const claves = Array.from(este.porEscribir.keys());
+        const claves = Array.from(este.porEscribir);
         claves.forEach(function (clave) {
+          // Un reintento puede ir detrás de otro teléfono. Prima el registro recién leído.
           const p = buscarEnLector(este, clave);
-          const valor = este.porEscribir.get(clave);
-          if (p) celdas.push({ row: p.sheetRow, col: p.statusCol, value: valor.status }, { row: p.sheetRow, col: p.scannedAtCol, value: valor.scannedAt });
+          if (!p) return;
+          const estado = p.dentro ? "HA ENTRADO" : (p.code ? "Emitida" : "");
+          celdas.push({ row: p.sheetRow, col: p.statusCol, value: estado }, { row: p.sheetRow, col: p.scannedAtCol, value: p.dentro ? p.hora : "" });
         });
         await escribirLector(este, celdas);
         claves.forEach(function (clave) { este.porEscribir.delete(clave); });
@@ -5460,7 +5450,27 @@
         try {
           if (window.BarcodeDetector && (await window.BarcodeDetector.getSupportedFormats()).indexOf("qr_code") !== -1) {
             const nativo = new window.BarcodeDetector({ formats: ["qr_code"] });
-            return function (fuente) { return nativo.detect(fuente).then(function (c) { return c[0] ? c[0].rawValue : ""; }); };
+            const incompatibles = new Set();
+            let local;
+            return async function (fuente, ancho, alto) {
+              const tipo = fuente instanceof HTMLVideoElement ? "video" : "foto";
+              if (!incompatibles.has(tipo)) {
+                try {
+                  const codigos = await nativo.detect(fuente);
+                  return codigos[0] ? codigos[0].rawValue : "";
+                } catch {
+                  // Algunos navegadores anuncian soporte para QR pero rechazan fotos o vídeo.
+                  if (!ancho || !alto) return "";
+                }
+              }
+              if (!local) {
+                try { local = await conLibreria(); }
+                catch { throw errorGoogle("No se ha podido cargar el lector de códigos.", { sinLector: true }); }
+              }
+              const texto = await local(fuente, ancho, alto);
+              incompatibles.add(tipo);
+              return texto;
+            };
           }
         } catch (err) { console.warn(err); }
         return conLibreria();
@@ -5472,7 +5482,15 @@
       const este = lector;
       const video = lec("Video");
       if (video.readyState >= 2 && !este.persona && !este.ocupado && !este.foto) {
-        const texto = await Promise.resolve(leer(video, video.videoWidth, video.videoHeight)).catch(function () { return ""; });
+        let texto = "";
+        try { texto = await leer(video, video.videoWidth, video.videoHeight); }
+        catch (err) {
+          // Un fotograma ilegible se puede saltar. Evitar pedir el mismo archivo en bucle sin conexión.
+          if (err?.sinLector && mia === camara) {
+            apagarCamara("No se ha podido iniciar la lectura. Vuelve a encender la cámara o usa una foto.");
+            return;
+          }
+        }
         if (mia !== camara) return;
         const ahora = Date.now();
         // The same ticket still in front of the camera does not count again, and a code
@@ -5502,7 +5520,7 @@
       } catch (err) {
         if (!vigente()) return;
         console.warn(err);
-        estadoLector("No se ha podido abrir esa foto.", "error");
+        estadoLector(err?.sinLector ? err.message : "No se ha podido abrir esa foto.", "error");
       } finally {
         if (este.foto === turno) este.foto = null;
         if (imagen) imagen.close();
@@ -11328,7 +11346,7 @@
     });
     window.addEventListener("pagehide", handleSessionPageExit);
     window.addEventListener("beforeunload", function (event) {
-      if (!currentDriveFileId() || !(hasPendingChanges() || state.saveInFlight || hasPendingTicketDesign())) return;
+      if (!currentDriveFileId() || !(hasPendingChanges() || state.saveInFlight || hasPendingTicketDesign() || (envio && envio.enviando))) return;
       flushPendingChanges({ force: true });
       event.preventDefault();
       event.returnValue = "";

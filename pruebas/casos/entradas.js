@@ -104,6 +104,22 @@ module.exports = (prueba) => {
       await e.cerrarContextos();
     }
   });
+  prueba("el diseño guardado por otra persona sustituye la copia de este dispositivo sin volver a escribirlo", async (e) => {
+    const { d, p } = await entradas(e);
+    await abrirDiseno(p);
+    await p.fill("#entriesDesignEventName", "Copia antigua");
+    await hasta(() => /Copia antigua/.test(String((diseno(d)[0] || {}).contenido)), "diseño en Drive");
+    await p.waitForFunction(() => !hasPendingTicketDesign());
+    await irA(p, "groups");
+    const archivo = diseno(d)[0];
+    archivo.contenido = JSON.stringify(Object.assign(JSON.parse(String(archivo.contenido)), { eventName: "De otra persona" }));
+    const antes = archivo.contenido;
+    await abrirDiseno(p);
+    await p.waitForFunction(() => document.querySelector("#entriesDesignEventName").value === "De otra persona");
+    await p.waitForTimeout(1200);
+    assert.strictEqual(diseno(d)[0].contenido, antes);
+    limpio(p);
+  });
   prueba("PA-02: «guardado» solo sale cuando Drive lo confirma, y si falla se puede reintentar", async (e) => {
     const { d, p } = await entradas(e);
     await abrirDiseno(p);
@@ -122,21 +138,23 @@ module.exports = (prueba) => {
     await p.click("#entriesDesignRetryBtn");
     await hasta(() => diseno(d).some((f) => String(f.contenido).includes("Fiesta rechazada")), "se guarda al reintentar");
   });
-  prueba("el diseño admite logos, colores y una entrada de prueba", async (e) => {
+  prueba("el diseño guarda los colores, y Restablecer se puede deshacer", async (e) => {
     const { d, p } = await entradas(e);
     await abrirDiseno(p);
-    await p.waitForFunction(() => document.querySelector("#entriesPreviewQrImg").naturalWidth > 0);
-    const logo = await p.screenshot({ clip: { x: 0, y: 0, width: 60, height: 40 } });
-    await p.setInputFiles("#entriesLogoInput1", { name: "logo.png", mimeType: "image/png", buffer: logo });
-    await p.waitForSelector("#entriesPreviewLogos img");
-    await p.fill("#entriesDesignHeaderColor", "#2a6f4e");
     const guardado = () => JSON.parse(String((diseno(d)[0] || {}).contenido || "{}"));
-    await hasta(() => { const g = guardado(); return g.logos && /^data:image/.test(g.logos[1]) && g.headerColor === "#2a6f4e"; }, "logo y color guardados en Drive");
-    const [archivo] = await Promise.all([p.waitForEvent("download"), p.click("#entriesDesignTestBtn")]);
-    assert.match(archivo.suggestedFilename(), /\.pdf$/);
-    await p.click("#entriesLogoClear1");
-    await hasta(() => !guardado().logos[1], "logo quitado de Drive");
-    assert.strictEqual(await p.locator("#entriesPreviewLogos img").count(), 0);
+    await p.fill("#entriesDesignEventName", "Fiesta verde");
+    await p.fill("#entriesDesignHeaderColor", "#2a6f4e");
+    await hasta(() => guardado().headerColor === "#2a6f4e" && guardado().eventName === "Fiesta verde", "diseño guardado en Drive");
+    // jsPDF guarda los colores con dos decimales; la muestra enseña ese mismo tono.
+    await p.waitForFunction(() => {
+      const color = (document.querySelector("#entriesDesignPreview rect")?.getAttribute("fill") || "").match(/[0-9a-f]{2}/g);
+      return color && [0x2a, 0x6f, 0x4e].every((c, i) => Math.abs(parseInt(color[i], 16) - c) <= 3);
+    });
+    await p.click("#entriesDesignResetBtn");
+    await hasta(() => !guardado().eventName, "diseño original en Drive");
+    await p.click("#avisos button:has-text('Deshacer')");
+    await hasta(() => guardado().headerColor === "#2a6f4e" && guardado().eventName === "Fiesta verde", "diseño recuperado");
+    assert.strictEqual(await p.inputValue("#entriesDesignEventName"), "Fiesta verde");
     limpio(p);
   });
   prueba("PA-03: una descarga tardía no pisa lo que se acaba de escribir", async (e) => {
