@@ -90,4 +90,20 @@ module.exports = prueba => {
     assert.equal(await p.textContent("#lectorFichaDatos strong"), a.name);
     limpio(p);
   });
+
+  prueba("un QR de un cartel junto a la entrada no impide leerla", async e => {
+    const cartel = "https://example.com/cartel";
+    // En esta foto jsQR encuentra antes el cartel y tiene que seguir buscando.
+    const sin = await abrir(e);
+    await foto(sin.p, [sin.a.code, cartel]);
+    await sin.p.waitForSelector("#lectorFichaDatos strong", { timeout: 5000 });
+    assert.equal(await sin.p.textContent("#lectorFichaDatos strong"), sin.a.name);
+    limpio(sin.p);
+    const { p, a } = await abrir(e, true);
+    await p.evaluate(par => { window.lecturas = par; }, [cartel, a.code]);
+    await p.click("#lectorCamaraBtn");
+    await p.waitForSelector("#lectorFichaDatos strong", { timeout: 5000 });
+    assert.equal(await p.textContent("#lectorFichaDatos strong"), a.name);
+    limpio(p);
+  });
 };
