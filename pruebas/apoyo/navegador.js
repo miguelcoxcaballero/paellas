@@ -25,6 +25,8 @@ class Entorno {
     this.servidor = await servir();
     this.url = "http://127.0.0.1:" + this.servidor.address().port + "/";
     this.navegador = await playwright().chromium.launch({
+      // Sin un idioma UTF-8, Chromium pierde las tildes del nombre de las descargas.
+      env: Object.assign({}, process.env, { LC_ALL: "C.UTF-8" }),
       // Nada sale de este ordenador: ni siquiera la conexión que Chromium adelanta al pulsar un enlace.
       args: ["--no-proxy-server", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"]
     });
