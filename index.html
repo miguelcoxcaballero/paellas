@@ -4872,11 +4872,20 @@
       pintarLector();
       refrescarLector();
     }
+    function retirarLista() {
+      apagarCamara();
+      cerrarFichaLector();
+      quitarAviso("puerta");
+      lec("Lista").replaceChildren();
+      lec("Buscar").value = "";
+      lec("FichaDatos").replaceChildren();
+      lec("FichaDetalle").textContent = "";
+      lec("ConfirmarBtn").onclick = lec("AnularBtn").onclick = null;
+    }
     function cerrarLector() {
       if (!lector) return;
-      apagarCamara();
       clearTimeout(relojLector);
-      cerrarFichaLector();
+      retirarLista();
       lector = null;
       reanudarSincronizacion();
     }
@@ -4886,12 +4895,31 @@
       este.preparado = true;
     }
     function estadoLector(texto, tono) { setStatusOnElement(lec("Estado"), texto || "", tono || ""); }
-    /* Reads the groups and the log together, in one request. */
+    function accesoDenegadoEnPuerta(err) {
+      return err.status === 404 || (err.status === 403 && !/quota|limit|cuota|límite/i.test(err.message));
+    }
     async function leerLector(este, opciones) {
+      try {
+        return await cargarListaDePuerta(este, opciones);
+      } catch (err) {
+        // Solo una denegación de lectura retira la lista. Un fallo de red o cuota puede ser temporal.
+        if (este === lector && accesoDenegadoEnPuerta(err)) {
+          retirarLista();
+          Object.assign(este, { leido: 0, canEdit: false, pestanas: null, model: null, gente: [], registro: [], porCodigo: null });
+          pintarLector();
+          if (!hasPendingChanges() && !state.saveInFlight) await returnToDrive();
+          avisar("La lista ya no está disponible para tu cuenta.", { clave: "acceso-puerta", tono: "error" });
+        }
+        throw err;
+      }
+    }
+    /* Reads the groups and the log together, in one request. */
+    async function cargarListaDePuerta(este, opciones) {
       if (!este.pestanas || Date.now() - este.fichaLeida > 60000) {
         const meta = await fetchSpreadsheetDocumentMeta(este.id);
         este.pestanas = (meta.sheet.sheets || []).map(function (s) { return s.properties; });
         este.canEdit = !!(meta.file.capabilities && meta.file.capabilities.canEdit);
+        if (este === lector && !este.canEdit) quitarAviso("puerta");
         este.fichaLeida = Date.now();
       }
       const registro = este.pestanas.find(function (p) { return esHojaRegistro(p.title); });
@@ -4958,7 +4986,18 @@
       return { dentro: p.status === "HA ENTRADO" && !filas, hora: p.scannedAt, por: "" };
     }
     function enTurnoLector(este, tarea) {
-      const turno = este.turno.then(tarea, tarea);
+      const turno = este.turno.then(tarea, tarea).catch(async function (err) {
+        // Si falla la escritura, consultar el permiso actual sin repetir la operación.
+        if (este === lector && este.leido && este.canEdit && accesoDenegadoEnPuerta(err)) {
+          este.pestanas = null;
+          await leerLector(este, { reintentos: 0 });
+          if (este === lector && !este.canEdit) {
+            pintarLector();
+            throw errorGoogle("Ya no puedes cambiar las entradas.", { cambiado: true, sinEdicion: true });
+          }
+        }
+        throw err;
+      });
       este.turno = turno.catch(function () {});
       return turno;
     }
@@ -5073,9 +5112,10 @@
       });
       ponerTexto(lec("Nada"), este.leido && consulta && !lista.length ? "Nadie coincide con «" + lec("Buscar").value.trim() + "»." : "");
       if (este.persona && !este.ocupado && !este.resuelto) {
-        if (este.porCodigo?.get(este.persona.clave) === null) return mostrarCodigoRepetido(este);
+        if (este.porCodigo?.get(este.persona.clave) === null) return mostrarCodigoInvalido(este, codigoRepetido);
         const ahora = buscarEnLector(este, este.persona.clave);
-        if (ahora && (ahora.dentro !== este.persona.dentro || ahora.marca !== este.persona.marca || cambioEnPuerta(este.persona, ahora))) abrirFichaLector(ahora);
+        if (!ahora) return mostrarCodigoInvalido(este, codigoRetirado);
+        if (este.fichaEditable !== este.canEdit || ahora.dentro !== este.persona.dentro || ahora.marca !== este.persona.marca || cambioEnPuerta(este.persona, ahora)) abrirFichaLector(ahora);
       }
     }
     /** What is missing in the payment of their group, or nothing. */
@@ -5144,6 +5184,7 @@
         este.marcando.delete(p.clave);
         if (este !== lector) return;
         pintarLector();
+        if (err.sinEdicion) return avisar(err.message, { tono: "error", clave: "puerta" });
         playScanBeep("error");
         avisar("No se sabe si la entrada de " + p.name + " ha quedado apuntada. " + messageFromError(err, "Google no responde."), { tono: "error", clave: "puerta", fija: true, accion: { texto: "Comprobar", fn: function () { if (este === lector && !este.ocupado) comprobarDeNuevo(p); } } });
       }
@@ -5151,13 +5192,15 @@
     async function deshacerEntrada(este, p) {
       try {
         await quitarEntrada(este, p);
-        if (este === lector) pintarLector();
         ponerEstadosPendientes(este);
+        if (este !== lector) return;
+        pintarLector();
         avisar(p.name + " puede volver a entrar.", { clave: "puerta" });
       } catch (err) {
         console.warn(err);
+        if (este !== lector) return;
         if (err.cambiado) {
-          if (este === lector) pintarLector();
+          pintarLector();
           avisar(err.message, { tono: "error", clave: "puerta" });
           return;
         }
@@ -5168,12 +5211,13 @@
       return este.porCodigo?.get(PaellasNucleo.limpiarCodigo(codigo)) || null;
     }
     const codigoRepetido = { titulo: "Código repetido", detalle: "Hay varias personas con ese código. Revisa la hoja." };
-    function mostrarCodigoRepetido(este) {
+    const codigoRetirado = { titulo: "Ya no está en la lista", detalle: "Alguien ha cambiado su grupo hace un momento." };
+    function mostrarCodigoInvalido(este, aviso) {
       este.persona = {};
       este.resuelto = true;
       playScanBeep("error");
       haptic("reject");
-      fichaLector(codigoRepetido.titulo, "mal", codigoRepetido.detalle, null, { no: "Seguir" });
+      fichaLector(aviso.titulo, "mal", aviso.detalle, null, { no: "Seguir" });
     }
     function horaCorta(texto) { const m = /(\d{1,2}:\d{2})/.exec(texto || ""); return m ? m[1] : texto || ""; }
     /* The person that has been scanned or picked. tono: "bien" | "mal" | "aviso". */
@@ -5206,8 +5250,9 @@
     }
     function abrirFichaLector(p) {
       const este = lector;
-      if (p.repetido) return mostrarCodigoRepetido(este);
+      if (p.repetido) return mostrarCodigoInvalido(este, codigoRepetido);
       este.persona = p;
+      este.fichaEditable = este.canEdit;
       este.resuelto = false;
       if (p.dentro) {
         playScanBeep("error");
@@ -5258,7 +5303,7 @@
       if (este !== lector || este.persona !== pregunta) return;
       pintarLector();
       p = buscarEnLector(este, codigo);
-      if (este.porCodigo.get(codigo) === null) return mostrarCodigoRepetido(este);
+      if (este.porCodigo.get(codigo) === null) return mostrarCodigoInvalido(este, codigoRepetido);
       if (p) { abrirFichaLector(p); return; }
       playScanBeep("error");
       haptic("reject");
@@ -5297,9 +5342,9 @@
         await prepararUnaVez(este);
         const ahora = buscarEnLector(este, p.clave);
         if (este.porCodigo.get(p.clave) === null) return codigoRepetido;
-        if (!ahora) return { titulo: "Ya no está en la lista", detalle: "Alguien ha cambiado su grupo hace un momento." };
+        if (!ahora) return codigoRetirado;
         if (ahora.dentro) return { ya: ahora };
-        if (cambioEnPuerta(p, ahora)) return { revisar: ahora };
+        if (!este.canEdit || cambioEnPuerta(p, ahora)) return { revisar: ahora };
         const linea = await apuntarEnRegistro(este, ahora, PaellasNucleo.ENTRA);
         const vigente = PaellasNucleo.entradaVigente(este.registro, p.clave);
         if (!vigente) return { titulo: "Entrada anulada", detalle: "Comprueba el último acceso." };
@@ -5314,6 +5359,7 @@
         await prepararUnaVez(este);
         const ahora = buscarEnLector(este, p.clave);
         // Deshacer se refiere a aquel acceso, no a otra entrada posterior con el mismo QR.
+        if (!este.canEdit) throw errorGoogle("Ya no puedes cambiar las entradas.", { cambiado: true });
         if (!ahora || ahora.marca !== p.marca) throw errorGoogle("El acceso ha cambiado. Revisa la ficha.", { cambiado: true });
         if (!ahora.dentro) return;
         await apuntarEnRegistro(este, ahora, PaellasNucleo.ANULADA);
@@ -5329,7 +5375,7 @@
       try {
         const resultado = await apuntarEntrada(este, p);
         if (este !== lector) return;
-        if (resultado === codigoRepetido) mostrarCodigoRepetido(este);
+        if (resultado === codigoRepetido || resultado === codigoRetirado) mostrarCodigoInvalido(este, resultado);
         else if (resultado.revisar) abrirFichaLector(resultado.revisar);
         else if (resultado.ya) abrirFichaLector(Object.assign({}, resultado.ya, { dentro: true }));
         else if (!resultado.bien) { este.resuelto = true; playScanBeep("error"); fichaLector(resultado.titulo, "mal", resultado.detalle, p, { no: "Seguir" }); }
@@ -5345,12 +5391,19 @@
       } catch (err) {
         console.warn("No se ha podido validar:", err);
         if (este !== lector) return;
+        if (err.sinEdicion) return mostrarFichaActual(este, p);
         este.resuelto = true;
         playScanBeep("error");
         fichaLector("Sin confirmar", "mal", messageFromError(err, "Google no responde.") + " Compruébalo antes de dejar pasar.", p, { si: "Comprobar", alSi: function () { comprobarDeNuevo(p); }, no: "Cancelar" });
       } finally {
         este.ocupado = false;
       }
+    }
+    function mostrarFichaActual(este, p) {
+      const ahora = buscarEnLector(este, p.clave);
+      if (ahora) abrirFichaLector(ahora);
+      else cerrarFichaLector();
+      return ahora;
     }
     async function comprobarDeNuevo(p) {
       const este = lector;
@@ -5360,10 +5413,8 @@
       try {
         await enTurnoLector(este, function () { return leerLector(este); });
         if (este !== lector) return;
-        const ahora = buscarEnLector(este, p.clave);
-        const vigente = PaellasNucleo.entradaVigente(este.registro, p.clave);
-        if (ahora && vigente) este.porEscribir.add(p.clave);
-        if (ahora) abrirFichaLector(ahora); else cerrarFichaLector();
+        const ahora = mostrarFichaActual(este, p);
+        if (ahora && este.canEdit && PaellasNucleo.entradaVigente(este.registro, p.clave)) este.porEscribir.add(p.clave);
         pintarLector();
       } catch (err) {
         if (este === lector) fichaLector("Sin confirmar", "mal", messageFromError(err, "Google no responde."), p, { si: "Comprobar", alSi: function () { comprobarDeNuevo(p); }, no: "Cancelar" });
@@ -5389,6 +5440,7 @@
       } catch (err) {
         console.warn(err);
         if (este !== lector) return;
+        if (err.sinEdicion) return mostrarFichaActual(este, p);
         este.resuelto = true;
         fichaLector("No se ha anulado", "mal", messageFromError(err, ""), p, { no: "Seguir" });
       } finally { este.ocupado = false; }
@@ -5434,8 +5486,9 @@
     }
     /* What the groups sheet shows. If it fails it is tried again with the next refresh. */
     function ponerEstadosPendientes(este) {
-      if (!este.porEscribir.size) return Promise.resolve();
+      if (!este.canEdit || !este.porEscribir.size) return Promise.resolve();
       return enTurnoLector(este, async function () {
+        if (!este.canEdit) return;
         const celdas = [];
         const claves = Array.from(este.porEscribir);
         claves.forEach(function (clave) {
