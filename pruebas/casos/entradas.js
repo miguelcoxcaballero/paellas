@@ -2,7 +2,7 @@
 const assert = require("assert"), fs = require("fs");
 const { crearDelegacion } = require("../apoyo/datos");
 const { pausa, hasta } = require("../apoyo/navegador");
-const { abrirGrupos, editar, abrirFicha, grupo, limpio } = require("../apoyo/pasos");
+const { abrirGrupos, irA, grupo, limpio } = require("../apoyo/pasos");
 const LUCIA = "Lucía Ferrer Mas", HUGO = "Hugo Soler Pina";
 const codigos = (d) => d.google.filas(d.hoja.id, d.PESTANA).slice(1).flatMap((f) => f.filter((v) => /^PAE-/.test(v)));
 
@@ -10,14 +10,16 @@ async function entradas(e, quien, opciones, datos) {
   const d = crearDelegacion(datos);
   const p = await e.persona(d.google, quien || "ana", opciones);
   await abrirGrupos(p, d);
-  await p.evaluate(() => window.paellasNav("entries"));
+  await irA(p, "entries");
   await p.waitForSelector("#entradasEnviarBtn");
   return { d, p };
 }
+const abrirDiseno = async (p) => { await irA(p, "entries"); await p.click("#entradasDisenoBtn"); };
 const diseno = (d) => [...d.google.archivos.values()].filter((f) => /json/.test(f.mimeType) && !f.trashed);
 /** Deja un diseño compartido en Drive como el que guarda la aplicación. */
 async function conDiseno(e, nombre) {
   const { d, p } = await entradas(e);
+  await abrirDiseno(p);
   await p.fill("#entriesDesignEventName", nombre);
   await p.press("#entriesDesignEventName", "Tab");
   await hasta(() => diseno(d).some((f) => String(f.contenido).includes(nombre)), "se guarda el diseño");
@@ -79,7 +81,7 @@ module.exports = (prueba) => {
     const { d, p: ana } = await entradas(e);
     const bea = await e.persona(d.google, "bea");
     await abrirGrupos(bea, d);
-    await bea.evaluate(() => window.paellasNav("entries"));
+    await irA(bea, "entries");
     await Promise.all([ana, bea].map((p) => Promise.all([p.waitForEvent("download"), p.click("#entradasPdfBtn")])));
     const c = codigos(d);
     assert.strictEqual(new Set(c).size, c.length);
@@ -95,7 +97,7 @@ module.exports = (prueba) => {
       await abrirGrupos(p, d);
       d.google.fallar(Object.assign({ si: /alt=media/ }, fallo));
       const antes = d.google.peticiones(/upload/).length;
-      await p.evaluate(() => window.paellasNav("entries"));
+      await abrirDiseno(p);
       await pausa(2500);
       assert.strictEqual(d.google.peticiones(/upload/).length, antes);
       assert.match(String(diseno(d)[0].contenido), /Paellas de prueba/);
@@ -104,6 +106,7 @@ module.exports = (prueba) => {
   });
   prueba("PA-02: «guardado» solo sale cuando Drive lo confirma, y si falla se puede reintentar", async (e) => {
     const { d, p } = await entradas(e);
+    await abrirDiseno(p);
     const estado = () => p.textContent("#entriesDesignSaveStatus");
     d.google.fallar({ si: /upload/, espera: 1500, veces: 1 });
     await p.fill("#entriesDesignEventName", "Fiesta lenta");
@@ -124,7 +127,7 @@ module.exports = (prueba) => {
     const p = await e.persona(d.google, "bea");
     await abrirGrupos(p, d);
     d.google.fallar({ si: /alt=media/, espera: 1800, veces: 1 });
-    await p.evaluate(() => window.paellasNav("entries"));
+    await abrirDiseno(p);
     await p.fill("#entriesDesignEventName", "Nombre nuevo");
     await p.press("#entriesDesignEventName", "Tab");
     await pausa(2600);
@@ -138,11 +141,12 @@ module.exports = (prueba) => {
     const p = await e.persona(d.google, "ana");
     await abrirGrupos(p, d);
     d.google.fallar({ si: /alt=media/, espera: 1500, veces: 1 });
-    await p.evaluate(() => window.paellasNav("entries"));
+    await abrirDiseno(p);
     await pausa(200);
-    await p.evaluate(async (c) => { await returnToDrive(); await loadPaellaFolder(c.id, [{ id: c.id, name: "Paella de bienvenida" }]); openDriveDocument(state.activePaellaItems.find((i) => /Respuestas/.test(i.name))); }, { id: d.bienvenida.id });
+    await p.evaluate(() => returnToDrive());
+    await p.click("#paellasGrid .fila-abrir:has-text('" + d.bienvenida.name + "')");
     await p.waitForFunction(() => /bienvenida/.test(state.spreadsheetTitle) && currentSheetGroupsModel());
-    await p.evaluate(() => window.paellasNav("entries"));
+    await abrirDiseno(p);
     await pausa(2300);
     assert.notStrictEqual(await p.inputValue("#entriesDesignEventName"), "Solo primavera");
     assert.strictEqual(diseno(d).length, 1);

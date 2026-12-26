@@ -3,17 +3,15 @@
 const assert = require("assert");
 const { hasta } = require("./navegador");
 
-/** Va directo a la hoja de grupos de la paella de primavera. */
+/** Entra en la paella de primavera desde la lista: se abre en Grupos. */
 async function abrirGrupos(pagina, d) {
-  await pagina.evaluate((c) => loadPaellaFolder(c.id, [{ id: c.id, name: c.name }]), { id: d.primavera.id, name: d.primavera.name });
-  await pagina.evaluate((h) => openDriveDocument(h), { id: d.hoja.id, name: d.hoja.name, mimeType: d.hoja.mimeType, parents: d.hoja.parents });
+  await pagina.click("#paellasGrid .fila-abrir:has-text('" + d.primavera.name + "')");
   await pagina.waitForSelector(".grupo-fila");
 }
-async function editar(pagina) {
-  await pagina.click("#modeToggleBtn");
-  await pagina.waitForSelector("#formularioModal.visible");
-  await pagina.click("#formularioConfirmarBtn");
-  await pagina.waitForFunction(() => state.editorMode === "edit" && !document.querySelector("#formularioModal.visible"));
+/** Las cuatro secciones, tocando la que toque según el ancho. */
+async function irA(pagina, seccion) {
+  await pagina.locator("#viewTabs [data-view='" + seccion + "']:visible, .barra-abajo [data-nav='" + seccion + "']:visible").first().click();
+  await pagina.waitForFunction((s) => state.spreadsheetViewMode === s, seccion);
 }
 async function abrirFicha(pagina, nombre) {
   await pagina.click(".grupo-fila:has-text('" + nombre + "')");
@@ -35,4 +33,4 @@ const guardado = (pagina) => pagina.waitForFunction(() => !hasPendingChanges() &
 const aviso = (pagina, texto) => pagina.waitForSelector("text=" + texto, { timeout: 12000 });
 function limpio(...paginas) { paginas.forEach((p) => assert.deepStrictEqual(p.errores, [])); }
 
-module.exports = { abrirGrupos, editar, abrirFicha, campo, poner, abrirPersona, grupo, guardado, aviso, limpio, hasta };
+module.exports = { abrirGrupos, irA, abrirFicha, campo, poner, abrirPersona, grupo, guardado, aviso, limpio, hasta };

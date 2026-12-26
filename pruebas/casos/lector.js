@@ -2,7 +2,7 @@
 const assert = require("assert"), fs = require("fs"), path = require("path");
 const { crearDelegacion } = require("../apoyo/datos");
 const { pausa, hasta } = require("../apoyo/navegador");
-const { abrirGrupos, grupo, limpio } = require("../apoyo/pasos");
+const { abrirGrupos, irA, grupo, limpio } = require("../apoyo/pasos");
 const CAMARA = fs.readFileSync(path.join(__dirname, "../apoyo/camara.js"), "utf8");
 const REGISTRO = "Registro de entradas";
 const LUCIA = "Lucía Ferrer Mas", HUGO = "Hugo Soler Pina";
@@ -16,10 +16,13 @@ async function abrir(e, d, quien = "ana", opciones = {}) {
   await abrirGrupos(p, d);
   return p;
 }
+/** Puerta, con la cámara en marcha. */
 async function lector(p) {
-  await p.evaluate(() => window.paellasNav("entries"));
-  await p.click("#entradasLectorBtn");
+  await irA(p, "door");
+  await lista(p);
+  await p.click("#lectorCamaraBtn");
 }
+const salir = (p) => irA(p, "groups");
 const elegir = async (p, nombre) => { await p.fill("#lectorBuscar", nombre); await p.click("#lectorLista li:has-text('" + nombre + "')"); };
 const accesos = (d) => (d.google.pestana(d.hoja.id, REGISTRO) || { filas: [] }).filas.slice(1);
 /** Emite las entradas de Lucía y devuelve { nombre: { codigo, qr } } tal y como salen en el PDF. */
@@ -177,13 +180,13 @@ module.exports = (prueba) => {
     await apagada(p);
     await p.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event("visibilitychange")); });
     await p.waitForFunction(() => camaraFalsa.vivas() === 1);
-    await p.click("#lectorCloseBtn");
+    await salir(p);
     await apagada(p);
     limpio(p);
   });
   prueba("cámara: cerrar mientras se pide permiso", async (e) => {
     const { p } = await conPermiso(e);
-    await p.click("#lectorCloseBtn");
+    await salir(p);
     await p.evaluate(() => camaraFalsa.pendientes[0].permitir());
     await apagada(p);
     limpio(p);
@@ -192,15 +195,15 @@ module.exports = (prueba) => {
     const { p } = await conPermiso(e);
     await p.evaluate(() => { const v = document.querySelector("#lectorVideo"); v.play = () => new Promise((ok) => { window.arrancar = ok; }); camaraFalsa.pendientes[0].permitir(); });
     await p.waitForFunction(() => !!window.arrancar);
-    await p.click("#lectorCloseBtn");
+    await salir(p);
     await p.evaluate(() => window.arrancar());
     await apagada(p);
     limpio(p);
   });
   prueba("cámara: el permiso de antes llega cuando ya se ha reabierto", async (e) => {
     const { p } = await conPermiso(e);
-    await p.click("#lectorCloseBtn");
-    await p.click("#entradasLectorBtn");
+    await salir(p);
+    await lector(p);
     await p.waitForFunction(() => camaraFalsa.pendientes.length === 2);
     await p.evaluate(() => camaraFalsa.pendientes[1].permitir());
     await p.waitForFunction(() => camaraFalsa.vivas() === 1);
@@ -208,14 +211,14 @@ module.exports = (prueba) => {
     await pausa(250);
     assert.strictEqual(await vivas(p), 1);
     assert.strictEqual(await p.evaluate(() => document.querySelector("#lectorVideo").srcObject.getTracks()[0] === camaraFalsa.pistas[0]), true);
-    await p.click("#lectorCloseBtn");
+    await salir(p);
     await apagada(p);
     limpio(p);
   });
   prueba("cámara: la negativa de antes no apaga la que está en marcha, y la de ahora se explica", async (e) => {
     const { p } = await conPermiso(e);
-    await p.click("#lectorCloseBtn");
-    await p.click("#entradasLectorBtn");
+    await salir(p);
+    await lector(p);
     await p.waitForFunction(() => camaraFalsa.pendientes.length === 2);
     await p.evaluate(() => { camaraFalsa.pendientes[1].permitir(); camaraFalsa.pendientes[0].denegar(); });
     await pausa(300);
@@ -229,7 +232,7 @@ module.exports = (prueba) => {
     await p.waitForSelector("text=/No hay permiso para usar la cámara/");
     await apagada(p);
   });
-  prueba("cámara: una lectura que acaba después de cerrar o de cambiar de hoja no marca nada", async (e) => {
+  prueba("cámara: una lectura que acaba después de salir o de cambiar de paella no marca nada", async (e) => {
     const d = crearDelegacion();
     const p = await abrir(e, d, "ana", { guion: CAMARA + ";window.BarcodeDetector = class { static getSupportedFormats() { return Promise.resolve(['qr_code']); } detect() { camaraFalsa.lecturas++; return new Promise((ok) => { camaraFalsa.soltar = (t) => ok([{ rawValue: t }]); }); } };" });
     const entradas = await emitir(p);
@@ -237,29 +240,31 @@ module.exports = (prueba) => {
     await lista(p);
     await p.waitForFunction(() => camaraFalsa.lecturas === 1);
     await p.evaluate(() => { window.tarde = camaraFalsa.soltar; });
-    await p.click("#lectorCloseBtn");
+    await salir(p);
     await p.evaluate((c) => window.tarde(c), entradas[HUGO].codigo);
     await apagada(p);
     assert.strictEqual(await p.isVisible("#lectorFicha"), false);
-    await p.click("#entradasLectorBtn");
+    await lector(p);
     await lista(p);
     await p.waitForFunction(() => camaraFalsa.lecturas === 2);
     await p.evaluate(() => { window.tarde = camaraFalsa.soltar; });
-    await p.selectOption("#lectorHoja", d.presupuesto.id);
+    await p.evaluate(() => returnToDrive());
+    await p.click("#paellasGrid .fila-abrir:has-text('" + d.bienvenida.name + "')");
+    await irA(p, "door");
+    await lista(p);
     await p.evaluate((c) => window.tarde(c), entradas[HUGO].codigo);
     await pausa(300);
     assert.strictEqual(await p.isVisible("#lectorFicha"), false);
     assert.strictEqual(accesos(d).length, 0);
-    await p.click("#lectorCloseBtn");
     await apagada(p);
   });
-  prueba("cámara: cambiar de hoja con el permiso pendiente no la abre dos veces", async (e) => {
+  prueba("cámara: cambiar de paella con el permiso pendiente no la deja abierta", async (e) => {
     const { d, p } = await conPermiso(e);
-    await p.selectOption("#lectorHoja", d.presupuesto.id);
+    await p.evaluate(() => returnToDrive());
+    await p.click("#paellasGrid .fila-abrir:has-text('" + d.bienvenida.name + "')");
+    await irA(p, "door");
     await p.evaluate(() => camaraFalsa.pendientes.forEach((x) => x.permitir()));
-    await pausa(300);
-    assert.strictEqual(await vivas(p), 1);
-    await p.click("#lectorCloseBtn");
     await apagada(p);
+    assert.strictEqual(await p.textContent("#lectorCamaraBtn"), "Escanear entradas");
   });
 };
