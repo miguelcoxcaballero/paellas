@@ -4294,8 +4294,41 @@
       if (elegidas.some(p => indice.get(p.code) === null)) throw errorGoogle("Hay un código repetido. Revisa las entradas en la hoja.", {});
       return new Set(indice.keys());
     }
+    function hojaDeEntradas() {
+      const apertura = aperturaDocumento, id = state.spreadsheetId, title = state.currentSheetTitle, cuenta = state.currentUser?.emailAddress;
+      const vigente = function () {
+        if (apertura !== aperturaDocumento || id !== state.spreadsheetId || title !== state.currentSheetTitle || cuenta !== state.currentUser?.emailAddress) {
+          throw errorGoogle("La hoja ya no está abierta.", { otraHoja: true });
+        }
+      };
+      return { apertura, id, title, vigente };
+    }
+    async function leerHojaDeEntradas(title, vigente) {
+      vigente();
+      const filas = await fetchSheetRowsByTitle(title);
+      vigente();
+      announceSheetChanges(title, adoptSheetRows(title, filas));
+      return filas;
+    }
+    // La puerta y el PDF necesitan las mismas columnas, en el mismo orden. Se añaden
+    // con su cabecera en una única petición dirigida a la pestaña de origen.
+    async function completarColumnasQR(hoja, model, sheetId, ancho) {
+      const faltan = getAllCurrentEntryHeaderLabels(model).filter(label => !/entrada info$/.test(label) && !Number.isInteger(model.headerIndex[normalizeCompareText(label)]));
+      if (!faltan.length) return false;
+      const desde = model.rows.reduce((max, fila) => Math.max(max, fila.length), 0);
+      const extras = desde + faltan.length - ancho;
+      const cambios = [];
+      if (extras > 0) cambios.push({ appendDimension: { sheetId, dimension: "COLUMNS", length: extras } });
+      cambios.push({ updateCells: {
+        start: { sheetId, rowIndex: 0, columnIndex: desde },
+        rows: [{ values: faltan.map(stringValue => ({ userEnteredValue: { stringValue } })) }],
+        fields: "userEnteredValue"
+      } });
+      await lotesLector(hoja, cambios);
+      return true;
+    }
     async function emitirEntradas(ids, filtro) {
-      const title = state.currentSheetTitle;
+      const hoja = hojaDeEntradas(), { title, vigente } = hoja;
       const reunir = function (model) {
         const gente = [];
         ids.forEach(function (id) {
@@ -4316,31 +4349,52 @@
         return revisar(elegidas);
       }
       return enTurno(async function () {
-        let model = await fijarCodigosAntiguos(title, await releerHoja(title));
+        const permitirEscritura = function () {
+          vigente();
+          if (!state.canEdit) throw errorGoogle("Necesitas permiso de edición para emitir entradas.", {});
+        };
+        const leer = async function () {
+          await leerHojaDeEntradas(title, vigente);
+          return rebuildCurrentSheetGroupsModel();
+        };
+        let model = await leer();
         let elegidas = reunir(model);
-        const usados = comprobarCodigos(model, elegidas);
-        const gente = elegidas.filter(function (p) { return !p.guardado || p.status === "Pendiente"; });
-        if (gente.length) {
-          const quien = function (p) { return p.number === "01" ? "Responsable - " : "Asistente " + p.number + " - "; };
-          model = await anadirCabeceras(title, Array.from(new Set(gente.reduce(function (lista, p) {
-            return lista.concat(quien(p) + CABECERAS_ENTRADA.status, quien(p) + CABECERAS_ENTRADA.code, quien(p) + CABECERAS_ENTRADA.scannedAt);
-          }, []))));
-          const celdas = [];
-          reunir(model).forEach(function (p) {
-            if (!p.guardado) {
-              const codigo = PaellasNucleo.codigoNuevo(usados);
-              usados.add(codigo);
-              celdas.push({ row: p.sheetRow, col: p.codeCol, value: codigo });
-            }
-            if (p.status === "Pendiente") celdas.push({ row: p.sheetRow, col: p.statusCol, value: "Emitida" });
-          });
-          await escribirCeldas(title, celdas, { sinHistorial: true });
-          model = await releerHoja(title);
+        let usados = comprobarCodigos(model, elegidas);
+        if (!elegidas.some(p => !p.guardado || p.status === "Pendiente")) return revisar(elegidas);
+        if (!model.isPaellaSheet || model.syntheticHeader) throw errorGoogle("Faltan las cabeceras del formulario.", {});
+
+        // Al migrar los primeros códigos, los PDF anteriores siguen funcionando
+        // aunque se hayan ordenado las filas mientras se añadían las columnas.
+        const admitidas = m => m.groups.filter(g => canEmitTicketsForPaymentStatus(g.payment.status)).flatMap(g => buildTicketPeopleFromGroup(g));
+        const antiguas = model.conCodigos ? null : new Map(admitidas(model).map(p => [p.key, p]));
+        permitirEscritura();
+        const info = findSpreadsheetSheetByTitle(title);
+        if (await completarColumnasQR(hoja, model, info.sheetId, info.columnCount)) {
+          model = await leer();
+          elegidas = reunir(model);
+          usados = comprobarCodigos(model, elegidas);
+        }
+        permitirEscritura();
+        const solicitadas = new Set(elegidas.map(p => p.key));
+        const celdas = [];
+        for (const p of antiguas && !model.conCodigos ? admitidas(model) : elegidas) {
+          const anterior = antiguas?.get(p.key);
+          if (!p.guardado && (anterior || solicitadas.has(p.key))) {
+            if (anterior && !mismoDestinatario(anterior, p)) throw errorGoogle("Los datos han cambiado. Revisa las entradas.", {});
+            const codigo = anterior ? anterior.code : PaellasNucleo.codigoNuevo(usados);
+            usados.add(codigo);
+            celdas.push({ row: p.sheetRow, col: p.codeCol, value: codigo });
+          }
+          if (solicitadas.has(p.key) && p.status === "Pendiente") celdas.push({ row: p.sheetRow, col: p.statusCol, value: "Emitida" });
+        }
+        if (celdas.length) {
+          await escribirLector(hoja, celdas);
+          model = await leer();
           elegidas = reunir(model);
           comprobarCodigos(model, elegidas);
         }
-        return revisar(elegidas.map(function (p) { return p.guardado ? p : Object.assign(p, { code: "" }); }));
-      }).then(function (gente) { refreshGroupsScreen(); return gente; });
+        return revisar(elegidas.map(p => p.guardado ? p : Object.assign(p, { code: "" })));
+      }).then(function (gente) { vigente(); refreshGroupsScreen(); return gente; });
     }
     /** The design everybody shares; without it, the copy of this device and a notice. */
     async function disenoParaEntradas() {
@@ -4358,12 +4412,7 @@
     }
     async function descargarEntradas(groups, filtro, boton) {
       const lista = Array.isArray(groups) ? groups : [groups];
-      const apertura = aperturaDocumento, hoja = state.spreadsheetId, title = state.currentSheetTitle, cuenta = state.currentUser?.emailAddress;
-      const vigente = function () {
-        if (apertura !== aperturaDocumento || hoja !== state.spreadsheetId || title !== state.currentSheetTitle || cuenta !== state.currentUser?.emailAddress) {
-          throw errorGoogle("La hoja ya no está abierta.", { otraHoja: true });
-        }
-      };
+      const { apertura, title, vigente } = hojaDeEntradas();
       if (boton) { if (boton.disabled || boton.classList.contains("esperando")) return; boton.disabled = true; boton.classList.add("esperando"); }
       try {
         const cambio = () => errorGoogle("Los datos han cambiado. Revisa las entradas.", {});
@@ -4601,11 +4650,7 @@
     }
     function leerEntradasVigentes(title, vigente) {
       return enTurno(async function () {
-        vigente();
-        const filas = await fetchSheetRowsByTitle(title);
-        vigente();
-        // La próxima apertura de la lista ya debe mostrar los datos corregidos.
-        announceSheetChanges(title, adoptSheetRows(title, filas));
+        const filas = await leerHojaDeEntradas(title, vigente);
         const modelo = buildPaellaGroupsFromSheetRows(filas, title);
         return indiceEntradas(modelo.groups.flatMap(function (g) {
           const admitido = canEmitTicketsForPaymentStatus(g.payment.status);
@@ -5185,12 +5230,8 @@
       }
       const antiguos = este.model.conCodigos ? [] : este.gente.filter(function (p) { return p.code && canEmitTicketsForPaymentStatus(p.pago.status); }).map(function (p) { return { clave: p.key, codigo: p.code, nombre: p.name }; });
       for (let intento = 0; intento < 3; intento += 1) {
-        const faltan = getAllCurrentEntryHeaderLabels(este.model).filter(function (label) { return !/entrada info$/.test(label) && !Number.isInteger(este.model.headerIndex[normalizeCompareText(label)]); });
-        if (!faltan.length) break;
-        const desde = este.model.rows.reduce(function (max, row) { return Math.max(max, row.length); }, 0);
-        const sobra = desde + faltan.length - ((este.pestana.gridProperties || {}).columnCount || 26);
-        if (sobra > 0) await lotesLector(este, [{ appendDimension: { sheetId: este.pestana.sheetId, dimension: "COLUMNS", length: sobra } }]);
-        await escribirLector(este, faltan.map(function (label, i) { return { row: 0, col: desde + i, value: label }; }));
+        const columnas = este.pestana.gridProperties?.columnCount || 26;
+        if (!await completarColumnasQR(este, este.model, este.pestana.sheetId, columnas)) break;
         este.pestanas = null;
         await leerLector(este);
       }
