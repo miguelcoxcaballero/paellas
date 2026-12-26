@@ -4923,18 +4923,26 @@
       este.registro = registro ? filas[filas.length - 1].slice(1) : [];
       este.hayRegistro = !!registro;
       este.leido = Date.now();
-      este.gente = mejor.model.groups.reduce(function (lista, group) {
-        return lista.concat(buildTicketPeopleFromGroup(group, { spreadsheetId: este.id, sheetTitle: este.title, conCodigos: mejor.model.conCodigos }).map(function (p) {
+      este.gente = mejor.model.groups.flatMap(function (group) {
+        return buildTicketPeopleFromGroup(group, { spreadsheetId: este.id, sheetTitle: este.title, conCodigos: mejor.model.conCodigos }).map(function (p) {
           p.pago = group.payment;
           p.clave = p.code || codigoSinEntrada(este, p);
           return p;
-        }));
-      }, []);
+        });
+      });
+      // Reunir los movimientos de cada código en el orden de la hoja, una vez por lectura.
+      const movimientos = new Map();
+      for (const fila of este.registro) {
+        const clave = PaellasNucleo.limpiarCodigo(fila[0]);
+        if (!clave) continue;
+        if (!movimientos.has(clave)) movimientos.set(clave, []);
+        movimientos.get(clave).push(fila);
+      }
       este.porCodigo = indiceEntradas(este.gente, "clave");
       for (const p of este.gente) {
         p.repetido = este.porCodigo.get(p.clave) === null;
         if (p.repetido) p.dentro = false;
-        else Object.assign(p, accesoDe(este, p));
+        else Object.assign(p, accesoDe(movimientos.get(p.clave), p));
       }
       return este;
     }
@@ -4943,12 +4951,11 @@
     function codigoSinEntrada(este, p) {
       return "SIN-" + simpleHash([este.id, p.groupTitle, p.name, p.dni].map(normalizeCompareText).join("|")).toUpperCase();
     }
-    function accesoDe(este, p) {
-      const vigente = PaellasNucleo.entradaVigente(este.registro, p.clave);
+    function accesoDe(filas, p) {
+      const vigente = filas && PaellasNucleo.entradaVigente(filas, p.clave);
       if (vigente) return { dentro: true, hora: vigente.hora, por: vigente.por, marca: vigente.marca };
       // Marked by hand in the sheet (or by an older version), with nothing in the log.
-      const enRegistro = este.registro.some(function (fila) { return PaellasNucleo.limpiarCodigo(fila[0]) === p.clave; });
-      return { dentro: p.status === "HA ENTRADO" && !enRegistro, hora: p.scannedAt, por: "" };
+      return { dentro: p.status === "HA ENTRADO" && !filas, hora: p.scannedAt, por: "" };
     }
     function enTurnoLector(este, tarea) {
       const turno = este.turno.then(tarea, tarea);
@@ -5049,7 +5056,7 @@
       ponerTexto(cuenta.lastElementChild, este.leido ? "Han entrado " + dentro + " de " + esperados : "Cargando la lista");
       const consulta = normalizeCompareText(lec("Buscar").value.trim());
       const palabras = consulta.split(/\s+/).filter(Boolean);
-      const lista = !este.leido ? [] : este.gente.filter(function (p) {
+      const lista = !este.leido ? [] : !palabras.length ? este.gente : este.gente.filter(function (p) {
         const texto = normalizeCompareText([p.name, p.dni, p.email, p.phone, p.code, p.groupTitle].join(" "));
         return palabras.every(function (t) { return texto.indexOf(t) !== -1; });
       });
