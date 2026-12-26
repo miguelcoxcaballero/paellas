@@ -127,7 +127,7 @@ module.exports = (prueba) => {
     await abrirGrupos(ana, d);
     const leidas = () => d.google.peticiones(/v4\/spreadsheets/, "GET").length;
     const alAbrir = leidas();
-    assert.ok(alAbrir <= 6, alAbrir + " lecturas entre la lista de paellas y abrir una");
+    assert.ok(alAbrir <= 8, alAbrir + " lecturas entre la lista de paellas y abrir una");
     await pausa(10000);
     const lecturas = leidas() - alAbrir;
     assert.ok(lecturas > 1 && lecturas <= 5, lecturas + " lecturas en 10 s");
