@@ -5962,7 +5962,7 @@
     /** The door is one more section of the paella. The camera waits to be asked for. */
     function abrirPuerta() {
       if (lector && lector.id === state.spreadsheetId) { pintarLector(); return; }
-      lector = { id: state.spreadsheetId, title: pestanaDeGrupos.title, pestanas: null, gente: [], registro: [], leido: 0, fallos: 0, turno: Promise.resolve(), porEscribir: new Map(), marcando: new Set(), persona: null };
+      lector = { id: state.spreadsheetId, title: pestanaDeGrupos.title, pestanas: null, gente: [], registro: [], leido: 0, fallos: 0, turno: Promise.resolve(), porEscribir: new Set(), marcando: new Set(), persona: null };
       lec("Buscar").value = "";
       lec("Lista").innerHTML = "";
       cerrarFichaLector();
@@ -6038,7 +6038,7 @@
     }
     function accesoDe(este, p) {
       const vigente = PaellasNucleo.entradaVigente(este.registro, p.clave);
-      if (vigente) return { dentro: true, hora: vigente.hora, por: vigente.por };
+      if (vigente) return { dentro: true, hora: vigente.hora, por: vigente.por, marca: vigente.marca };
       // Marked by hand in the sheet (or by an older version), with nothing in the log.
       const enRegistro = este.registro.some(function (fila) { return PaellasNucleo.limpiarCodigo(fila[0]) === p.clave; });
       return { dentro: p.status === "HA ENTRADO" && !enRegistro, hora: p.scannedAt, por: "" };
@@ -6160,7 +6160,7 @@
       ponerTexto(lec("Nada"), este.leido && consulta && !lista.length ? "Nadie coincide con «" + lec("Buscar").value.trim() + "»." : "");
       if (este.persona && !este.ocupado && !este.resuelto) {
         const ahora = buscarEnLector(este, este.persona.clave);
-        if (ahora && ahora.dentro !== este.persona.dentro) abrirFichaLector(ahora);
+        if (ahora && (ahora.dentro !== este.persona.dentro || ahora.marca !== este.persona.marca || cambioEnPuerta(este.persona, ahora))) abrirFichaLector(ahora);
       }
     }
     /** What is missing in the payment of their group, or nothing. */
@@ -6169,6 +6169,11 @@
       if (pago === GROUP_PAYMENT_STATUS_PAID) return null;
       const importe = parseEuroAmount(p.pago.amount);
       return { titulo: pago === GROUP_PAYMENT_STATUS_REQUEST ? "Grupo sin aceptar" : (pago === GROUP_PAYMENT_STATUS_PARTIAL ? "Ha pagado una parte" : "No ha pagado"), corto: importe ? euros(importe) : "" };
+    }
+    function cambioEnPuerta(antes, ahora) {
+      return antes.name !== ahora.name || antes.dni !== ahora.dni ||
+        normalizePaymentStatus(antes.pago.status) !== normalizePaymentStatus(ahora.pago.status) ||
+        (!!deudaDe(ahora) && antes.pago.amount !== ahora.pago.amount);
     }
     function crearFilaPuerta() {
       const fila = document.createElement("li");
@@ -6211,8 +6216,11 @@
         if (este !== lector) return;
         pintarLector();
         if (resultado.bien) {
-          avisar(p.name + " ha entrado.", { clave: "puerta", accion: { texto: "Deshacer", fn: function () { deshacerEntrada(este, p); } } });
+          avisar(p.name + " ha entrado.", { clave: "puerta", accion: { texto: "Deshacer", fn: function () { deshacerEntrada(este, resultado.persona); } } });
           ponerEstadosPendientes(este);
+        } else if (resultado.revisar) {
+          if (!este.ocupado && !este.persona) abrirFichaLector(resultado.revisar);
+          else avisar(p.name + ": revisa los datos antes de darle acceso.", { tono: "error", clave: "puerta" });
         } else if (resultado.ya && !este.ocupado) abrirFichaLector(Object.assign({}, resultado.ya, { dentro: true }));
         else avisar(p.name + ": " + (resultado.ya ? "ya había entrado." : resultado.titulo.toLowerCase() + ". " + resultado.detalle), { tono: "error", clave: "puerta" });
       } catch (err) {
@@ -6232,6 +6240,11 @@
         avisar(p.name + " puede volver a entrar.", { clave: "puerta" });
       } catch (err) {
         console.warn(err);
+        if (err.cambiado) {
+          if (este === lector) pintarLector();
+          avisar(err.message, { tono: "error", clave: "puerta" });
+          return;
+        }
         avisar("No se ha podido deshacer la entrada de " + p.name + ". " + messageFromError(err, ""), { tono: "error", clave: "puerta", fija: true, accion: { texto: "Reintentar", fn: function () { deshacerEntrada(este, p); } } });
       }
     }
@@ -6360,19 +6373,26 @@
         const ahora = buscarEnLector(este, p.clave);
         if (!ahora) return { titulo: "Ya no está en la lista", detalle: "Alguien ha cambiado su grupo hace un momento." };
         if (ahora.dentro) return { ya: ahora };
+        if (cambioEnPuerta(p, ahora)) return { revisar: ahora };
         const linea = await apuntarEnRegistro(este, ahora, PaellasNucleo.ENTRA);
         const vigente = PaellasNucleo.entradaVigente(este.registro, p.clave);
-        if (!vigente || vigente.marca !== linea.marca) return { ya: buscarEnLector(este, p.clave) || ahora };
-        este.porEscribir.set(p.clave, { status: "HA ENTRADO", scannedAt: linea.hora });
-        return { bien: true };
+        if (!vigente) return { titulo: "Entrada anulada", detalle: "Comprueba el último acceso." };
+        if (vigente.marca !== linea.marca) return { ya: buscarEnLector(este, p.clave) || ahora };
+        este.porEscribir.add(p.clave);
+        return { bien: true, persona: Object.assign({}, ahora, { marca: linea.marca }) };
       });
     }
     function quitarEntrada(este, p) {
       return enTurnoLector(este, async function () {
         await leerLector(este);
         await prepararUnaVez(este);
-        await apuntarEnRegistro(este, p, PaellasNucleo.ANULADA);
-        este.porEscribir.set(p.clave, { status: p.code ? "Emitida" : "", scannedAt: "" });
+        const ahora = buscarEnLector(este, p.clave);
+        // Deshacer se refiere a aquel acceso, no a otra entrada posterior con el mismo QR.
+        if (!ahora || ahora.marca !== p.marca) throw errorGoogle("El acceso ha cambiado. Revisa la ficha.", { cambiado: true });
+        if (!ahora.dentro) return;
+        await apuntarEnRegistro(este, ahora, PaellasNucleo.ANULADA);
+        if (PaellasNucleo.entradaVigente(este.registro, p.clave)) throw errorGoogle("Hay un acceso posterior.", { cambiado: true });
+        este.porEscribir.add(p.clave);
       });
     }
     async function dejarEntrar(p) {
@@ -6383,7 +6403,8 @@
       try {
         const resultado = await apuntarEntrada(este, p);
         if (este !== lector) return;
-        if (resultado.ya) abrirFichaLector(Object.assign({}, resultado.ya, { dentro: true }));
+        if (resultado.revisar) abrirFichaLector(resultado.revisar);
+        else if (resultado.ya) abrirFichaLector(Object.assign({}, resultado.ya, { dentro: true }));
         else if (!resultado.bien) { este.resuelto = true; playScanBeep("error"); fichaLector(resultado.titulo, "mal", resultado.detalle, p, { no: "Seguir" }); }
         else {
           este.resuelto = true;
@@ -6414,7 +6435,7 @@
         if (este !== lector) return;
         const ahora = buscarEnLector(este, p.clave);
         const vigente = PaellasNucleo.entradaVigente(este.registro, p.clave);
-        if (ahora && vigente) este.porEscribir.set(p.clave, { status: "HA ENTRADO", scannedAt: vigente.hora });
+        if (ahora && vigente) este.porEscribir.add(p.clave);
         if (ahora) abrirFichaLector(ahora); else cerrarFichaLector();
         pintarLector();
       } catch (err) {
@@ -6489,11 +6510,13 @@
       if (!este.porEscribir.size) return Promise.resolve();
       return enTurnoLector(este, async function () {
         const celdas = [];
-        const claves = Array.from(este.porEscribir.keys());
+        const claves = Array.from(este.porEscribir);
         claves.forEach(function (clave) {
+          // Un reintento puede ir detrás de otro teléfono. Prima el registro recién leído.
           const p = buscarEnLector(este, clave);
-          const valor = este.porEscribir.get(clave);
-          if (p) celdas.push({ row: p.sheetRow, col: p.statusCol, value: valor.status }, { row: p.sheetRow, col: p.scannedAtCol, value: valor.scannedAt });
+          if (!p) return;
+          const estado = p.dentro ? "HA ENTRADO" : (p.code ? "Emitida" : "");
+          celdas.push({ row: p.sheetRow, col: p.statusCol, value: estado }, { row: p.sheetRow, col: p.scannedAtCol, value: p.dentro ? p.hora : "" });
         });
         await escribirLector(este, celdas);
         claves.forEach(function (clave) { este.porEscribir.delete(clave); });
