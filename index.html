@@ -4899,13 +4899,16 @@
     function accesoDenegadoEnPuerta(err) {
       return err.status === 404 || (err.status === 403 && !/quota|limit|cuota|límite/i.test(err.message));
     }
-    async function leerLector(este, opciones) {
+    async function leerLector(este, opciones, comprobandoRegistro = false) {
+      let movimientos;
       try {
-        return await cargarListaDePuerta(este, opciones);
+        movimientos = await cargarListaDePuerta(este, opciones);
       } catch (err) {
         // Solo una denegación de lectura retira la lista. Un fallo de red o cuota puede ser temporal.
         if (este === lector && accesoDenegadoEnPuerta(err)) {
           retirarLista();
+          este.porConfirmar.clear();
+          este.porEscribir.clear();
           Object.assign(este, { leido: 0, canEdit: false, pestanas: null, model: null, gente: [], registro: [], porCodigo: null });
           pintarLector();
           if (!hasPendingChanges() && !state.saveInFlight) await returnToDrive();
@@ -4913,6 +4916,8 @@
         }
         throw err;
       }
+      if (!comprobandoRegistro && este.porConfirmar.size) await recuperarRecibos(este, movimientos);
+      return este;
     }
     function aplicarPermisoPuerta(este, archivo) {
       este.canEdit = !!archivo.capabilities?.canEdit;
@@ -4987,14 +4992,6 @@
       for (const fila of este.registro) {
         const clave = PaellasNucleo.limpiarCodigo(fila[0]);
         if (!clave) continue;
-        // Si se perdió la lectura tras escribir, solo la marca de nuestro intento
-        // confirma el cambio. El estado se calcula con el registro completo.
-        const pendiente = este.porConfirmar.get(clave);
-        if (pendiente && pendiente === fila[5]) {
-          este.porConfirmar.delete(clave);
-          if (este.canEdit) este.porEscribir.add(clave);
-          if (avisoActual?.pendiente === pendiente) quitarAviso("puerta");
-        }
         if (!movimientos.has(clave)) movimientos.set(clave, []);
         movimientos.get(clave).push(fila);
       }
@@ -5004,7 +5001,7 @@
         if (p.repetido) p.dentro = false;
         else Object.assign(p, accesoDe(movimientos.get(p.clave), p));
       }
-      return este;
+      return movimientos;
     }
     /* People without a ticket can also be let in by name. Their line in the log carries a
        code made from who they are, the same on every phone. */
@@ -5380,15 +5377,40 @@
         throw errorGoogle("El acceso ha cambiado. Revisa la ficha.", { cambiado: true });
       return ahora;
     }
+    // Si cambió la entrada durante el envío, no se ha mostrado «Dentro».
+    // Contrarrestar solo nuestra marca, sin borrar filas ni anular un acceso posterior.
+    async function descartarAccesoCambiado(este, p, marca) {
+      const actual = buscarEnLector(este, p.clave);
+      if (actual && !cambioEnPuerta(p, actual)) return false;
+      if (!este.canEdit || este !== lector) throw errorGoogle("La entrada ha cambiado. Revisa el registro.", { cambiado: true });
+      await apuntarEnRegistro(este, Object.assign({}, p, { marca }), PaellasNucleo.ANULADA, true);
+      return true;
+    }
+    async function recuperarRecibos(este, movimientos) {
+      // Una lectura posterior a un corte debe comprobar también la persona y el pago.
+      for (const [clave, pendiente] of Array.from(este.porConfirmar)) {
+        if (!movimientos.get(clave)?.some(f => f[5] === pendiente.marca)) continue;
+        este.porConfirmar.delete(clave);
+        if (avisoActual?.pendiente === pendiente.marca) quitarAviso("puerta");
+        if (!este.canEdit || pendiente.correccion) continue;
+        if (pendiente.entrada) {
+          const actual = buscarEnLector(este, clave);
+          const vigente = actual || PaellasNucleo.entradaVigente(este.registro, clave);
+          if (vigente?.marca !== pendiente.marca) continue;
+          if (await descartarAccesoCambiado(este, pendiente.entrada, pendiente.marca)) continue;
+        }
+        este.porEscribir.add(clave);
+      }
+    }
     /** Comprueba cada intento con el registro antes de volver a escribir. */
-    async function apuntarEnRegistro(este, p, que) {
+    async function apuntarEnRegistro(este, p, que, correccion = false) {
       const marca = PaellasNucleo.marcaRegistro(que, p);
       const quien = (state.currentUser && (state.currentUser.displayName || state.currentUser.emailAddress)) || "";
       const fila = [p.clave, new Date().toLocaleString("es-ES"), p.name, quien, que, marca];
       const esta = function () { return este.registro.some(function (f) { return f[5] === marca && PaellasNucleo.limpiarCodigo(f[0]) === p.clave; }); };
       const sinConfirmar = function (err) {
         err.pendiente = marca;
-        este.porConfirmar.set(p.clave, marca);
+        if (este === lector && este.leido) este.porConfirmar.set(p.clave, { marca, entrada: que === PaellasNucleo.ENTRA ? p : null, correccion });
         return err;
       };
       let fallo = null;
@@ -5399,6 +5421,9 @@
           if (que === PaellasNucleo.ENTRA) {
             const cambio = revisarAcceso(este, p);
             if (!cambio.ahora) return { cambio };
+          } else if (correccion) {
+            if (PaellasNucleo.entradaVigente(este.registro, p.clave)?.marca !== p.marca) return;
+            if (!este.canEdit) throw fallo;
           } else if (!revisarAnulacion(este, p).dentro) return;
         }
         try {
@@ -5413,7 +5438,7 @@
           if (!esFalloPasajero(err)) throw err;
           fallo = err; // It may have arrived: the log says.
         }
-        try { await leerLector(este); }
+        try { await leerLector(este, undefined, true); }
         catch (err) { throw sinConfirmar(err); }
         if (esta()) {
           este.porConfirmar.delete(p.clave);
@@ -5436,6 +5461,10 @@
         const vigente = PaellasNucleo.entradaVigente(este.registro, p.clave);
         if (!vigente) return { titulo: "Entrada anulada", detalle: "Comprueba el último acceso." };
         if (vigente.marca !== linea.marca) return { ya: buscarEnLector(este, p.clave) || ahora };
+        if (await descartarAccesoCambiado(este, ahora, linea.marca)) {
+          const cambio = revisarAcceso(este, ahora);
+          return cambio.ahora ? { revisar: cambio.ahora } : cambio;
+        }
         este.porEscribir.add(p.clave);
         return { bien: true, persona: Object.assign({}, ahora, { marca: linea.marca }) };
       });
