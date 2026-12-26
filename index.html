@@ -14,14 +14,14 @@
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-  <meta name="app-build" content="20261227-0230">
+  <meta name="app-build" content="20261227-0400">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://accounts.google.com; connect-src 'self' https://*.googleapis.com https://accounts.google.com https://script.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <script>
     (function () {
-      var build = "20261227-0230";
+      var build = "20261227-0400";
       try {
         var u = new URL(location.href);
         if (u.searchParams.has("_v")) {
@@ -1577,7 +1577,7 @@
       /* Groups view extreme compact */
     }
   </style>
-  <link rel="stylesheet" href="theme-mercado.css?v=20261227-0230">
+  <link rel="stylesheet" href="theme-mercado.css?v=20261227-0400">
 </head>
 <body>
   <div class="app">
@@ -2180,8 +2180,8 @@
     </section>
   </div>
 
-  <script src="iconos.js?v=20261227-0230"></script>
-  <script src="paellas-nucleo.js?v=20261227-0230"></script>
+  <script src="iconos.js?v=20261227-0400"></script>
+  <script src="paellas-nucleo.js?v=20261227-0400"></script>
   <script>
     const GOOGLE_CLIENT_ID = "435784295430-cmug30o42f1vu4ijgor9sjb0ro4oo37o.apps.googleusercontent.com";
     // Registered Android client for com.inhouse.paellas; old APKs retain their web redirect.
@@ -5960,6 +5960,11 @@
         vacia.lastElementChild.textContent = busca || !todos.length ? "" : "Acepta algún grupo en Grupos.";
       }
     }
+    function estadoDeEntrada(p) {
+      if (p.status === "HA ENTRADO") return dato("confirmation_number-fill", horaCorta(p.scannedAt), "Ha entrado", "es-bien");
+      if (p.status === "Enviada") return dato("mark_email_read-fill", "", "Entrada enviada", "es-bien");
+      return looksLikeEmailValue(p.email) ? dato("mail", "", "Sin enviar") : dato("unsubscribe", "", p.email ? "El correo está mal escrito" : "Sin correo", "es-mal");
+    }
     function crearFilaEntrada() {
       const li = document.createElement("li");
       li.className = "fila-persona";
@@ -5985,9 +5990,7 @@
       const correo = looksLikeEmailValue(p.email);
       ponerTexto(li.querySelector(".persona-detalle"), p.email || "Sin correo");
       li.classList.toggle("sin-correo", !correo);
-      ponerHtml(li.querySelector(".persona-estado"), p.status === "HA ENTRADO" ? dato("confirmation_number-fill", horaCorta(p.scannedAt), "Ha entrado", "es-bien")
-        : (p.status === "Enviada" ? dato("mark_email_read-fill", "", "Entrada enviada", "es-bien")
-        : (correo ? dato("mail", "", "Sin enviar") : dato("unsubscribe", "", p.email ? "El correo está mal escrito" : "Sin correo", "es-mal"))));
+      ponerHtml(li.querySelector(".persona-estado"), estadoDeEntrada(p));
       li.lastElementChild.setAttribute("aria-label", "Opciones de la entrada de " + p.name);
     }
     function verGrupo(groupId) {
@@ -7086,52 +7089,76 @@
       if (fila) fila.focus({ preventScroll: true });
       return true;
     }
-    function opcionesFuego(primera) {
-      return [primera, ["🥘 Sí, para paella", "Paella"], ["🔥 Sí, para torrá", "Torrà"], ["🤝 Comparto punto de fuego con otro grupo", "Compartido con otro grupo"], ["❌ No", "Sin fuego"]];
-    }
-    function campoPanel(campo, etiqueta, opciones) {
+    const OPCIONES_FUEGO = [["🥘 Sí, para paella", "paella", "Paella"], ["🔥 Sí, para torrá", "outdoor_grill", "Torrà"], ["🤝 Comparto punto de fuego con otro grupo", "handshake", "Comparte"], ["❌ No", "block", "Sin fuego"]];
+    const OPCIONES_PANEL = {
+      "fuego.pedido": { titulo: "Pide", opciones: OPCIONES_FUEGO, clave: firePointFilterKey },
+      "fuego.concedido": { titulo: "Concedido", opciones: OPCIONES_FUEGO, clave: firePointFilterKey, vacio: "Por confirmar" },
+      concurso: { titulo: "Concurso", opciones: [["Sí", "trophy", "Participa"], ["No", "block", "No va"]], clave: normalizeYesNoValue }
+    };
+    /** One line to write in: the icon says what it is, the line where it goes. */
+    function campoPanel(campo, etiqueta, icono, opciones) {
       const config = opciones || {};
       const nombre = escapeHtml(campo);
-      const control = config.opciones
-        ? "<select data-campo='" + nombre + "'>" + config.opciones.map(function (o) { return "<option value='" + escapeHtml(o[0]) + "'>" + escapeHtml(o[1]) + "</option>"; }).join("") + "</select>"
-        : "<input data-campo='" + nombre + "' type='" + (config.tipo || "text") + "' autocomplete='off' spellcheck='false'" + (config.modo ? " inputmode='" + config.modo + "'" : "") + (config.ejemplo ? " placeholder='" + escapeHtml(config.ejemplo) + "'" : "") + ">";
-      return "<label class='campo" + (config.entero ? " es-entero" : "") + "' data-caja='" + nombre + "'><span>" + escapeHtml(etiqueta) + "</span>" + control + "<output></output></label>";
+      return "<label class='campo-icono' data-caja='" + nombre + "' title='" + escapeHtml(etiqueta) + "'>" + trazo(icono) + "<span class='sr-only'>" + escapeHtml(etiqueta) + "</span>" +
+        "<input data-campo='" + nombre + "' type='" + (config.tipo || "text") + "' autocomplete='off' spellcheck='false' placeholder='" + escapeHtml(etiqueta) + "'" + (config.modo ? " inputmode='" + config.modo + "'" : "") + "><output></output></label>";
     }
+    /** A few choices to touch, with their drawing. The hidden input keeps what the sheet says. */
+    function opcionesPanel(campo) {
+      const config = OPCIONES_PANEL[campo];
+      return "<div class='eleccion' data-caja='" + campo + "'><h4>" + config.titulo + "</h4><input type='hidden' data-campo='" + campo + "'><div class='opciones' role='group' aria-label='" + config.titulo + "'>" + config.opciones.map(function (o) {
+        return "<button type='button' data-valor='" + escapeHtml(o[0]) + "'>" + (o[1] === "paella" ? "<img src='paella.svg' alt=''>" : trazo(o[1])) + "<span>" + o[2] + "</span></button>";
+      }).join("") + "</div><output></output></div>";
+    }
+    function pintarOpciones(caja, valor, editando) {
+      const config = OPCIONES_PANEL[caja.dataset.caja];
+      const clave = config.clave(valor);
+      let puesta = false;
+      Array.prototype.forEach.call(caja.querySelectorAll("button"), function (boton) {
+        const si = !!valor && config.clave(boton.dataset.valor) === clave;
+        puesta = puesta || si;
+        boton.setAttribute("aria-pressed", si ? "true" : "false");
+        boton.disabled = !editando;
+      });
+      // Whatever else somebody wrote in the sheet is shown as it is.
+      ponerTexto(caja.querySelector("output"), puesta || valor === (config.vacio || "") ? "" : valor);
+      caja.classList.toggle("esta-vacio", !puesta && (!valor || valor === config.vacio));
+    }
+    /** An action with its drawing and one word. */
+    function accionPanel(hacer, icono, texto, clase) { return "<button type='button' class='accion" + (clase ? " " + clase : "") + "' data-panel='" + hacer + "'>" + trazo(icono) + "<span>" + texto + "</span></button>"; }
+    const ESTADOS_PAGO = {};
+    ESTADOS_PAGO[GROUP_PAYMENT_STATUS_REQUEST] = ["pending", "Petición"];
+    ESTADOS_PAGO[GROUP_PAYMENT_STATUS_PENDING] = ["check_circle", "Pendiente"];
+    ESTADOS_PAGO[GROUP_PAYMENT_STATUS_PARTIAL] = ["timelapse", "Parcial"];
+    ESTADOS_PAGO[GROUP_PAYMENT_STATUS_PAID] = ["check_circle-fill", "Pagado"];
     function montarPanelGrupo() {
       panelGrupo.innerHTML =
         "<header class='panel-cabecera'>" +
-          "<button type='button' class='icono' data-panel='cerrar' aria-label='Cerrar grupo'>" + trazo("close") + "</button>" +
-          "<div><h2 id='grupoPanelTitulo' tabindex='-1'></h2><p class='panel-detalle'></p></div>" +
-          "<button type='button' class='icono' data-panel='anterior' aria-label='Grupo anterior'>" + trazo("keyboard_arrow_up") + "</button>" +
-          "<button type='button' class='icono' data-panel='siguiente' aria-label='Grupo siguiente'>" + trazo("keyboard_arrow_down") + "</button>" +
+          "<button type='button' class='icono' data-panel='cerrar' aria-label='Cerrar grupo' title='Cerrar'>" + trazo("close") + "</button>" +
+          "<h2 id='grupoPanelTitulo' tabindex='-1'></h2>" +
+          "<button type='button' class='icono' data-panel='anterior' aria-label='Grupo anterior' title='Grupo anterior'>" + trazo("keyboard_arrow_up") + "</button>" +
+          "<button type='button' class='icono' data-panel='siguiente' aria-label='Grupo siguiente' title='Grupo siguiente'>" + trazo("keyboard_arrow_down") + "</button>" +
         "</header>" +
         "<div class='panel-cuerpo'>" +
-          "<section data-bloque='pago'><h3>Pago</h3>" +
-            "<div class='opciones' role='radiogroup' aria-label='Estado del pago'>" + GROUP_PAYMENT_STATUS_OPTIONS.map(function (estado) {
-              return "<label><input type='radio' name='grupoPago' value='" + escapeHtml(estado) + "'><span>" + (estado === GROUP_PAYMENT_STATUS_REQUEST ? "Petición" : (estado === GROUP_PAYMENT_STATUS_PENDING ? "Pendiente" : estado)) + "</span></label>";
+          "<section data-bloque='pago' aria-label='Pago'>" +
+            "<div class='opciones es-pago' role='radiogroup' aria-label='Estado del pago'>" + GROUP_PAYMENT_STATUS_OPTIONS.map(function (estado) {
+              return "<label><input class='sr-only' type='radio' name='grupoPago' value='" + escapeHtml(estado) + "'>" + trazo(ESTADOS_PAGO[estado][0]) + "<span>" + ESTADOS_PAGO[estado][1] + "</span></label>";
             }).join("") + "</div>" +
-            "<div class='campos'>" + campoPanel("pago.amount", "Importe (€)", { modo: "decimal", ejemplo: "0,00" }) + campoPanel("pago.payer", "Quién paga") + "</div></section>" +
-          "<section data-bloque='personas'><header><h3></h3><button type='button' class='enlace' data-panel='anadir'>Añadir persona</button></header><ul class='personas'></ul></section>" +
-          "<section data-bloque='entradas'><h3>Entradas</h3><p class='panel-nota'></p><div class='panel-botones'><button type='button' class='btn primary' data-panel='enviar'>Enviar por correo</button><button type='button' class='btn' data-panel='pdf'>Descargar PDF</button></div></section>" +
-          "<section data-bloque='fuego'><h3>Fuego y concurso</h3><div class='campos'>" +
-            campoPanel("fuego.pedido", "Fuego que pide", { opciones: opcionesFuego(["", "Sin contestar"]) }) +
-            campoPanel("fuego.concedido", "Fuego concedido", { opciones: opcionesFuego(["Por confirmar", "Por confirmar"]) }) +
-            campoPanel("fuego.otro", "Comparte con el grupo de", { entero: true }) +
-            campoPanel("concurso", "Concurso", { opciones: [["", "Sin contestar"], ["Sí", "Participa"], ["No", "No participa"]] }) +
-          "</div></section>" +
-          "<p class='panel-pie'><span class='panel-nota' data-dato='enviado'></span><button type='button' class='enlace es-peligro' data-panel='eliminar'>Eliminar grupo</button></p>" +
+            "<div class='campos'>" + campoPanel("pago.amount", "Importe", "euro", { modo: "decimal" }) + campoPanel("pago.payer", "Quién paga", "person") + "</div></section>" +
+          "<section data-bloque='personas'><header><h3 class='datos'></h3><button type='button' class='enlace' data-panel='anadir'>" + trazo("person_add") + "Añadir</button></header><ul class='personas'></ul></section>" +
+          "<section data-bloque='entradas' aria-label='Entradas'><div class='acciones'>" + accionPanel("enviar", "send", "Enviar entradas") + accionPanel("pdf", "download", "Descargar PDF") + "</div><p class='panel-nota'></p></section>" +
+          "<section data-bloque='fuego' aria-label='Fuego y concurso'>" + opcionesPanel("fuego.pedido") + opcionesPanel("fuego.concedido") + campoPanel("fuego.otro", "Comparte con el grupo de", "handshake") + opcionesPanel("concurso") + "</section>" +
+          "<p class='panel-pie'><span class='panel-nota' data-dato='enviado'></span><button type='button' class='enlace es-peligro' data-panel='eliminar'>" + trazo("delete") + "Eliminar</button></p>" +
         "</div>";
     }
     /** Puts a value in a control unless it is being edited. In reading mode it is plain text. */
     function ponerControl(caja, valor, texto, fila, col, options) {
-      const control = caja.querySelector("input, select");
+      const control = caja.querySelector("input");
       const salida = caja.querySelector("output");
-      const sinGuardar = col >= 0 && isCellDirty(state.currentSheetTitle, fila, col);
-      if (control.tagName === "SELECT" && !Array.prototype.some.call(control.options, function (o) { return o.value === valor; })) control.add(new Option(valor || "Sin valor", valor));
-      const escribiendo = control === document.activeElement && control.tagName !== "SELECT" && !(options && options.descartar);
+      const escribiendo = control === document.activeElement && !(options && options.descartar);
       if (!escribiendo && control.value !== valor) control.value = valor;
-      caja.classList.toggle("sin-guardar", sinGuardar);
-      ponerTexto(salida, texto !== undefined ? texto : (control.tagName === "SELECT" ? (control.selectedOptions[0] || {}).text : valor));
+      caja.classList.toggle("sin-guardar", col >= 0 && isCellDirty(state.currentSheetTitle, fila, col));
+      if (control.type === "hidden") return;
+      ponerTexto(salida, texto !== undefined ? texto : valor);
       caja.classList.toggle("esta-vacio", !salida.textContent);
     }
     function pintarPanelGrupo(groups, visibles, options) {
@@ -7155,7 +7182,6 @@
       const bloque = function (nombre) { return panelGrupo.querySelector("[data-bloque='" + nombre + "']"); };
       panelGrupo.classList.toggle("editando", editando);
       ponerTexto(document.getElementById("grupoPanelTitulo"), group.title);
-      ponerTexto(panelGrupo.querySelector(".panel-detalle"), cuantos(group.attendeeCount, "persona", "personas") + ", " + normalizePaymentStatus(group.payment.status).toLowerCase());
       panelGrupo.querySelector("[data-panel='anterior']").disabled = puesto <= 0;
       panelGrupo.querySelector("[data-panel='siguiente']").disabled = puesto === -1 || puesto >= orden.length - 1;
       Array.prototype.forEach.call(bloque("pago").querySelectorAll("input[type='radio']"), function (radio) {
@@ -7165,22 +7191,23 @@
       ["pago.amount", "pago.payer", "fuego.pedido", "fuego.concedido", "fuego.otro", "concurso"].forEach(function (campo) {
         const dato = campoDeGrupo(group, campo);
         ponerControl(panelGrupo.querySelector("[data-caja='" + campo + "']"), dato.valor, campo === "pago.amount" && dato.valor ? euros(parseEuroAmount(dato.valor)) : undefined, group.sheetRow, dato.col, forzar);
+        if (OPCIONES_PANEL[campo]) pintarOpciones(panelGrupo.querySelector("[data-caja='" + campo + "']"), dato.valor, editando);
       });
+      bloque("fuego").classList.toggle("hidden", !editando && !bloque("fuego").querySelector("[data-caja]:not(.esta-vacio)"));
       const comparte = firePointFilterKey(group.firePoint.value) === "shared" || firePointFilterKey(group.firePointGranted.value) === "shared";
-      panelGrupo.querySelector("[data-caja='fuego.otro']").classList.toggle("hidden", !comparte && !group.sharedLead.value);
+      panelGrupo.querySelector("[data-caja='fuego.otro']").classList.toggle("hidden", !comparte && (!group.sharedLead.value || normalizeYesNoValue(group.sharedLead.value) === "No"));
       const personas = buildTicketPeopleFromGroup(group);
-      ponerTexto(bloque("personas").querySelector("h3"), "Personas (" + personas.length + ")");
+      ponerHtml(bloque("personas").querySelector("h3"), dato("group", String(personas.length), cuantos(personas.length, "persona", "personas")));
       bloque("personas").querySelector("[data-panel='anadir']").classList.toggle("hidden", !editando);
       conciliar(bloque("personas").querySelector("ul"), personas, function (p) { return group.id + "/" + p.number; }, crearPersona, function (nodo, p) { pintarPersona(nodo, p, group, editando, forzar); });
       const puede = canEmitTicketsForPaymentStatus(group.payment.status);
       const conCorreo = personas.filter(function (p) { return p.email; }).length;
-      const enviadas = personas.filter(function (p) { return p.status === "Enviada" || p.status === "HA ENTRADO"; }).length;
       ponerTexto(bloque("entradas").querySelector(".panel-nota"), !puede
-        ? "Se podrán emitir cuando el grupo pase de petición a pendiente de pago."
-        : [enviadas ? cuantos(enviadas, "entrada enviada", "entradas enviadas") + " de " + personas.length + "." : "", conCorreo < personas.length ? cuantos(personas.length - conCorreo, "persona no tiene", "personas no tienen") + " correo." : ""].filter(Boolean).join(" "));
+        ? "Acepta el grupo para darle entradas."
+        : "");
       bloque("entradas").querySelector("[data-panel='enviar']").disabled = !puede || !conCorreo || !state.canEdit;
       bloque("entradas").querySelector("[data-panel='pdf']").disabled = !puede;
-      ponerTexto(panelGrupo.querySelector("[data-dato='enviado']"), group.submittedAt ? "Apuntado el " + group.submittedAt.replace(/, (\d+:\d+)(:\d+)?$/, " a las $1") : "");
+      ponerHtml(panelGrupo.querySelector("[data-dato='enviado']"), group.submittedAt ? dato("schedule", group.submittedAt.replace(/, (\d+:\d+)(:\d+)?$/, ", $1"), "Se apuntó el " + group.submittedAt) : "");
       panelGrupo.querySelector("[data-panel='eliminar']").classList.toggle("hidden", !editando);
     }
     function crearPersona(person) {
@@ -7188,18 +7215,18 @@
       nodo.className = "persona";
       const n = person.number;
       const zona = "personaDatos" + n;
+      const responsable = person.role === "responsable";
       nodo.innerHTML =
-        "<button type='button' class='persona-fila' aria-controls='" + zona + "'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span></span><span class='persona-estado'></span>" + trazo("keyboard_arrow_down") + "</button>" +
+        "<button type='button' class='persona-fila' aria-controls='" + zona + "'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span></span>" + (responsable ? dato("star-fill", "", "Responsable", "es-responsable") : "") + "<span class='persona-estado'></span>" + trazo("keyboard_arrow_down", "flecha") + "</button>" +
         "<div id='" + zona + "' class='persona-datos hidden'><div class='campos'>" +
-          campoPanel("persona." + n + ".name", "Nombre", { entero: true }) +
-          campoPanel("persona." + n + ".email", "Correo", { tipo: "email", entero: true }) +
-          campoPanel("persona." + n + ".dni", "DNI") +
-          (person.role === "responsable" ? campoPanel("persona." + n + ".phone", "Teléfono", { tipo: "tel" }) : "") +
-          campoPanel("entrada." + n + ".info", "Nota en la entrada", { entero: person.role === "responsable" }) +
-        "</div><p class='panel-nota' data-dato='entrada'></p><div class='persona-acciones'>" +
-          "<button type='button' class='enlace' data-panel='pdf-persona'>Descargar entrada</button>" +
-          "<button type='button' class='enlace' data-panel='enviar-persona'>Enviar entrada</button>" +
-          (person.role === "responsable" ? "" : "<button type='button' class='enlace' data-panel='responsable'>Hacer responsable</button><button type='button' class='enlace es-peligro' data-panel='quitar'>Quitar del grupo</button>") +
+          campoPanel("persona." + n + ".name", "Nombre", "person") +
+          campoPanel("persona." + n + ".email", "Correo", "mail", { tipo: "email" }) +
+          campoPanel("persona." + n + ".dni", "DNI", "badge") +
+          (responsable ? campoPanel("persona." + n + ".phone", "Teléfono", "call", { tipo: "tel" }) : "") +
+          campoPanel("entrada." + n + ".info", "Nota en la entrada", "notes") +
+        "</div><p class='panel-nota' data-dato='entrada'></p><div class='acciones'>" +
+          accionPanel("enviar-persona", "send", "Enviar") + accionPanel("pdf-persona", "download", "PDF") +
+          (responsable ? "" : accionPanel("responsable", "star", "Responsable") + accionPanel("quitar", "person_remove", "Quitar", "es-peligro")) +
         "</div></div>";
       return nodo;
     }
@@ -7208,10 +7235,10 @@
       const boton = nodo.firstElementChild;
       nodo.dataset.persona = person.number;
       ponerTexto(nodo.querySelector(".persona-nombre"), person.name);
-      ponerTexto(nodo.querySelector(".persona-detalle"), [person.role === "responsable" ? "Responsable" : "", person.email || "Sin correo"].filter(Boolean).join(", "));
+      ponerTexto(nodo.querySelector(".persona-detalle"), person.email || "Sin correo");
+      nodo.classList.toggle("sin-correo", !looksLikeEmailValue(person.email));
       const dentro = person.status === "HA ENTRADO";
-      ponerTexto(nodo.querySelector(".persona-estado"), dentro ? "Ha entrado" : (person.status === "Enviada" ? "Entrada enviada" : ""));
-      nodo.classList.toggle("ha-entrado", dentro);
+      ponerHtml(nodo.querySelector(".persona-estado"), tieneEntrada(person) || !looksLikeEmailValue(person.email) ? estadoDeEntrada(person) : "");
       boton.setAttribute("aria-expanded", abierta ? "true" : "false");
       nodo.lastElementChild.classList.toggle("hidden", !abierta);
       ["name", "email", "dni"].concat(person.role === "responsable" ? ["phone"] : []).forEach(function (clave) {
@@ -7238,7 +7265,6 @@
       }
       const campo = control.dataset && control.dataset.campo;
       if (!campo) return;
-      if (control.tagName === "SELECT" && event.type !== "change") return;
       const correo = control.type === "email" && control.value.trim();
       if (event.type === "change") control.setAttribute("aria-invalid", correo && !looksLikeEmailValue(correo) ? "true" : "false");
       ponerCampo(group.id, campo, control.value, { hecho: event.type === "change" });
@@ -7255,6 +7281,15 @@
         const numero = fila.parentNode.dataset.persona;
         personaAbierta = personaAbierta === numero ? "" : numero;
         refreshGroupsScreen();
+        return;
+      }
+      const opcion = event.target.closest("[data-valor]");
+      if (opcion) {
+        // Touching the one that is on takes it off.
+        const caja = opcion.closest("[data-caja]"), oculto = caja.querySelector("input");
+        oculto.value = opcion.getAttribute("aria-pressed") === "true" ? OPCIONES_PANEL[caja.dataset.caja].vacio || "" : opcion.dataset.valor;
+        haptic("tap");
+        oculto.dispatchEvent(new Event("change", { bubbles: true }));
         return;
       }
       const boton = event.target.closest("[data-panel]");
