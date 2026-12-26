@@ -1091,7 +1091,7 @@
     </section>
   </div>
 
-  <div id="lectorFicha" class="lector-ficha hidden" role="alertdialog" aria-modal="true" tabindex="-1" aria-labelledby="lectorFichaTitulo" aria-describedby="lectorFichaDetalle">
+  <div id="lectorFicha" class="lector-ficha hidden" role="alertdialog" aria-modal="true" tabindex="-1" aria-labelledby="lectorFichaTitulo" aria-describedby="lectorFichaDetalle lectorFichaDatos">
     <div class="lector-ficha-dentro">
       <div id="lectorFichaIcono" class="lector-ficha-icono"></div>
       <h2 id="lectorFichaTitulo" aria-live="assertive"></h2>
@@ -5127,6 +5127,7 @@
     }
     function cambioEnPuerta(antes, ahora) {
       return antes.name !== ahora.name || antes.dni !== ahora.dni ||
+        antes.groupTitle !== ahora.groupTitle || antes.info !== ahora.info ||
         normalizePaymentStatus(antes.pago.status) !== normalizePaymentStatus(ahora.pago.status) ||
         (!!deudaDe(ahora) && antes.pago.amount !== ahora.pago.amount);
     }
@@ -5227,8 +5228,9 @@
       ficha.dataset.tono = tono;
       ponerTexto(lec("FichaTitulo"), titulo);
       ponerTexto(lec("FichaDetalle"), detalle || "");
+      const grupo = persona && persona.role === "responsable" && persona.groupTitle === persona.name ? "" : persona?.groupTitle;
       lec("FichaDatos").innerHTML = persona
-        ? "<strong>" + escapeHtml(persona.name) + "</strong>" + [["group", persona.groupTitle, "Grupo de "], ["badge", persona.dni, "DNI "], ["description", persona.info, "Nota: "]].filter(function (d) { return d[1]; }).map(function (d) {
+        ? "<strong>" + escapeHtml(persona.name) + "</strong>" + [["group", grupo, "Grupo de "], ["badge", persona.dni, "DNI "], ["description", persona.info, "Nota: "]].filter(function (d) { return d[1]; }).map(function (d) {
           return "<span title='" + escapeHtml(d[2] + d[1]) + "'>" + trazo(d[0]) + "<span class='sr-only'>" + d[2] + "</span>" + escapeHtml(d[1]) + "</span>";
         }).join("")
         : "";
@@ -5245,6 +5247,7 @@
       const estaba = !ficha.classList.contains("hidden");
       if (!estaba && lector) lector.origenFicha = document.activeElement;
       ficha.classList.remove("hidden");
+      ficha.firstElementChild.scrollTop = 0;
       if (!estaba || document.activeElement === document.body || document.activeElement === ficha || !document.activeElement.getClientRects().length) {
         (config.espera ? ficha : config.si ? si : no).focus({ preventScroll: true });
       }
@@ -5298,7 +5301,7 @@
         await enTurnoLector(este, function () { return leerLector(este); });
       } catch (err) {
         if (este !== lector || este.persona !== pregunta) return;
-        fichaLector("No se ha podido comprobar", "mal", messageFromError(err, ""), p, { si: "Volver a comprobar", alSi: function () { cerrarFichaLector(); alLeerQr(texto); }, no: "Cancelar" });
+        fichaLector("No se ha podido comprobar", "mal", messageFromError(err, ""), p, { si: "Reintentar", alSi: function () { cerrarFichaLector(); alLeerQr(texto); }, no: "Cancelar" });
         return;
       }
       if (este !== lector || este.persona !== pregunta) return;
