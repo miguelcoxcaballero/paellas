@@ -110,22 +110,29 @@ module.exports = prueba => {
     const { p, d, email, enviar } = await preparar(e);
     assert.match(await enviar(), /1 entrada enviada/);
     const [previa] = pdfs(d);
-    const mandarA = correo => p.evaluate(async ({ codigo, carpeta, correo }) => {
-      const [muestra] = buildTicketPeopleFromGroup(currentSheetGroupsModel().groups[0]);
-      const design = await disenoParaEntradas();
-      try {
-        await enviarEntrada({ ...muestra, email: correo, code: codigo }, design, carpeta, effectiveTicketEventName(design), "");
-        return "";
-      } catch (error) { return error.message; }
-    }, { codigo: previa.appProperties.paellasEntrada, carpeta: previa.parents[0], correo });
-    assert.equal(await mandarA("correo-bueno@example.com"), "");
+    const filas = d.google.filas(d.hoja.id, d.PESTANA);
+    const posicion = filas[0].indexOf("Responsable - email UPV");
+    const registro = filas.find((f, i) => i > 0 && f[posicion] === email);
+    registro[posicion] = "correo-bueno@example.com";
+    d.google.tocar(d.hoja.id);
+    // Igual que una corrección desde otro dispositivo, con la hoja recién leída.
+    await p.click("#envioCancelBtn");
+    await p.evaluate(async codigo => {
+      await enTurno(() => releerHoja(state.currentSheetTitle));
+      abrirEnvioEntradas(gruposConEntradas(), p => p.code === codigo);
+    }, previa.appProperties.paellasEntrada);
+    const nueva = p.locator("#envioLista li").first();
+    assert.match(await nueva.textContent(), /correo-bueno/);
+    assert.match(await enviar(), /1 entrada enviada/);
     assert.deepEqual(destinatarios(previa), ["correo-bueno@example.com"]);
     assert.deepEqual(d.google.avisos.map(a => a.para), [email, "correo-bueno@example.com"]);
     assert.equal(pdfs(d).length, 1);
     // Compartida además a mano con otra persona: no se toca.
     previa.permisosPropios.push({ id: "a-mano", role: "reader", type: "user", email: "otra-cuenta@example.com", emailAddress: "otra-cuenta@example.com" });
     const original = previa.contenido;
-    assert.match(await mandarA("correo-bueno@example.com"), /más gente/);
+    await nueva.locator("input").check();
+    await enviar();
+    assert.match(await nueva.getAttribute("title"), /más gente/);
     assert.equal(previa.contenido === original, true);
     assert.equal(d.google.avisos.length, 2);
     limpio(p);

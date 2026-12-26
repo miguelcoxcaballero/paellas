@@ -4437,7 +4437,7 @@
       throw errorGoogle("Otro dispositivo está preparando esta entrada.", { otroEnvio: true });
     }
     /** Shares one ticket with its owner; Google sends the e-mail with the link. */
-    async function enviarEntrada(persona, design, carpeta, evento, texto) {
+    async function enviarEntrada(persona, design, carpeta, evento, texto, comprobar) {
       const nombre = "Entrada de " + persona.name + " - " + evento + ".pdf";
       const encontrados = await buscarPdfsEntrada(carpeta, persona.code);
       if (encontrados.length > 1) throw errorGoogle("Hay más de un PDF de esta entrada en Drive. Deja solo uno y vuelve a enviarla.", { revisarEntrada: true });
@@ -4448,6 +4448,8 @@
       // Drive puede haber enviado el aviso antes de que el otro dispositivo anote el estado.
       if (suyo && !tieneEntrada(persona)) return { yaEnviada: true };
       const blob = await dibujarEntradas([persona], design);
+      // Si existe un PDF, comprobar el destinatario antes de cambiarlo o retirar permisos.
+      if (previa) await comprobar(persona);
       // The address was corrected: whoever got it by mistake loses it before anything else.
       if (previo.anterior) await authFetch(rutaPermisosEntrada(previa.id) + "/" + encodeURIComponent(previo.anterior.id) + "?supportsAllDrives=true", { method: "DELETE" });
       const limite = "-----paellas" + PaellasNucleo.codigoNuevo().slice(4);
@@ -4459,13 +4461,18 @@
       });
       if (!archivo.id || (previa && previa.id !== archivo.id)) throw errorGoogle("No se ha podido confirmar el PDF de la entrada.", {});
       if (!previa) await comprobarPdfNuevo(archivo, carpeta, persona.code, email);
+      await comprobar(persona);
       const permisos = rutaPermisosEntrada(archivo.id);
-      const compartir = conCorreo => fetchJson(permisos + "?supportsAllDrives=true&fields=id&sendNotificationEmail=" + conCorreo + (conCorreo ? "&emailMessage=" + encodeURIComponent(texto) : ""), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "user", role: "reader", emailAddress: email }),
-        reintentos: 0
-      });
+      const compartir = async conCorreo => {
+        // Un reenvío retira antes el permiso. No restaurarlo a una dirección que ya no corresponde.
+        if (suyo) await comprobar(persona, { restaurar: !conCorreo });
+        return fetchJson(permisos + "?supportsAllDrives=true&fields=id&sendNotificationEmail=" + conCorreo + (conCorreo ? "&emailMessage=" + encodeURIComponent(texto) : ""), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "user", role: "reader", emailAddress: email }),
+          reintentos: 0
+        });
+      };
       // Google solo notifica permisos nuevos. DELETE devuelve 204, sin JSON.
       if (suyo) {
         try {
@@ -4491,7 +4498,7 @@
           });
           if (confirmado.suyo) return;
         }
-        if (suyo) await compartir(false);
+        if (suyo && !err.cambioEntrada && !err.sinEdicion) await compartir(false);
         throw err;
       }
     }
@@ -4539,7 +4546,7 @@
       const marcadas = filas.filter(function (f) { return f.querySelector("input").checked; }).length;
       const boton = document.getElementById("envioConfirmarBtn");
       boton.textContent = envio.enviando ? "Enviando…" : (marcadas ? "Enviar " + cuantos(marcadas, "entrada", "entradas") : "Enviar");
-      boton.disabled = envio.enviando || !marcadas;
+      boton.disabled = envio.enviando || envio.sinEdicion || !marcadas;
       document.getElementById("envioCancelBtn").textContent = envio.enviando ? "Parar" : (envio.hecho ? "Cerrar" : "Cancelar");
       document.getElementById("envioMensaje").disabled = envio.enviando;
       const libres = filas.filter(function (f) { return envio.enviando ? !f.casilla : !f.querySelector("input").disabled; });
@@ -4562,8 +4569,48 @@
     function envioVigente(actual) {
       return envio === actual && state.spreadsheetId === actual.hoja && state.currentSheetTitle === actual.title && state.canEdit;
     }
+    function mismoDestinatario(a, b) {
+      return !!a && !!b && a.name === b.name && a.dni === b.dni && a.email === b.email;
+    }
+    function comprobarDestinos(actual) {
+      // La tanda puede durar minutos. Comprobar la versión justo antes de compartir
+      // y volver a leer Sheets solo si cambió o Drive no reconoce la versión.
+      let version, indice;
+      return async function (persona, { restaurar = false } = {}) {
+        const vigente = function () {
+          if ((actual.parar && !restaurar) || !envioVigente(actual)) throw errorGoogle("Envío detenido.", { envioDetenido: true });
+        };
+        vigente();
+        const meta = await fetchJson("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(actual.hoja) +
+          "?supportsAllDrives=true&fields=id,version,trashed,capabilities(canEdit)");
+        vigente();
+        if (meta.id !== actual.hoja || meta.trashed || !meta.capabilities?.canEdit) {
+          throw errorGoogle("Comprueba el acceso a la hoja de inscripciones.", { sinEdicion: true });
+        }
+        if (!meta.version || meta.version !== version) {
+          indice = await enTurno(async function () {
+            vigente();
+            const filas = await fetchSheetRowsByTitle(actual.title);
+            vigente();
+            // La próxima apertura de la lista ya debe mostrar el correo corregido.
+            announceSheetChanges(actual.title, adoptSheetRows(actual.title, filas));
+            const modelo = buildPaellaGroupsFromSheetRows(filas, actual.title);
+            return indiceEntradas(modelo.groups.flatMap(function (g) {
+              const admitido = canEmitTicketsForPaymentStatus(g.payment.status);
+              return buildTicketPeopleFromGroup(g).map(p => Object.assign(p, { admitido }));
+            }), "code");
+          });
+          vigente();
+          version = meta.version;
+        }
+        const hoy = indice.get(persona.code);
+        if (!mismoDestinatario(hoy, persona) || !hoy.admitido || !hoy.guardado || hoy.status !== persona.status) {
+          throw errorGoogle("Han cambiado los datos de la entrada. Vuelve a abrir la lista.", { cambioEntrada: true });
+        }
+      };
+    }
     async function enviarMarcadas() {
-      if (!envio || envio.enviando) return;
+      if (!envio || envio.enviando || envio.sinEdicion) return;
       const actual = envio;
       const estado = document.getElementById("envioEstado");
       const filas = filasEnvio().filter(function (f) { return f.querySelector("input").checked; });
@@ -4580,7 +4627,13 @@
         nodo.textContent = mensaje;
         nodo.dataset.tone = tono || "";
       };
-      let bien = 0, mal = 0, omitidas = 0, sinAnotar = false;
+      let bien = 0, mal = 0, omitidas = 0, cambios = 0, sinAnotar = false;
+      const revisar = function (fila) {
+        cambios += 1;
+        fila.casilla = true;
+        fila.querySelector("input").checked = false;
+        poner(fila, "Los datos han cambiado", "error");
+      };
       const pendientes = [];
       const guardar = async function () {
         if (!pendientes.length) return;
@@ -4597,6 +4650,7 @@
         const claves = new Set(filas.map(function (f) { return f.persona.key; }));
         const gente = await emitirEntradas(Array.from(new Set(filas.map(function (f) { return f.persona.groupId; }))), function (p) { return claves.has(p.key); });
         let design, evento, carpeta;
+        const comprobar = comprobarDestinos(actual);
         for (const fila of filas) {
           if (actual.parar || !envioVigente(actual)) break;
           const anterior = fila.persona;
@@ -4604,8 +4658,8 @@
           const grupo = findSheetGroupById(anterior.groupId);
           const persona = emitida && grupo && canEmitTicketsForPaymentStatus(grupo.payment.status) &&
             buildTicketPeopleFromGroup(grupo).find(function (p) { return p.key === anterior.key && p.code === emitida.code; });
-          if (!persona || persona.email !== anterior.email || persona.name !== anterior.name || (anterior.guardado && anterior.code !== persona.code)) {
-            mal += 1; poner(fila, "Los datos han cambiado", "error"); continue;
+          if (!mismoDestinatario(persona, anterior) || (anterior.guardado && anterior.code !== persona.code)) {
+            revisar(fila); continue;
           }
           // Una marca anterior al envío de otro dispositivo no equivale a pedir un reenvío.
           if (tieneEntrada(persona) && persona.status !== anterior.status) {
@@ -4626,10 +4680,11 @@
             if (actual.parar || !envioVigente(actual)) break;
           }
           setStatusOnElement(estado, "Enviando " + (bien + mal + omitidas + 1) + " de " + filas.length + "…", "");
+          const etiqueta = fila.querySelector(".envio-estado").textContent;
           poner(fila, "Enviando…");
           fila.removeAttribute("title");
           try {
-            const resultado = await enviarEntrada(persona, design, carpeta, evento, texto);
+            const resultado = await enviarEntrada(persona, design, carpeta, evento, texto, comprobar);
             const ya = resultado && resultado.yaEnviada;
             if (ya) omitidas += 1; else bien += 1;
             if (!tieneEntrada(persona)) pendientes.push(persona);
@@ -4638,6 +4693,9 @@
             fila.querySelector("input").checked = false;
             if (pendientes.length >= 8) await guardar();
           } catch (err) {
+            if (err.envioDetenido) { poner(fila, etiqueta); break; }
+            if (err.cambioEntrada) { revisar(fila); continue; }
+            if (err.sinEdicion) { actual.sinEdicion = true; poner(fila, etiqueta); break; }
             console.warn("No se ha enviado una entrada:", err);
             mal += 1;
             poner(fila, err.otroEnvio ? "En otro dispositivo" : err.sinRed ? "Sin confirmar" : "No se ha enviado", "error");
@@ -4646,14 +4704,16 @@
           }
         }
         await guardar();
-        const quedan = filas.length - bien - mal - omitidas;
+        const quedan = filas.length - bien - mal - omitidas - cambios;
         const resumen = [];
         if (bien) resumen.push(cuantos(bien, "entrada enviada", "entradas enviadas") + ".");
         if (omitidas) resumen.push(cuantos(omitidas, "ya tenía entrada", "ya tenían entrada") + ".");
         if (mal) resumen.push(cuantos(mal, "no ha salido", "no han salido") + ". Puedes volver a intentarlo.");
-        if (quedan) resumen.push(cuantos(quedan, "queda", "quedan") + " por enviar.");
+        if (cambios) resumen.push("Reabre la lista y revisa los datos.");
+        if (actual.sinEdicion) resumen.push("Necesitas permiso de edición para enviar.");
+        else if (quedan) resumen.push(cuantos(quedan, "queda", "quedan") + " por enviar.");
         if (sinAnotar) resumen.push("Revisa el estado en la hoja. No se pudo confirmar.");
-        setStatusOnElement(estado, resumen.join(" "), mal || quedan || sinAnotar ? "error" : "good");
+        setStatusOnElement(estado, resumen.join(" "), mal || cambios || quedan || sinAnotar ? "error" : "good");
         actual.hecho = true;
       } catch (err) {
         console.warn(err);
@@ -4681,7 +4741,7 @@
           for (const persona of personas) {
             const misma = ahora.filter(function (p) { return p.code === persona.code; });
             const p = misma[0];
-            if (misma.length !== 1 || p.email !== persona.email || p.name !== persona.name || !(p.statusCol >= 0)) { completo = false; continue; }
+            if (misma.length !== 1 || !mismoDestinatario(p, persona) || !(p.statusCol >= 0)) { completo = false; continue; }
             if (!tieneEntrada(p)) celdas.push({ row: p.sheetRow, col: p.statusCol, value: "Enviada" });
           }
           if (celdas.length) {
