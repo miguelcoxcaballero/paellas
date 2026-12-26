@@ -1091,7 +1091,7 @@
     </section>
   </div>
 
-  <div id="lectorFicha" class="lector-ficha hidden" role="alertdialog" aria-modal="true" tabindex="-1" aria-labelledby="lectorFichaTitulo" aria-describedby="lectorFichaDetalle">
+  <div id="lectorFicha" class="lector-ficha hidden" role="alertdialog" aria-modal="true" tabindex="-1" aria-labelledby="lectorFichaTitulo" aria-describedby="lectorFichaDetalle lectorFichaDatos">
     <div class="lector-ficha-dentro">
       <div id="lectorFichaIcono" class="lector-ficha-icono"></div>
       <h2 id="lectorFichaTitulo" aria-live="assertive"></h2>
@@ -4280,6 +4280,20 @@
     /* ─── ISSUING AND SENDING TICKETS ──────────────────────────────────────
        A ticket is only drawn after its code is in the sheet: codes are given out in a
        turn and read back, and what comes back is what gets printed. */
+    // La hoja también se edita a mano. Una clave repetida no identifica a una persona.
+    function indiceEntradas(gente, campo) {
+      const indice = new Map();
+      for (const persona of gente) {
+        const clave = persona[campo];
+        if (clave) indice.set(clave, indice.has(clave) ? null : persona);
+      }
+      return indice;
+    }
+    function comprobarCodigos(model, elegidas) {
+      const indice = indiceEntradas(model.groups.flatMap(g => buildTicketPeopleFromGroup(g)), "code");
+      if (elegidas.some(p => indice.get(p.code) === null)) throw errorGoogle("Hay un código repetido. Revisa las entradas en la hoja.", {});
+      return new Set(indice.keys());
+    }
     async function emitirEntradas(ids, filtro) {
       const title = state.currentSheetTitle;
       const reunir = function (model) {
@@ -4296,12 +4310,16 @@
         if (gente.some(function (p) { return !p.code; })) throw errorGoogle(state.canEdit ? "No se ha podido guardar el código de alguna entrada. Vuelve a intentarlo." : "Estas entradas todavía no tienen código. Tiene que emitirlas alguien que pueda editar la hoja.", {});
         return gente;
       };
-      if (!state.canEdit) return revisar(reunir(currentSheetGroupsModel()));
+      if (!state.canEdit) {
+        const model = currentSheetGroupsModel(), elegidas = reunir(model);
+        comprobarCodigos(model, elegidas);
+        return revisar(elegidas);
+      }
       return enTurno(async function () {
         let model = await fijarCodigosAntiguos(title, await releerHoja(title));
-        const usados = new Set();
-        model.groups.forEach(function (g) { buildTicketPeopleFromGroup(g).forEach(function (p) { if (p.guardado) usados.add(p.code); }); });
-        let gente = reunir(model).filter(function (p) { return !p.guardado || p.status === "Pendiente"; });
+        let elegidas = reunir(model);
+        const usados = comprobarCodigos(model, elegidas);
+        const gente = elegidas.filter(function (p) { return !p.guardado || p.status === "Pendiente"; });
         if (gente.length) {
           const quien = function (p) { return p.number === "01" ? "Responsable - " : "Asistente " + p.number + " - "; };
           model = await anadirCabeceras(title, Array.from(new Set(gente.reduce(function (lista, p) {
@@ -4318,8 +4336,10 @@
           });
           await escribirCeldas(title, celdas, { sinHistorial: true });
           model = await releerHoja(title);
+          elegidas = reunir(model);
+          comprobarCodigos(model, elegidas);
         }
-        return revisar(reunir(model).map(function (p) { return p.guardado ? p : Object.assign(p, { code: "" }); }));
+        return revisar(elegidas.map(function (p) { return p.guardado ? p : Object.assign(p, { code: "" }); }));
       }).then(function (gente) { refreshGroupsScreen(); return gente; });
     }
     /** The design everybody shares; without it, the copy of this device and a notice. */
@@ -4385,29 +4405,59 @@
       if (propios.length !== suyos.length) throw errorGoogle("El PDF de esta entrada está compartido con más gente. Revisa su acceso en Drive.", { revisarEntrada: true });
       return { suyo: suyos[0] };
     }
+    async function buscarPdfsEntrada(carpeta, codigo) {
+      const query = encodeURIComponent("'" + carpeta + "' in parents and trashed=false and appProperties has { key='paellasEntrada' and value='" + codigo + "' }");
+      const datos = await fetchJson("https://www.googleapis.com/drive/v3/files?q=" + query + "&fields=nextPageToken,incompleteSearch,files(id,mimeType,createdTime,version)&supportsAllDrives=true&includeItemsFromAllDrives=true");
+      if (!Array.isArray(datos.files) || datos.incompleteSearch || datos.nextPageToken || datos.files.some(f => !f.id || f.mimeType !== "application/pdf" || !Number.isFinite(Date.parse(f.createdTime)))) {
+        throw errorGoogle("No se ha podido buscar el PDF de esta entrada.", { revisarEntrada: true });
+      }
+      return datos.files.sort((a, b) => Date.parse(a.createdTime) - Date.parse(b.createdTime) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    }
+    // Dos móviles pueden encontrar la carpeta vacía a la vez. Solo el primero avisa.
+    async function comprobarPdfNuevo(archivo, carpeta, codigo, email) {
+      let archivos = await buscarPdfsEntrada(carpeta, codigo);
+      if (!archivos.some(f => f.id === archivo.id)) {
+        await esperar(350);
+        archivos = await buscarPdfsEntrada(carpeta, codigo);
+      }
+      const mio = archivos.find(f => f.id === archivo.id);
+      if (!mio || !archivo.version || mio.version !== archivo.version) throw errorGoogle("El PDF ha cambiado. Revisa la entrada.", { revisarEntrada: true });
+      if (archivos[0] === mio) return;
+      // Solo retirar la copia recién creada por esta operación si sigue intacta y sin destinatarios.
+      const acceso = await permisoAnteriorEntrada(mio.id, carpeta, email);
+      const ruta = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(mio.id) + "?supportsAllDrives=true&fields=";
+      const actual = await fetchJson(ruta + "id,version,parents,trashed,ownedByMe,capabilities(canTrash)");
+      if (!acceso.suyo && !acceso.anterior && actual.id === archivo.id && actual.version === archivo.version &&
+          actual.ownedByMe && actual.capabilities?.canTrash && !actual.trashed && actual.parents?.includes(carpeta)) {
+        await fetchJson(ruta + "id,trashed", {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true })
+        });
+      }
+      throw errorGoogle("Otro dispositivo está preparando esta entrada.", { otroEnvio: true });
+    }
     /** Shares one ticket with its owner; Google sends the e-mail with the link. */
     async function enviarEntrada(persona, design, carpeta, evento, texto) {
-      const blob = await dibujarEntradas([persona], design);
       const nombre = "Entrada de " + persona.name + " - " + evento + ".pdf";
-      const query = encodeURIComponent("'" + carpeta + "' in parents and trashed=false and appProperties has { key='paellasEntrada' and value='" + persona.code + "' }");
-      const encontrados = await fetchJson("https://www.googleapis.com/drive/v3/files?q=" + query + "&fields=nextPageToken,incompleteSearch,files(id)&supportsAllDrives=true&includeItemsFromAllDrives=true");
-      if (!Array.isArray(encontrados.files) || encontrados.incompleteSearch || encontrados.nextPageToken || encontrados.files.length > 1 || encontrados.files.some(f => !f.id)) {
-        throw errorGoogle(encontrados.files && encontrados.files.length > 1 ? "Hay más de un PDF de esta entrada en Drive. Deja solo uno y vuelve a enviarla." : "No se ha podido buscar el PDF de esta entrada.", { revisarEntrada: true });
-      }
-      const previa = encontrados.files[0];
+      const encontrados = await buscarPdfsEntrada(carpeta, persona.code);
+      if (encontrados.length > 1) throw errorGoogle("Hay más de un PDF de esta entrada en Drive. Deja solo uno y vuelve a enviarla.", { revisarEntrada: true });
+      const previa = encontrados[0];
       const email = persona.email.trim().toLowerCase();
       const previo = previa ? await permisoAnteriorEntrada(previa.id, carpeta, email) : {};
       const suyo = previo.suyo;
+      // Drive puede haber enviado el aviso antes de que el otro dispositivo anote el estado.
+      if (suyo && !tieneEntrada(persona)) return { yaEnviada: true };
+      const blob = await dibujarEntradas([persona], design);
       // The address was corrected: whoever got it by mistake loses it before anything else.
       if (previo.anterior) await authFetch(rutaPermisosEntrada(previa.id) + "/" + encodeURIComponent(previo.anterior.id) + "?supportsAllDrives=true", { method: "DELETE" });
       const limite = "-----paellas" + PaellasNucleo.codigoNuevo().slice(4);
       const ficha = previa ? { name: nombre } : { name: nombre, parents: [carpeta], mimeType: "application/pdf", appProperties: { paellasEntrada: persona.code } };
-      const archivo = await fetchJson("https://www.googleapis.com/upload/drive/v3/files" + (previa ? "/" + encodeURIComponent(previa.id) : "") + "?uploadType=multipart&fields=id&supportsAllDrives=true", {
+      const archivo = await fetchJson("https://www.googleapis.com/upload/drive/v3/files" + (previa ? "/" + encodeURIComponent(previa.id) : "") + "?uploadType=multipart&fields=id,version&supportsAllDrives=true", {
         method: previa ? "PATCH" : "POST",
         headers: { "Content-Type": "multipart/related; boundary=" + limite },
         body: new Blob(["--" + limite + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(ficha) + "\r\n--" + limite + "\r\nContent-Type: application/pdf\r\n\r\n", blob, "\r\n--" + limite + "--"])
       });
       if (!archivo.id || (previa && previa.id !== archivo.id)) throw errorGoogle("No se ha podido confirmar el PDF de la entrada.", {});
+      if (!previa) await comprobarPdfNuevo(archivo, carpeta, persona.code, email);
       const permisos = rutaPermisosEntrada(archivo.id);
       const compartir = conCorreo => fetchJson(permisos + "?supportsAllDrives=true&fields=id&sendNotificationEmail=" + conCorreo + (conCorreo ? "&emailMessage=" + encodeURIComponent(texto) : ""), {
         method: "POST",
@@ -4578,17 +4628,18 @@
           poner(fila, "Enviando…");
           fila.removeAttribute("title");
           try {
-            await enviarEntrada(persona, design, carpeta, evento, texto);
-            bien += 1;
+            const resultado = await enviarEntrada(persona, design, carpeta, evento, texto);
+            const ya = resultado && resultado.yaEnviada;
+            if (ya) omitidas += 1; else bien += 1;
             if (!tieneEntrada(persona)) pendientes.push(persona);
             fila.persona = Object.assign({}, persona, { status: persona.status === "HA ENTRADO" ? persona.status : "Enviada" });
-            poner(fila, "Enviada", "good");
+            poner(fila, ya ? "Ya enviada" : "Enviada", "good");
             fila.querySelector("input").checked = false;
             if (pendientes.length >= 8) await guardar();
           } catch (err) {
             console.warn("No se ha enviado una entrada:", err);
             mal += 1;
-            poner(fila, err.sinRed ? "Sin confirmar" : "No se ha enviado", "error");
+            poner(fila, err.otroEnvio ? "En otro dispositivo" : err.sinRed ? "Sin confirmar" : "No se ha enviado", "error");
             fila.title = messageFromError(err, "");
             if (err.sesion || err.status === 429 || (err.status === 403 && /limit/i.test(err.message))) break;
           }
@@ -4812,7 +4863,7 @@
     /** The door is one more section of the paella. The camera waits to be asked for. */
     function abrirPuerta() {
       if (lector && lector.id === state.spreadsheetId) { pintarLector(); return; }
-      lector = { id: state.spreadsheetId, title: pestanaDeGrupos.title, pestanas: null, gente: [], registro: [], leido: 0, fallos: 0, turno: Promise.resolve(), porEscribir: new Set(), marcando: new Set(), persona: null };
+      lector = { id: state.spreadsheetId, title: pestanaDeGrupos.title, pestanas: null, gente: [], registro: [], leido: 0, fallos: 0, turno: Promise.resolve(), porEscribir: new Set(), porConfirmar: new Map(), marcando: new Set(), persona: null };
       lec("Buscar").value = "";
       lec("Lista").innerHTML = "";
       cerrarFichaLector();
@@ -4821,11 +4872,20 @@
       pintarLector();
       refrescarLector();
     }
+    function retirarLista() {
+      apagarCamara();
+      cerrarFichaLector();
+      quitarAviso("puerta");
+      lec("Lista").replaceChildren();
+      lec("Buscar").value = "";
+      lec("FichaDatos").replaceChildren();
+      lec("FichaDetalle").textContent = "";
+      lec("ConfirmarBtn").onclick = lec("AnularBtn").onclick = null;
+    }
     function cerrarLector() {
       if (!lector) return;
-      apagarCamara();
       clearTimeout(relojLector);
-      cerrarFichaLector();
+      retirarLista();
       lector = null;
       reanudarSincronizacion();
     }
@@ -4835,12 +4895,47 @@
       este.preparado = true;
     }
     function estadoLector(texto, tono) { setStatusOnElement(lec("Estado"), texto || "", tono || ""); }
-    /* Reads the groups and the log together, in one request. */
+    function accesoDenegadoEnPuerta(err) {
+      return err.status === 404 || (err.status === 403 && !/quota|limit|cuota|límite/i.test(err.message));
+    }
     async function leerLector(este, opciones) {
+      try {
+        return await cargarListaDePuerta(este, opciones);
+      } catch (err) {
+        // Solo una denegación de lectura retira la lista. Un fallo de red o cuota puede ser temporal.
+        if (este === lector && accesoDenegadoEnPuerta(err)) {
+          retirarLista();
+          Object.assign(este, { leido: 0, canEdit: false, pestanas: null, model: null, gente: [], registro: [], porCodigo: null });
+          pintarLector();
+          if (!hasPendingChanges() && !state.saveInFlight) await returnToDrive();
+          avisar("La lista ya no está disponible para tu cuenta.", { clave: "acceso-puerta", tono: "error" });
+        }
+        throw err;
+      }
+    }
+    function aplicarPermisoPuerta(este, archivo) {
+      este.canEdit = !!archivo.capabilities?.canEdit;
+      este.permisoLeido = Date.now();
+      if (este === lector && !este.canEdit) quitarAviso("puerta");
+    }
+    async function consultarPermisoPuerta(este) {
+      if (Date.now() - este.permisoLeido < 2 * RITMO_LECTOR) return null;
+      este.permisoLeido = Date.now();
+      try {
+        return await fetchJson("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(este.id) +
+          "?supportsAllDrives=true&fields=capabilities(canEdit)", { reintentos: 0, limite: 3500 });
+      } catch (err) {
+        if (accesoDenegadoEnPuerta(err) || err.sesion) throw err;
+        // La consulta de Drive es auxiliar. Sheets comprueba el permiso en cada operación.
+        return null;
+      }
+    }
+    /* Reads the groups and the log together, in one request. */
+    async function cargarListaDePuerta(este, opciones) {
       if (!este.pestanas || Date.now() - este.fichaLeida > 60000) {
         const meta = await fetchSpreadsheetDocumentMeta(este.id);
         este.pestanas = (meta.sheet.sheets || []).map(function (s) { return s.properties; });
-        este.canEdit = !!(meta.file.capabilities && meta.file.capabilities.canEdit);
+        aplicarPermisoPuerta(este, meta.file);
         este.fichaLeida = Date.now();
       }
       const registro = este.pestanas.find(function (p) { return esHojaRegistro(p.title); });
@@ -4850,7 +4945,14 @@
       const pedir = unas.concat(registro ? [registro] : []);
       let data;
       try {
-        data = await fetchJson(urlHoja(este.id, "/values:batchGet?" + pedir.map(function (p) { return "ranges=" + encodeURIComponent(quoteSheetTitle(p.title)); }).join("&")), opciones);
+        // El permiso depende de Drive. Consultarlo en paralelo sin gastar otra lectura de Sheets.
+        const rangos = pedir.map(function (p) { return "ranges=" + encodeURIComponent(quoteSheetTitle(p.title)); }).join("&");
+        const [lista, permiso] = await Promise.all([
+          fetchJson(urlHoja(este.id, "/values:batchGet?" + rangos), opciones),
+          consultarPermisoPuerta(este)
+        ]);
+        if (permiso) aplicarPermisoPuerta(este, permiso);
+        data = lista;
       } catch (err) {
         if (err.status === 400) { este.pestanas = null; este.elegida = false; }
         throw err;
@@ -4872,13 +4974,35 @@
       este.registro = registro ? filas[filas.length - 1].slice(1) : [];
       este.hayRegistro = !!registro;
       este.leido = Date.now();
-      este.gente = mejor.model.groups.reduce(function (lista, group) {
-        return lista.concat(buildTicketPeopleFromGroup(group, { spreadsheetId: este.id, sheetTitle: este.title, conCodigos: mejor.model.conCodigos }).map(function (p) {
+      este.gente = mejor.model.groups.flatMap(function (group) {
+        return buildTicketPeopleFromGroup(group, { spreadsheetId: este.id, sheetTitle: este.title, conCodigos: mejor.model.conCodigos }).map(function (p) {
           p.pago = group.payment;
           p.clave = p.code || codigoSinEntrada(este, p);
-          return Object.assign(p, accesoDe(este, p));
-        }));
-      }, []);
+          return p;
+        });
+      });
+      // Reunir los movimientos de cada código en el orden de la hoja, una vez por lectura.
+      const movimientos = new Map();
+      for (const fila of este.registro) {
+        const clave = PaellasNucleo.limpiarCodigo(fila[0]);
+        if (!clave) continue;
+        // Si se perdió la lectura tras escribir, solo la marca de nuestro intento
+        // confirma el cambio. El estado se calcula con el registro completo.
+        const pendiente = este.porConfirmar.get(clave);
+        if (pendiente && pendiente === fila[5]) {
+          este.porConfirmar.delete(clave);
+          if (este.canEdit) este.porEscribir.add(clave);
+          if (avisoActual?.pendiente === pendiente) quitarAviso("puerta");
+        }
+        if (!movimientos.has(clave)) movimientos.set(clave, []);
+        movimientos.get(clave).push(fila);
+      }
+      este.porCodigo = indiceEntradas(este.gente, "clave");
+      for (const p of este.gente) {
+        p.repetido = este.porCodigo.get(p.clave) === null;
+        if (p.repetido) p.dentro = false;
+        else Object.assign(p, accesoDe(movimientos.get(p.clave), p));
+      }
       return este;
     }
     /* People without a ticket can also be let in by name. Their line in the log carries a
@@ -4886,15 +5010,27 @@
     function codigoSinEntrada(este, p) {
       return "SIN-" + simpleHash([este.id, p.groupTitle, p.name, p.dni].map(normalizeCompareText).join("|")).toUpperCase();
     }
-    function accesoDe(este, p) {
-      const vigente = PaellasNucleo.entradaVigente(este.registro, p.clave);
-      if (vigente) return { dentro: true, hora: vigente.hora, por: vigente.por, marca: vigente.marca };
+    function accesoDe(filas, p) {
+      const registro = filas && PaellasNucleo.leerRegistro(filas, p.clave);
+      const vigente = registro?.vigente;
+      const enviada = p.status === "Enviada" || (p.status === "HA ENTRADO" && !!registro?.enviada);
+      if (vigente) return { dentro: true, hora: vigente.hora, por: vigente.por, marca: vigente.marca, enviada };
       // Marked by hand in the sheet (or by an older version), with nothing in the log.
-      const enRegistro = este.registro.some(function (fila) { return PaellasNucleo.limpiarCodigo(fila[0]) === p.clave; });
-      return { dentro: p.status === "HA ENTRADO" && !enRegistro, hora: p.scannedAt, por: "" };
+      return { dentro: p.status === "HA ENTRADO" && !filas, hora: p.scannedAt, por: "", enviada };
     }
     function enTurnoLector(este, tarea) {
-      const turno = este.turno.then(tarea, tarea);
+      const turno = este.turno.then(tarea, tarea).catch(async function (err) {
+        // Si falla la escritura, consultar el permiso actual sin repetir la operación.
+        if (este === lector && este.leido && este.canEdit && accesoDenegadoEnPuerta(err)) {
+          este.pestanas = null;
+          await leerLector(este, { reintentos: 0 });
+          if (este === lector && !este.canEdit) {
+            pintarLector();
+            throw errorGoogle("Ya no puedes cambiar las entradas.", { cambiado: true, sinEdicion: true });
+          }
+        }
+        throw err;
+      });
       este.turno = turno.catch(function () {});
       return turno;
     }
@@ -4992,7 +5128,7 @@
       ponerTexto(cuenta.lastElementChild, este.leido ? "Han entrado " + dentro + " de " + esperados : "Cargando la lista");
       const consulta = normalizeCompareText(lec("Buscar").value.trim());
       const palabras = consulta.split(/\s+/).filter(Boolean);
-      const lista = !este.leido ? [] : este.gente.filter(function (p) {
+      const lista = !este.leido ? [] : !palabras.length ? este.gente : este.gente.filter(function (p) {
         const texto = normalizeCompareText([p.name, p.dni, p.email, p.phone, p.code, p.groupTitle].join(" "));
         return palabras.every(function (t) { return texto.indexOf(t) !== -1; });
       });
@@ -5009,8 +5145,10 @@
       });
       ponerTexto(lec("Nada"), este.leido && consulta && !lista.length ? "Nadie coincide con «" + lec("Buscar").value.trim() + "»." : "");
       if (este.persona && !este.ocupado && !este.resuelto) {
+        if (este.porCodigo?.get(este.persona.clave) === null) return mostrarCodigoInvalido(este, codigoRepetido);
         const ahora = buscarEnLector(este, este.persona.clave);
-        if (ahora && (ahora.dentro !== este.persona.dentro || ahora.marca !== este.persona.marca || cambioEnPuerta(este.persona, ahora))) abrirFichaLector(ahora);
+        if (!ahora) return mostrarCodigoInvalido(este, codigoRetirado);
+        if (este.fichaEditable !== este.canEdit || ahora.dentro !== este.persona.dentro || ahora.marca !== este.persona.marca || cambioEnPuerta(este.persona, ahora)) abrirFichaLector(ahora);
       }
     }
     /** What is missing in the payment of their group, or nothing. */
@@ -5022,6 +5160,7 @@
     }
     function cambioEnPuerta(antes, ahora) {
       return antes.name !== ahora.name || antes.dni !== ahora.dni ||
+        antes.groupTitle !== ahora.groupTitle || antes.info !== ahora.info ||
         normalizePaymentStatus(antes.pago.status) !== normalizePaymentStatus(ahora.pago.status) ||
         (!!deudaDe(ahora) && antes.pago.amount !== ahora.pago.amount);
     }
@@ -5029,8 +5168,6 @@
       const fila = document.createElement("li");
       fila.className = "fila-persona";
       fila.innerHTML = "<button type='button' class='persona-fila'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span></span><span class='persona-estado'></span></button><button type='button' class='icono cobro'></button>";
-      fila.firstElementChild.addEventListener("click", function () { if (lector && !lector.ocupado) abrirFichaLector(fila.persona); });
-      fila.lastElementChild.addEventListener("click", function () { entrarDesdeFila(fila.persona); });
       return fila;
     }
     function pintarFilaPuerta(este, fila, p) {
@@ -5041,13 +5178,17 @@
       ponerTexto(fila.querySelector(".persona-detalle"), p.dni || "Sin DNI");
       ponerTexto(fila.querySelector(".persona-estado"), dentro ? horaCorta(p.hora) : "");
       const boton = fila.lastElementChild;
-      const dicho = dentro ? "Ha entrado" : (este.canEdit ? "Dejar entrar" : "Sin entrar");
+      const dicho = p.repetido ? "Código repetido" : dentro ? "Ha entrado" : (este.canEdit ? "Dejar entrar" : "Sin entrar");
       boton.classList.toggle("recien", !!boton.dataset.html && dentro && !boton.classList.contains("es-hecho"));
       boton.classList.toggle("es-hecho", dentro);
-      boton.classList.toggle("es-parcial", !p.dentro && !!deudaDe(p));
+      boton.classList.toggle("es-parcial", !p.repetido && !p.dentro && !!deudaDe(p));
+      boton.classList.toggle("es-repetido", p.repetido);
       boton.classList.toggle("en-marcha", ahora);
-      ponerHtml(boton, trazo(ahora ? "sync" : (dentro ? "check_circle-fill" : "check_circle")));
-      boton.disabled = ahora || (!p.dentro && !este.canEdit);
+      ponerHtml(boton, trazo(p.repetido ? "warning-fill" : ahora ? "sync" : (dentro ? "check_circle-fill" : "check_circle")));
+      // Durante el envío se conserva el foco para seguir recorriendo la lista con Tab.
+      boton.disabled = !p.dentro && !este.canEdit;
+      if (ahora) boton.setAttribute("aria-disabled", "true");
+      else boton.removeAttribute("aria-disabled");
       boton.title = dicho;
       boton.setAttribute("aria-label", dicho + ": " + p.name);
     }
@@ -5056,7 +5197,7 @@
     async function entrarDesdeFila(p) {
       const este = lector;
       if (!este || este.marcando.has(p.clave)) return;
-      if (p.dentro || !este.canEdit || deudaDe(p)) { if (!este.ocupado) abrirFichaLector(p); return; }
+      if (p.repetido || p.dentro || !este.canEdit || deudaDe(p)) { if (!este.ocupado) abrirFichaLector(p); return; }
       este.marcando.add(p.clave);
       haptic("tap");
       pintarLector();
@@ -5078,29 +5219,49 @@
         este.marcando.delete(p.clave);
         if (este !== lector) return;
         pintarLector();
+        if (err.sinEdicion) return avisar(err.message, { tono: "error", clave: "puerta" });
         playScanBeep("error");
-        avisar("No se sabe si la entrada de " + p.name + " ha quedado apuntada. " + messageFromError(err, "Google no responde."), { tono: "error", clave: "puerta", fija: true, accion: { texto: "Comprobar", fn: function () { if (este === lector && !este.ocupado) comprobarDeNuevo(p); } } });
+        avisoSinConfirmar(este, p, err, false);
       }
+    }
+    function avisoSinConfirmar(este, p, err, anulacion) {
+      const texto = anulacion ? "Anulación sin confirmar. " + p.name :
+        "No se sabe si la entrada de " + p.name + " ha quedado apuntada. " + messageFromError(err, "Google no responde.");
+      const aviso = avisar(texto, { tono: "error", clave: "puerta", fija: true, accion: { texto: "Comprobar", fn: function () {
+        if (este === lector && !este.ocupado) comprobarDeNuevo(p, anulacion);
+      } } });
+      aviso.pendiente = err.pendiente;
     }
     async function deshacerEntrada(este, p) {
       try {
         await quitarEntrada(este, p);
-        if (este === lector) pintarLector();
         ponerEstadosPendientes(este);
+        if (este !== lector) return;
+        pintarLector();
         avisar(p.name + " puede volver a entrar.", { clave: "puerta" });
       } catch (err) {
         console.warn(err);
+        if (este !== lector) return;
         if (err.cambiado) {
-          if (este === lector) pintarLector();
+          pintarLector();
           avisar(err.message, { tono: "error", clave: "puerta" });
           return;
         }
+        if (err.pendiente) return avisoSinConfirmar(este, p, err, true);
         avisar("No se ha podido deshacer la entrada de " + p.name + ". " + messageFromError(err, ""), { tono: "error", clave: "puerta", fija: true, accion: { texto: "Reintentar", fn: function () { deshacerEntrada(este, p); } } });
       }
     }
     function buscarEnLector(este, codigo) {
-      const limpio = PaellasNucleo.limpiarCodigo(codigo);
-      return limpio ? este.gente.find(function (p) { return p.clave === limpio; }) || null : null;
+      return este.porCodigo?.get(PaellasNucleo.limpiarCodigo(codigo)) || null;
+    }
+    const codigoRepetido = { titulo: "Código repetido", detalle: "Hay varias personas con ese código. Revisa la hoja." };
+    const codigoRetirado = { titulo: "Ya no está en la lista", detalle: "Alguien ha cambiado su grupo hace un momento." };
+    function mostrarCodigoInvalido(este, aviso) {
+      este.persona = {};
+      este.resuelto = true;
+      playScanBeep("error");
+      haptic("reject");
+      fichaLector(aviso.titulo, "mal", aviso.detalle, null, { no: "Seguir" });
     }
     function horaCorta(texto) { const m = /(\d{1,2}:\d{2})/.exec(texto || ""); return m ? m[1] : texto || ""; }
     /* The person that has been scanned or picked. tono: "bien" | "mal" | "aviso". */
@@ -5109,8 +5270,9 @@
       ficha.dataset.tono = tono;
       ponerTexto(lec("FichaTitulo"), titulo);
       ponerTexto(lec("FichaDetalle"), detalle || "");
+      const grupo = persona && persona.role === "responsable" && persona.groupTitle === persona.name ? "" : persona?.groupTitle;
       lec("FichaDatos").innerHTML = persona
-        ? "<strong>" + escapeHtml(persona.name) + "</strong>" + [["group", persona.groupTitle, "Grupo de "], ["badge", persona.dni, "DNI "], ["description", persona.info, "Nota: "]].filter(function (d) { return d[1]; }).map(function (d) {
+        ? "<strong>" + escapeHtml(persona.name) + "</strong>" + [["group", grupo, "Grupo de "], ["badge", persona.dni, "DNI "], ["description", persona.info, "Nota: "]].filter(function (d) { return d[1]; }).map(function (d) {
           return "<span title='" + escapeHtml(d[2] + d[1]) + "'>" + trazo(d[0]) + "<span class='sr-only'>" + d[2] + "</span>" + escapeHtml(d[1]) + "</span>";
         }).join("")
         : "";
@@ -5127,13 +5289,16 @@
       const estaba = !ficha.classList.contains("hidden");
       if (!estaba && lector) lector.origenFicha = document.activeElement;
       ficha.classList.remove("hidden");
+      ficha.firstElementChild.scrollTop = 0;
       if (!estaba || document.activeElement === document.body || document.activeElement === ficha || !document.activeElement.getClientRects().length) {
         (config.espera ? ficha : config.si ? si : no).focus({ preventScroll: true });
       }
     }
     function abrirFichaLector(p) {
       const este = lector;
+      if (p.repetido) return mostrarCodigoInvalido(este, codigoRepetido);
       este.persona = p;
+      este.fichaEditable = este.canEdit;
       este.resuelto = false;
       if (p.dentro) {
         playScanBeep("error");
@@ -5178,12 +5343,13 @@
         await enTurnoLector(este, function () { return leerLector(este); });
       } catch (err) {
         if (este !== lector || este.persona !== pregunta) return;
-        fichaLector("No se ha podido comprobar", "mal", messageFromError(err, ""), p, { si: "Volver a comprobar", alSi: function () { cerrarFichaLector(); alLeerQr(texto); }, no: "Cancelar" });
+        fichaLector("No se ha podido comprobar", "mal", messageFromError(err, ""), p, { si: "Reintentar", alSi: function () { cerrarFichaLector(); alLeerQr(texto); }, no: "Cancelar" });
         return;
       }
       if (este !== lector || este.persona !== pregunta) return;
       pintarLector();
       p = buscarEnLector(este, codigo);
+      if (este.porCodigo.get(codigo) === null) return mostrarCodigoInvalido(este, codigoRepetido);
       if (p) { abrirFichaLector(p); return; }
       playScanBeep("error");
       haptic("reject");
@@ -5191,10 +5357,15 @@
     }
     /** Appends one line to the log and returns once it is known to be there (or not). */
     async function apuntarEnRegistro(este, p, que) {
-      const marca = PaellasNucleo.codigoNuevo().slice(4);
+      const marca = PaellasNucleo.marcaRegistro(que, p);
       const quien = (state.currentUser && (state.currentUser.displayName || state.currentUser.emailAddress)) || "";
       const fila = [p.clave, new Date().toLocaleString("es-ES"), p.name, quien, que, marca];
-      const esta = function () { return este.registro.some(function (f) { return String(f[5] || "") === marca; }); };
+      const esta = function () { return este.registro.some(function (f) { return f[5] === marca && PaellasNucleo.limpiarCodigo(f[0]) === p.clave; }); };
+      const sinConfirmar = function (err) {
+        err.pendiente = marca;
+        este.porConfirmar.set(p.clave, marca);
+        return err;
+      };
       let fallo = null;
       for (let intento = 0; intento < 2; intento += 1) {
         try {
@@ -5209,11 +5380,15 @@
           if (!esFalloPasajero(err)) throw err;
           fallo = err; // It may have arrived: the log says.
         }
-        await leerLector(este);
-        if (esta()) return { marca: marca, hora: fila[1] };
+        try { await leerLector(este); }
+        catch (err) { throw sinConfirmar(err); }
+        if (esta()) {
+          este.porConfirmar.delete(p.clave);
+          return { marca: marca, hora: fila[1] };
+        }
         if (!fallo) break;
       }
-      throw fallo || errorGoogle("Google no ha guardado la entrada.", {});
+      throw sinConfirmar(fallo || errorGoogle("Falta comprobar el registro.", {}));
     }
     /** Read again, write, and read again: { bien } only if our line is the one that counts. */
     function apuntarEntrada(este, p) {
@@ -5221,9 +5396,10 @@
         await leerLector(este);
         await prepararUnaVez(este);
         const ahora = buscarEnLector(este, p.clave);
-        if (!ahora) return { titulo: "Ya no está en la lista", detalle: "Alguien ha cambiado su grupo hace un momento." };
+        if (este.porCodigo.get(p.clave) === null) return codigoRepetido;
+        if (!ahora) return codigoRetirado;
         if (ahora.dentro) return { ya: ahora };
-        if (cambioEnPuerta(p, ahora)) return { revisar: ahora };
+        if (!este.canEdit || cambioEnPuerta(p, ahora)) return { revisar: ahora };
         const linea = await apuntarEnRegistro(este, ahora, PaellasNucleo.ENTRA);
         const vigente = PaellasNucleo.entradaVigente(este.registro, p.clave);
         if (!vigente) return { titulo: "Entrada anulada", detalle: "Comprueba el último acceso." };
@@ -5238,6 +5414,7 @@
         await prepararUnaVez(este);
         const ahora = buscarEnLector(este, p.clave);
         // Deshacer se refiere a aquel acceso, no a otra entrada posterior con el mismo QR.
+        if (!este.canEdit) throw errorGoogle("Ya no puedes cambiar las entradas.", { cambiado: true });
         if (!ahora || ahora.marca !== p.marca) throw errorGoogle("El acceso ha cambiado. Revisa la ficha.", { cambiado: true });
         if (!ahora.dentro) return;
         await apuntarEnRegistro(este, ahora, PaellasNucleo.ANULADA);
@@ -5253,7 +5430,8 @@
       try {
         const resultado = await apuntarEntrada(este, p);
         if (este !== lector) return;
-        if (resultado.revisar) abrirFichaLector(resultado.revisar);
+        if (resultado === codigoRepetido || resultado === codigoRetirado) mostrarCodigoInvalido(este, resultado);
+        else if (resultado.revisar) abrirFichaLector(resultado.revisar);
         else if (resultado.ya) abrirFichaLector(Object.assign({}, resultado.ya, { dentro: true }));
         else if (!resultado.bien) { este.resuelto = true; playScanBeep("error"); fichaLector(resultado.titulo, "mal", resultado.detalle, p, { no: "Seguir" }); }
         else {
@@ -5268,6 +5446,7 @@
       } catch (err) {
         console.warn("No se ha podido validar:", err);
         if (este !== lector) return;
+        if (err.sinEdicion) return mostrarFichaActual(este, p);
         este.resuelto = true;
         playScanBeep("error");
         fichaLector("Sin confirmar", "mal", messageFromError(err, "Google no responde.") + " Compruébalo antes de dejar pasar.", p, { si: "Comprobar", alSi: function () { comprobarDeNuevo(p); }, no: "Cancelar" });
@@ -5275,22 +5454,33 @@
         este.ocupado = false;
       }
     }
-    async function comprobarDeNuevo(p) {
+    function mostrarFichaActual(este, p) {
+      const ahora = buscarEnLector(este, p.clave);
+      if (ahora) abrirFichaLector(ahora);
+      else cerrarFichaLector();
+      return ahora;
+    }
+    async function comprobarDeNuevo(p, anulacion) {
       const este = lector;
       if (!este || este.ocupado) return;
       este.ocupado = true;
+      este.persona = p;
       fichaLector("Comprobando…", "", "", p, { espera: true });
       try {
         await enTurnoLector(este, function () { return leerLector(este); });
         if (este !== lector) return;
         const ahora = buscarEnLector(este, p.clave);
-        const vigente = PaellasNucleo.entradaVigente(este.registro, p.clave);
-        if (ahora && vigente) este.porEscribir.add(p.clave);
-        if (ahora) abrirFichaLector(ahora); else cerrarFichaLector();
+        if (anulacion && ahora && !ahora.dentro) anulacionConfirmada(este, ahora);
+        else mostrarFichaActual(este, p);
+        ponerEstadosPendientes(este);
         pintarLector();
       } catch (err) {
-        if (este === lector) fichaLector("Sin confirmar", "mal", messageFromError(err, "Google no responde."), p, { si: "Comprobar", alSi: function () { comprobarDeNuevo(p); }, no: "Cancelar" });
+        if (este === lector) fichaLector("Sin confirmar", "mal", messageFromError(err, "Google no responde."), p, { si: "Comprobar", alSi: function () { comprobarDeNuevo(p, anulacion); }, no: "Cancelar" });
       } finally { este.ocupado = false; }
+    }
+    function anulacionConfirmada(este, p) {
+      este.resuelto = true;
+      fichaLector("Anulada", "hecho", p.name + " puede volver a entrar.", null, { no: "Seguir" });
     }
     async function anularEntrada(p) {
       const este = lector;
@@ -5305,14 +5495,16 @@
       try {
         await quitarEntrada(este, p);
         if (este !== lector) return;
-        este.resuelto = true;
-        fichaLector("Anulada", "hecho", p.name + " puede volver a entrar.", null, { no: "Seguir" });
+        anulacionConfirmada(este, p);
         ponerEstadosPendientes(este);
         pintarLector();
       } catch (err) {
         console.warn(err);
         if (este !== lector) return;
+        if (err.sinEdicion) return mostrarFichaActual(este, p);
         este.resuelto = true;
+        if (err.cambiado) pintarLector();
+        if (err.pendiente) return fichaLector("Sin confirmar", "mal", "Comprueba si se anuló la entrada.", p, { si: "Comprobar", alSi: function () { comprobarDeNuevo(p, true); } });
         fichaLector("No se ha anulado", "mal", messageFromError(err, ""), p, { no: "Seguir" });
       } finally { este.ocupado = false; }
     }
@@ -5357,15 +5549,16 @@
     }
     /* What the groups sheet shows. If it fails it is tried again with the next refresh. */
     function ponerEstadosPendientes(este) {
-      if (!este.porEscribir.size) return Promise.resolve();
+      if (!este.canEdit || !este.porEscribir.size) return Promise.resolve();
       return enTurnoLector(este, async function () {
+        if (!este.canEdit) return;
         const celdas = [];
         const claves = Array.from(este.porEscribir);
         claves.forEach(function (clave) {
           // Un reintento puede ir detrás de otro teléfono. Prima el registro recién leído.
           const p = buscarEnLector(este, clave);
           if (!p) return;
-          const estado = p.dentro ? "HA ENTRADO" : (p.code ? "Emitida" : "");
+          const estado = p.dentro ? "HA ENTRADO" : p.enviada ? "Enviada" : (p.code ? "Emitida" : "");
           celdas.push({ row: p.sheetRow, col: p.statusCol, value: estado }, { row: p.sheetRow, col: p.scannedAtCol, value: p.dentro ? p.hora : "" });
         });
         await escribirLector(este, celdas);
@@ -5538,16 +5731,20 @@
     lec("Foto").addEventListener("change", function () { leerFoto(this.files[0]); this.value = ""; });
     lec("Buscar").addEventListener("input", pintarLector);
     lec("Buscar").addEventListener("keydown", function (event) {
-      if (event.key !== "Enter" || !lector) return;
+      if (event.key !== "Enter" || event.isComposing || !lector) return;
       event.preventDefault();
+      if (event.repeat || lector.ocupado || lector.persona) return;
       const codigo = codigoLeido(this.value);
-      const filas = lec("Lista").children;
-      if (codigo) { this.value = ""; pintarLector(); alLeerQr(codigo); }
-      else if (filas.length === 1) abrirFichaLector(filas[0].persona);
+      if (codigo) { this.value = ""; pintarLector(); alLeerQr(codigo); return; }
+      const filas = lec("Lista").querySelectorAll(".fila-persona");
+      if (filas.length === 1) abrirFichaLector(filas[0].persona);
     });
     lec("Lista").addEventListener("click", function (event) {
-      const fila = event.target.closest("li");
-      if (fila && lector && !lector.ocupado) abrirFichaLector(fila.persona);
+      const fila = event.target.closest(".fila-persona");
+      if (!fila || !lector || lector.ocupado || lector.persona) return;
+      const marcar = event.target.closest("button.cobro");
+      if (!marcar) abrirFichaLector(fila.persona);
+      else if (!marcar.disabled && !marcar.hasAttribute("aria-disabled")) entrarDesdeFila(fila.persona);
     });
     document.addEventListener("keydown", function (event) {
       if (event.key !== "Escape" || !lector || lec("Ficha").classList.contains("hidden")) return;

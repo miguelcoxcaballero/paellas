@@ -138,17 +138,37 @@
   const CABECERA_REGISTRO = ["Código", "Hora", "Persona", "Validada por", "Qué", "Marca"];
   const ENTRA = "Entra";
   const ANULADA = "Anulada";
-  function entradaVigente(filas, codigo) {
+  const ENVIADA = "Enviada ";
+  const ANULA_A = " anula ";
+  // Sin añadir columnas: cada marca sigue siendo única. Una anulación hace
+  // referencia al acceso exacto, aunque otra puerta ya haya admitido a la persona.
+  function marcaRegistro(que, persona) {
+    const id = codigoNuevo().slice(4);
+    if (que === ANULADA) return id + ANULA_A + (persona.marca || "manual");
+    return persona.enviada ? ENVIADA + id : id;
+  }
+  function leerRegistro(filas, codigo) {
     const buscado = limpiarCodigo(codigo);
-    let vigente = null;
-    if (!buscado) return null;
+    let vigente = null, enviada = false;
+    if (!buscado) return { vigente, enviada };
     (filas || []).forEach(function (fila) {
       if (limpiarCodigo(fila && fila[0]) !== buscado) return;
       const que = texto(fila[4]).trim();
-      if (que === ANULADA) vigente = null;
-      else if (que === ENTRA && !vigente) vigente = { codigo: buscado, hora: texto(fila[1]), persona: texto(fila[2]), por: texto(fila[3]), marca: texto(fila[5]) };
+      const marca = texto(fila[5]);
+      if (que === ANULADA) {
+        const separador = marca.indexOf(ANULA_A);
+        // Las anulaciones antiguas no contienen una referencia.
+        if (separador >= 0 && marca.slice(separador + ANULA_A.length) !== (vigente?.marca || "manual")) return;
+        vigente = null;
+      } else if (que === ENTRA && !vigente) {
+        enviada = marca.startsWith(ENVIADA);
+        vigente = { codigo: buscado, hora: texto(fila[1]), persona: texto(fila[2]), por: texto(fila[3]), marca };
+      }
     });
-    return vigente;
+    return { vigente, enviada };
+  }
+  function entradaVigente(filas, codigo) {
+    return leerRegistro(filas, codigo).vigente;
   }
 
   /* Google limita las lecturas por persona y minuto: si algo falla se espera cada vez más. */
@@ -164,6 +184,8 @@
     codigoNuevo: codigoNuevo,
     limpiarCodigo: limpiarCodigo,
     entradaVigente: entradaVigente,
+    marcaRegistro: marcaRegistro,
+    leerRegistro: leerRegistro,
     CABECERA_REGISTRO: CABECERA_REGISTRO,
     ENTRA: ENTRA,
     ANULADA: ANULADA,
