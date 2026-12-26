@@ -14,14 +14,14 @@
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-  <meta name="app-build" content="20261227-0500">
+  <meta name="app-build" content="20261227-0700">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://accounts.google.com; connect-src 'self' https://*.googleapis.com https://accounts.google.com https://script.google.com; img-src 'self' data: https://*.googleusercontent.com; style-src 'self' 'unsafe-inline'; font-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self';">
   <script>
     (function () {
-      var build = "20261227-0500";
+      var build = "20261227-0700";
       try {
         var u = new URL(location.href);
         if (u.searchParams.has("_v")) {
@@ -1038,7 +1038,7 @@
       /* Groups view extreme compact */
     }
   </style>
-  <link rel="stylesheet" href="theme-mercado.css?v=20261227-0500">
+  <link rel="stylesheet" href="theme-mercado.css?v=20261227-0700">
 </head>
 <body>
   <div class="app">
@@ -1071,9 +1071,9 @@
               </div>
             </div>
             <div class="profile-actions">
-              <button id="profileRefreshBtn" class="btn small" type="button">Actualizar</button>
-              <button id="profileUpdatesBtn" class="btn small hidden" type="button">Actualizaciones</button>
-              <button id="profileLogoutBtn" class="btn small" type="button">Salir</button>
+              <button id="profileRefreshBtn" class="accion" type="button"><span data-ic="sync"></span><span>Actualizar</span></button>
+              <button id="profileUpdatesBtn" class="accion hidden" type="button"><span data-ic="download"></span><span>Actualizaciones</span></button>
+              <button id="profileLogoutBtn" class="accion" type="button"><span data-ic="logout"></span><span>Salir</span></button>
             </div>
             <div id="profileVersion" class="profile-version">Versión 1.0.26</div>
           </div>
@@ -1082,20 +1082,12 @@
     </header>
 
     <main id="loginView" class="login hidden">
-      <div class="login-art" aria-hidden="true">
-        <div class="login-word">paellas<span>.</span>net</div>
-        <img src="paella.svg" alt="">
-      </div>
+      <div class="login-art" aria-hidden="true"><img src="paella.svg" alt=""></div>
       <section class="hero">
-        <h1>Bienvenido</h1>
+        <h1 class="login-word">paellas<span>.</span>net</h1>
         <p><button id="loginBtn" class="btn primary" type="button"><svg class="google-g" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Continuar con Google</span></button></p>
         <p id="loginStatus" class="status"></p>
-        <ul class="login-feats">
-          <li><span data-ic="group"></span>Inscribe grupos y asistentes</li>
-          <li><span data-ic="payments"></span>Controla quién ha pagado</li>
-          <li><span data-ic="qr_code_scanner"></span>Genera y valida entradas QR</li>
-          <li><span data-ic="lock"></span>Tus datos se guardan en tu propio Google Drive</li>
-        </ul>
+        <p class="login-nota"><span data-ic="lock"></span>Tus datos se quedan en tu Google Drive</p>
       </section>
     </main>
 
@@ -1218,7 +1210,7 @@
         <div id="archivosView" class="vista archivos hidden-panel">
           <div class="vista-cima">
             <nav id="archivosRuta" class="unified-breadcrumbs" aria-label="Carpetas"></nav>
-            <button id="archivosNuevoBtn" class="btn primary principal" type="button" aria-haspopup="menu" aria-expanded="false">Nuevo archivo</button>
+            <button id="archivosNuevoBtn" class="btn primary principal" type="button" aria-haspopup="menu" aria-expanded="false"><span data-ic="add"></span>Nuevo</button>
           </div>
           <ul id="archivosLista" class="filas"></ul>
           <div id="archivosVacio" class="vacio es-breve hidden"></div>
@@ -1372,86 +1364,6 @@
     </main>
   </div>
 
-  <div id="paellaWizard" class="paella-wizard hidden" role="dialog" aria-modal="true" aria-labelledby="paellaWizardTitle">
-    <div class="pw-band">
-      <div class="pw-topbar">
-        <div class="pw-brand">
-          <img class="brand-mark" src="paella.svg" alt="" width="34" height="32">
-          <span class="brand-name">paellas.net</span>
-        </div>
-        <button id="paellaWizardCloseBtn" class="btn pw-close-btn" type="button" aria-label="Cerrar">×</button>
-      </div>
-      <div class="pw-steps-wrap">
-        <div class="pw-stepper" role="tablist" aria-label="Pasos">
-          <div class="pw-stepper-track" aria-hidden="true">
-            <div id="paellaWizardProgressFill" class="pw-stepper-fill"></div>
-          </div>
-          <button class="pw-step is-active" type="button" data-pw-step="0">
-            <span class="pw-step-dot"><span class="pw-step-num">1</span><span class="pw-step-check" aria-hidden="true">✓</span></span>
-            <span class="pw-step-label">Nombre</span>
-          </button>
-          <button class="pw-step" type="button" data-pw-step="1">
-            <span class="pw-step-dot"><span class="pw-step-num">2</span><span class="pw-step-check" aria-hidden="true">✓</span></span>
-            <span class="pw-step-label">Equipo</span>
-          </button>
-          <button class="pw-step" type="button" data-pw-step="2">
-            <span class="pw-step-dot"><span class="pw-step-num">3</span><span class="pw-step-check" aria-hidden="true">✓</span></span>
-            <span class="pw-step-label">Crear</span>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <div class="pw-stage">
-      <section id="paellaWizardStep0" class="pw-step-panel">
-        <h1 id="paellaWizardTitle" class="pw-heading">Nombre de la paella</h1>
-        <input id="paellaWizardNameInput" class="search pw-name-input" type="text" placeholder="Paella de primavera" autocomplete="off" spellcheck="false" maxlength="100" aria-label="Nombre de la paella">
-        <div id="paellaWizardStep0Status" class="status pw-status"></div>
-      </section>
-
-      <section id="paellaWizardStep1" class="pw-step-panel hidden">
-        <h1 class="pw-heading">¿Quién la organiza contigo?</h1>
-        <p class="pw-nota">Podrán cambiarlo todo. También puedes invitar a más gente después.</p>
-        <div class="pw-email-row">
-          <input id="paellaWizardEmailInput" class="search pw-email-input" type="text" inputmode="email" autocapitalize="off" placeholder="Correos, separados por comas" autocomplete="off" spellcheck="false" aria-label="Correo del editor">
-          <button id="paellaWizardAddEmailBtn" class="btn primary pw-add-email-btn" type="button">Añadir</button>
-        </div>
-        <div id="paellaWizardStep1Status" class="status pw-status"></div>
-        <div id="paellaWizardEmailList" class="pw-editor-list"></div>
-      </section>
-
-      <section id="paellaWizardStep2" class="pw-step-panel hidden">
-        <h1 class="pw-heading">Todo listo</h1>
-        <div class="pw-summary-card">
-          <div class="pw-summary-row">
-            <div class="pw-summary-copy">
-              <div id="paellaWizardSummaryName" class="pw-summary-value">Nueva paella</div>
-            </div>
-            <button class="btn pw-edit-btn" type="button" data-pw-goto="0">Editar</button>
-          </div>
-          <div class="pw-summary-row">
-            <div class="pw-summary-copy">
-              <div class="pw-summary-label">Con acceso</div>
-              <div id="paellaWizardSummaryEditors" class="pw-summary-editors"></div>
-            </div>
-            <button class="btn pw-edit-btn" type="button" data-pw-goto="1">Editar</button>
-          </div>
-        </div>
-        <div id="paellaWizardSubmitStatus" class="status pw-status"></div>
-      </section>
-    </div>
-
-    <div class="pw-foot">
-      <div class="pw-foot-inner">
-        <button id="paellaWizardBackBtn" class="btn pw-nav-btn" type="button">Atrás</button>
-        <div class="pw-foot-right">
-          <button id="paellaWizardNextBtn" class="btn primary pw-nav-btn" type="button">Siguiente</button>
-          <button id="paellaWizardCreateBtn" class="btn primary pw-nav-btn hidden" type="button">Crear</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <div id="avisos" class="avisos" role="status" aria-live="polite"></div>
 
   <div id="appDialogModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="appDialogTitle">
@@ -1507,6 +1419,7 @@
 
   <div id="formularioModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="formularioTitulo">
     <form id="formularioCard" class="card modal-card formulario" novalidate>
+      <img id="formularioDibujo" class="formulario-dibujo hidden" alt="">
       <h2 id="formularioTitulo" class="formulario-titulo"></h2>
       <p id="formularioTexto" class="formulario-texto"></p>
       <div id="formularioCampos" class="formulario-campos"></div>
@@ -1525,19 +1438,18 @@
     <section id="shareModalCard" class="card modal-card formulario compartir">
       <h2 id="shareModalTitle" class="formulario-titulo">Compartir</h2>
       <form id="shareForm" class="compartir-nuevo" novalidate>
-        <input id="shareEmailInput" class="search" type="text" inputmode="email" placeholder="Correos, separados por comas" aria-label="Correos de las personas" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <select id="shareRoleSelect" class="search" aria-label="Qué podrán hacer">
+        <label class="campo-icono"><span data-ic="person_add"></span><input id="shareEmailInput" type="text" inputmode="email" placeholder="Correos" aria-label="Correos de las personas, separados por comas" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <select id="shareRoleSelect" class="acceso-papel" aria-label="Qué podrán hacer">
           <option value="writer">Editor</option>
           <option value="reader">Lector</option>
         </select>
         <button id="shareConfirmBtn" class="btn primary" type="submit">Invitar</button>
       </form>
       <div id="shareStatus" class="status" role="status"></div>
-      <h3 class="compartir-quien">Quién tiene acceso</h3>
-      <ul id="sharePeopleList" class="accesos"></ul>
+      <ul id="sharePeopleList" class="accesos" aria-label="Quién tiene acceso"></ul>
       <div class="formulario-acciones">
-        <button id="shareLinkBtn" class="enlace compartir-enlace" type="button">Copiar enlace</button>
-        <button id="shareModalCloseBtn" class="btn primary" type="button">Listo</button>
+        <button id="shareLinkBtn" class="enlace compartir-enlace" type="button"><span data-ic="link"></span>Copiar enlace</button>
+        <button id="shareModalCloseBtn" class="btn" type="button">Listo</button>
       </div>
     </section>
   </div>
@@ -1571,8 +1483,8 @@
     </section>
   </div>
 
-  <script src="iconos.js?v=20261227-0500"></script>
-  <script src="paellas-nucleo.js?v=20261227-0500"></script>
+  <script src="iconos.js?v=20261227-0700"></script>
+  <script src="paellas-nucleo.js?v=20261227-0700"></script>
   <script>
     const GOOGLE_CLIENT_ID = "435784295430-cmug30o42f1vu4ijgor9sjb0ro4oo37o.apps.googleusercontent.com";
     // Registered Android client for com.inhouse.paellas; old APKs retain their web redirect.
@@ -1688,12 +1600,6 @@
       archivosLoading: false,
       archivosError: "",
       archivosPapelera: [],
-      paellaWizardOpen: false,
-      paellaWizardStep: 0,
-      paellaWizardName: "",
-      paellaWizardEditors: [],
-      paellaWizardSubmitting: false,
-      paellaWizardIntento: null,
       folderLoading: false,
       folderLoadError: "",
       sharedLoading: false,
@@ -1792,24 +1698,6 @@
       createPaellaBtn: document.getElementById("createPaellaBtn"),
       paellasGrid: document.getElementById("paellasGrid"),
       paellasEmpty: document.getElementById("paellasEmpty"),
-      paellaWizard: document.getElementById("paellaWizard"),
-      paellaWizardCloseBtn: document.getElementById("paellaWizardCloseBtn"),
-      paellaWizardProgressFill: document.getElementById("paellaWizardProgressFill"),
-      paellaWizardStep0: document.getElementById("paellaWizardStep0"),
-      paellaWizardStep1: document.getElementById("paellaWizardStep1"),
-      paellaWizardStep2: document.getElementById("paellaWizardStep2"),
-      paellaWizardNameInput: document.getElementById("paellaWizardNameInput"),
-      paellaWizardStep0Status: document.getElementById("paellaWizardStep0Status"),
-      paellaWizardEmailInput: document.getElementById("paellaWizardEmailInput"),
-      paellaWizardAddEmailBtn: document.getElementById("paellaWizardAddEmailBtn"),
-      paellaWizardStep1Status: document.getElementById("paellaWizardStep1Status"),
-      paellaWizardEmailList: document.getElementById("paellaWizardEmailList"),
-      paellaWizardSummaryName: document.getElementById("paellaWizardSummaryName"),
-      paellaWizardSummaryEditors: document.getElementById("paellaWizardSummaryEditors"),
-      paellaWizardSubmitStatus: document.getElementById("paellaWizardSubmitStatus"),
-      paellaWizardBackBtn: document.getElementById("paellaWizardBackBtn"),
-      paellaWizardNextBtn: document.getElementById("paellaWizardNextBtn"),
-      paellaWizardCreateBtn: document.getElementById("paellaWizardCreateBtn"),
       itemsGrid: document.getElementById("itemsGrid"),
       emptyState: document.getElementById("emptyState"),
       sharedGrid: document.getElementById("sharedGrid"),
@@ -3753,7 +3641,7 @@
         },
         texto: sinHoja ? (crear ? "Abre la inscripción" : "Todavía no hay inscripción") : "Todavía no hay grupos",
         detalle: sinHoja
-          ? (crear ? "Se crea un formulario para que cada grupo se apunte con los datos de su gente. Lo que contesten aparece aquí solo." : "Los grupos aparecerán aquí cuando quien organiza la paella la abra.")
+          ? (crear ? "Cada grupo se apunta en un formulario y aparece aquí solo." : "Los grupos aparecerán aquí cuando quien organiza la paella la abra.")
           : (enlace ? "Aparecerán aquí en cuanto alguien rellene el formulario. Manda el enlace a quien quiera apuntarse." : "Esta hoja no tiene grupos."),
         accion: sinHoja ? (crear ? { texto: "Crear la inscripción", fn: abrirNuevaInscripcion } : null) : (enlace ? { texto: "Copiar el enlace", fn: function () { copiarInscripcion(enlace); } } : null)
       });
@@ -6569,21 +6457,20 @@
       }), { sinHistorial: true });
       return releerHoja(title);
     }
-    const OPCIONES_FUEGO_NUEVO = [["", "Sin decidir"], ["🥘 Sí, para paella", "Paella"], ["🔥 Sí, para torrá", "Torrà"], ["🤝 Comparto punto de fuego con otro grupo", "Compartido con otro grupo"], ["❌ No", "Sin fuego"]];
     function openNewGroupWizard() {
       if (!estaEditandoGrupos()) return false;
       return abrirFormulario({
         titulo: "Nuevo grupo",
         campos: [
-          { clave: "responsibleName", etiqueta: "Responsable", entero: true, obligatorio: true, falta: "Pon el nombre del responsable." },
-          { clave: "email", etiqueta: "Correo", tipo: "email" },
-          { clave: "phone", etiqueta: "Teléfono", tipo: "tel" },
-          { clave: "dni", etiqueta: "DNI" },
-          { clave: "paymentStatus", etiqueta: "Pago", valor: GROUP_PAYMENT_STATUS_PENDING, opciones: GROUP_PAYMENT_STATUS_OPTIONS.map(function (o) { return [o, o]; }) },
-          { clave: "amount", etiqueta: "Importe (€)", modo: "decimal", ejemplo: "0,00" },
-          { clave: "firePoint", etiqueta: "Punto de fuego", valor: "", opciones: OPCIONES_FUEGO_NUEVO },
-          { clave: "sharedLead", etiqueta: "Comparte con el grupo de", entero: true, obligatorio: true, falta: "Pon con qué grupo comparte el fuego.", visibleSi: function (v) { return v.firePoint.indexOf("Comparto") !== -1; } },
-          { clave: "contest", etiqueta: "Concurso", valor: "", opciones: [["", "Sin decidir"], ["Sí", "Participa"], ["No", "No participa"]] }
+          { clave: "responsibleName", etiqueta: "Responsable", icono: "person", entero: true, obligatorio: true, falta: "Pon el nombre del responsable." },
+          { clave: "email", etiqueta: "Correo", icono: "mail", tipo: "email", entero: true },
+          { clave: "phone", etiqueta: "Teléfono", icono: "call", tipo: "tel" },
+          { clave: "dni", etiqueta: "DNI", icono: "badge" },
+          { clave: "paymentStatus", etiqueta: "Pago", valor: GROUP_PAYMENT_STATUS_PENDING, fija: true, elige: GROUP_PAYMENT_STATUS_OPTIONS.map(function (o) { return [o].concat(ESTADOS_PAGO[o]); }) },
+          { clave: "amount", etiqueta: "Importe", icono: "euro", modo: "decimal", entero: true },
+          { clave: "firePoint", etiqueta: "Fuego", valor: "", elige: OPCIONES_FUEGO },
+          { clave: "sharedLead", etiqueta: "Comparte con el grupo de", icono: "handshake", entero: true, obligatorio: true, falta: "Pon con qué grupo comparte el fuego.", visibleSi: function (v) { return v.firePoint.indexOf("Comparto") !== -1; } },
+          { clave: "contest", etiqueta: "Concurso", valor: "", elige: OPCIONES_PANEL.concurso.opciones }
         ],
         confirmar: "Crear grupo",
         alEnviar: insertManualSheetGroup
@@ -6710,9 +6597,9 @@
         titulo: "Añadir persona",
         texto: "Al grupo de " + group.title + ".",
         campos: [
-          { clave: "name", etiqueta: "Nombre completo", entero: true, obligatorio: true, falta: "Pon el nombre de la persona." },
-          { clave: "email", etiqueta: "Correo", tipo: "email" },
-          { clave: "dni", etiqueta: "DNI" }
+          { clave: "name", etiqueta: "Nombre completo", icono: "person", entero: true, obligatorio: true, falta: "Pon el nombre de la persona." },
+          { clave: "email", etiqueta: "Correo", icono: "mail", tipo: "email", entero: true },
+          { clave: "dni", etiqueta: "DNI", icono: "badge", entero: true }
         ],
         confirmar: "Añadir",
         otra: "Añadir y seguir",
@@ -6791,7 +6678,7 @@
       return abrirFormulario({
         titulo: "Hacer responsable a " + persona.name,
         texto: (group.responsible.name || "La persona responsable") + " seguirá en el grupo. Cada uno conserva su entrada.",
-        campos: [{ clave: "phone", etiqueta: "Teléfono de " + persona.name.split(" ")[0] + " (opcional)", tipo: "tel", entero: true }],
+        campos: [{ clave: "phone", etiqueta: "Teléfono de " + persona.name.split(" ")[0] + " (opcional)", icono: "call", tipo: "tel", entero: true }],
         confirmar: "Hacer responsable",
         alEnviar: function (v) { return promoteAssistantToResponsible(groupId, persona, v.phone); }
       });
@@ -6841,7 +6728,7 @@
       return abrirFormulario({
         titulo: "Precio por persona",
         texto: "Calcula el importe de cada grupo según cuántas personas tiene. Los grupos pagados se quedan como están.",
-        campos: [{ clave: "precio", etiqueta: "Euros por persona", modo: "decimal", ejemplo: "0,00", entero: true, obligatorio: true, valor: state.sheetGroupsBulkPrice || (preciosPorPersona().length === 1 ? String(preciosPorPersona()[0]).replace(".", ",") : ""), falta: "Pon el precio por persona." }],
+        campos: [{ clave: "precio", etiqueta: "Euros por persona", icono: "euro", modo: "decimal", ejemplo: "0,00", entero: true, obligatorio: true, valor: state.sheetGroupsBulkPrice || (preciosPorPersona().length === 1 ? String(preciosPorPersona()[0]).replace(".", ",") : ""), falta: "Pon el precio por persona." }],
         nota: function (v) {
           const precio = tryParseEuroAmount(v.precio);
           if (!v.precio) return "";
@@ -6904,27 +6791,36 @@
       const texto = document.getElementById("formularioTexto");
       texto.textContent = config.texto || "";
       texto.classList.toggle("hidden", !config.texto);
+      const dibujo = document.getElementById("formularioDibujo");
+      dibujo.classList.toggle("hidden", !config.dibujo);
+      if (config.dibujo) dibujo.src = config.dibujo;
       const zona = document.getElementById("formularioCampos");
       zona.innerHTML = "";
       (config.campos || []).forEach(function (campo) {
-        const caja = document.createElement("label");
-        caja.className = "campo" + (campo.entero ? " es-entero" : "");
-        const nombre = document.createElement("span");
+        const caja = document.createElement(campo.elige ? "div" : "label");
+        caja.className = campo.elige ? "eleccion" : ((campo.icono ? "campo-icono" : "campo") + (campo.entero ? " es-entero" : ""));
+        const nombre = document.createElement(campo.elige ? "h4" : "span");
         nombre.textContent = campo.etiqueta;
+        if (campo.icono) {
+          caja.innerHTML = trazo(campo.icono);
+          caja.title = campo.etiqueta;
+          nombre.className = "sr-only";
+        }
         const control = document.createElement(campo.opciones ? "select" : "input");
         if (campo.opciones) {
           campo.opciones.forEach(function (opcion) { control.add(new Option(opcion[1], opcion[0])); });
         } else {
-          control.type = campo.tipo || "text";
+          control.type = campo.elige ? "hidden" : campo.tipo || "text";
           control.autocomplete = "off";
           control.spellcheck = false;
           if (campo.modo) control.inputMode = campo.modo;
-          if (campo.ejemplo) control.placeholder = campo.ejemplo;
+          if (campo.ejemplo || campo.icono) control.placeholder = campo.ejemplo || campo.etiqueta;
         }
         control.name = campo.clave;
         control.value = campo.valor || "";
         if (campo.obligatorio) control.required = true;
         caja.append(nombre, control);
+        if (campo.elige) caja.appendChild(botonesDeEleccion(campo, control));
         zona.appendChild(caja);
         formulario.campos[campo.clave] = { config: campo, caja: caja, control: control };
       });
@@ -6943,9 +6839,27 @@
       requestAnimationFrame(function () { if (!modal.contains(document.activeElement)) enfocarFormulario(); });
       return true;
     }
+    /** A few choices to touch. Touching the chosen one again leaves it undecided. */
+    function botonesDeEleccion(campo, control) {
+      const grupo = document.createElement("div");
+      grupo.className = "opciones";
+      grupo.setAttribute("role", "group");
+      grupo.setAttribute("aria-label", campo.etiqueta);
+      grupo.innerHTML = campo.elige.map(function (o) { return "<button type='button' data-valor='" + escapeHtml(o[0]) + "'>" + (o[1] === "paella" ? "<img src='paella.svg' alt=''>" : trazo(o[1])) + "<span>" + o[2] + "</span></button>"; }).join("");
+      const pintar = function () { Array.prototype.forEach.call(grupo.children, function (b) { b.setAttribute("aria-pressed", b.dataset.valor === control.value ? "true" : "false"); }); };
+      grupo.addEventListener("click", function (event) {
+        const boton = event.target.closest("button");
+        if (!boton) return;
+        control.value = control.value === boton.dataset.valor && !campo.fija ? "" : boton.dataset.valor;
+        pintar();
+        repasarFormulario();
+      });
+      pintar();
+      return grupo;
+    }
     function enfocarFormulario() {
       if (!formulario) return;
-      const control = document.querySelector("#formularioCampos .campo:not(.hidden) input, #formularioCampos .campo:not(.hidden) select") || document.getElementById("formularioConfirmarBtn");
+      const control = document.querySelector("#formularioCampos label:not(.hidden) input, #formularioCampos label:not(.hidden) select") || document.getElementById("formularioConfirmarBtn");
       control.focus();
       if (control.select) control.select();
     }
@@ -7275,7 +7189,7 @@
       document.getElementById("historialBuscar").classList.toggle("hidden", !(state.sheetChangeHistoryEntries).length);
       vacio.classList.toggle("hidden", !!sesiones.length);
       ponerTexto(vacio.firstElementChild, palabras.length ? "Nada coincide con la búsqueda" : "Sin cambios todavía");
-      ponerTexto(vacio.lastElementChild, palabras.length ? "" : "Cuando alguien edite los grupos, aquí quedará quién fue, cuándo y qué cambió.");
+      ponerTexto(vacio.lastElementChild, palabras.length ? "" : "");
     }
     async function renderChangeHistoryView() {
       const documento = state.spreadsheetId;
@@ -7526,7 +7440,7 @@
       if (!value) return "";
       try {
         return new Date(value).toLocaleDateString("es-ES", {
-          day: "2-digit",
+          day: "numeric",
           month: "short",
           year: "numeric"
         });
@@ -8331,8 +8245,8 @@
         titulo: "Crear la inscripción",
         texto: "Un formulario de Google pide los datos del responsable, el fuego, el concurso y cada persona del grupo. Después puedes cambiar las preguntas.",
         campos: [
-          { clave: "nombre", etiqueta: "Nombre del formulario", valor: "Inscripción " + raiz.name, obligatorio: true, entero: true, falta: "Ponle un nombre." },
-          { clave: "personas", etiqueta: "Personas por grupo, como mucho", valor: "8", modo: "numeric", obligatorio: true, entero: true, falta: "Pon cuántas personas caben." }
+          { clave: "nombre", etiqueta: "Nombre del formulario", icono: "edit", valor: "Inscripción " + raiz.name, obligatorio: true, entero: true, falta: "Ponle un nombre." },
+          { clave: "personas", etiqueta: "Personas por grupo, como mucho", icono: "group", valor: "8", modo: "numeric", obligatorio: true, entero: true, falta: "Pon cuántas personas caben." }
         ],
         confirmar: "Crear",
         alEnviar: async function (v) {
@@ -8427,7 +8341,7 @@
       conciliar(document.getElementById("archivosPapeleraLista"), papelera.map(filaDePapelera), function (d) { return d.clave; }, crearFila, pintarFila);
     }
     document.getElementById("archivosNuevoBtn").addEventListener("click", function () {
-      abrirMenu(this, "Nuevo archivo", [{ texto: "Hoja de cálculo", fn: openNewSheetModal }, { texto: "Formulario de inscripción", fn: abrirNuevaInscripcion }]);
+      abrirMenu(this, "Nuevo", [{ icono: "table_chart", texto: "Hoja de cálculo", fn: openNewSheetModal }, { icono: "assignment", texto: "Formulario de inscripción", fn: abrirNuevaInscripcion }]);
     });
     function renderItems() {
       const busqueda = buscado();
@@ -8775,7 +8689,7 @@
         boton.type = "button";
         boton.setAttribute("role", opcion.marcada === undefined ? "menuitem" : "menuitemradio");
         if (opcion.marcada !== undefined) boton.setAttribute("aria-checked", opcion.marcada ? "true" : "false");
-        boton.textContent = opcion.texto;
+        boton.innerHTML = (opcion.icono ? trazo(opcion.icono) : "") + "<span>" + escapeHtml(opcion.texto) + "</span>";
         if (opcion.peligro) boton.classList.add("danger");
         boton.addEventListener("click", function () { closeItemActionMenu(true); opcion.fn(); });
         menu.appendChild(boton);
@@ -8800,7 +8714,7 @@
       const edita = itemCanEdit(item);
       const formulario = context === "paella-file" && item.mimeType === DRIVE_SPREADSHEET_MIME ? findLinkedFormForSpreadsheet(item.id, state.activePaellaItems) : null;
       let colores = null;
-      if (item.mimeType === DRIVE_FOLDER_MIME && edita) {
+      if (item.mimeType === DRIVE_FOLDER_MIME && !isPaellaFolder(item) && edita) {
         colores = document.createElement("div");
         colores.className = "item-color-grid";
         colores.setAttribute("role", "group");
@@ -8820,12 +8734,12 @@
         });
       }
       abrirMenu(anchorEl, "Opciones de «" + (item.name || "Sin nombre") + "»", [
-        edita && permisos.canShare !== false && { texto: "Compartir", fn: function () { openShareModal(item); } },
-        { texto: "Copiar enlace", fn: function () { copiarEnlace(item); } },
-        edita && { texto: "Cambiar el nombre", fn: function () { openRenameItemModal(item); } },
-        edita && permisos.canMoveItemWithinDrive !== false && { texto: "Mover", fn: function () { openMoveModal(item, context); } },
-        formulario && itemCanEdit(formulario) && { texto: "Separar del formulario", fn: function () { separarDelFormulario(item, formulario); } },
-        edita && permisos.canTrash !== false && { texto: "Enviar a la papelera", peligro: true, fn: function () { openTrashModal(item); } }
+        edita && permisos.canShare !== false && { icono: "share", texto: "Compartir", fn: function () { openShareModal(item); } },
+        { icono: "link", texto: "Copiar enlace", fn: function () { copiarEnlace(item); } },
+        edita && { icono: "edit", texto: "Cambiar el nombre", fn: function () { openRenameItemModal(item); } },
+        edita && permisos.canMoveItemWithinDrive !== false && { icono: "drive_file_move", texto: "Mover", fn: function () { openMoveModal(item, context); } },
+        formulario && itemCanEdit(formulario) && { icono: "link_off", texto: "Separar del formulario", fn: function () { separarDelFormulario(item, formulario); } },
+        edita && permisos.canTrash !== false && { icono: "delete", texto: "Enviar a la papelera", peligro: true, fn: function () { openTrashModal(item); } }
       ], colores);
     }
     async function cambiarColor(item, color) {
@@ -8843,7 +8757,7 @@
     function openRenameItemModal(item) {
       abrirFormulario({
         titulo: "Cambiar el nombre",
-        campos: [{ clave: "nombre", etiqueta: "Nombre", valor: item.name || "", obligatorio: true, entero: true }],
+        campos: [{ clave: "nombre", etiqueta: "Nombre", icono: "edit", valor: item.name || "", obligatorio: true, entero: true }],
         confirmar: "Guardar",
         alEnviar: async function (valores) {
           const nombre = normalizeDriveItemName(valores.nombre, item.name);
@@ -9019,7 +8933,7 @@
       abrirFormulario({
         titulo: "Nueva hoja de cálculo",
         texto: "Se guarda en «" + carpeta.name + "».",
-        campos: [{ clave: "nombre", etiqueta: "Nombre", ejemplo: "Presupuesto", obligatorio: true, entero: true }],
+        campos: [{ clave: "nombre", etiqueta: "Nombre", icono: "edit", obligatorio: true, entero: true }],
         confirmar: "Crear",
         alEnviar: async function (valores) {
           const hoja = await createSpreadsheetFile({ name: normalizeDriveItemName(valores.nombre, "Hoja"), folderId: carpeta.id, intento: intento });
@@ -9043,36 +8957,33 @@
     function textoDeInvitacionesFallidas(fallos) {
       return "No se ha podido compartir con " + fallos.map(function (f) { return f.correo; }).join(", ") + ". " + messageFromError(fallos[0].err, "");
     }
-    async function submitPaellaWizard() {
-      if (state.paellaWizardSubmitting) return;
-      const name = String(state.paellaWizardName || els.paellaWizardNameInput.value || "").replace(/\s+/g, " ").trim();
-      if (!name) {
-        setPaellaWizardStep(0);
-        setPaellaWizardStatus(els.paellaWizardStep0Status, "Escribe un nombre para la paella.", "error");
-        return;
-      }
-      state.paellaWizardSubmitting = true;
-      setPaellaWizardStatus(els.paellaWizardSubmitStatus, "Creando la paella…", "");
-      renderPaellaWizard();
-      try {
-        const raiz = await ensurePaellasRootFolder();
-        const paella = await crearEnDrive({ name: name, mimeType: DRIVE_FOLDER_MIME, parents: [raiz.id], appProperties: Object.assign({}, PAELLA_APP_PROPERTIES) }, state.paellaWizardIntento);
-        if (state.paellaWizardEditors.length) setPaellaWizardStatus(els.paellaWizardSubmitStatus, "Compartiendo…", "");
-        const fallos = await invitar(paella.id, state.paellaWizardEditors, "writer");
-        cambiosLocales += 1;
-        state.paellaItems = [paella].concat(state.paellaItems.filter(function (p) { return p.id !== paella.id; }));
-        inicioGuardado.de[paella.id] = [];
-        guardarInicio();
-        closePaellaWizard(true);
-        abrirPaella(paella);
-        if (fallos.length) avisar("La paella está creada. " + textoDeInvitacionesFallidas(fallos), { tono: "error", fija: true, accion: { texto: "Compartir", fn: function () { openShareModal(paella); } } });
-        else avisar("Paella creada.");
-      } catch (err) {
-        console.warn("No se ha podido crear la paella:", err);
-        state.paellaWizardSubmitting = false;
-        setPaellaWizardStatus(els.paellaWizardSubmitStatus, "No se ha podido crear la paella. " + messageFromError(err, ""), "error");
-        renderPaellaWizard();
-      }
+
+    function nuevaPaella() {
+      const intento = nuevoIntento();
+      abrirFormulario({
+        titulo: "Nueva paella",
+        dibujo: "paella.svg",
+        campos: [
+          { clave: "nombre", etiqueta: "Nombre", icono: "edit", entero: true, obligatorio: true, falta: "Ponle un nombre." },
+          { clave: "correos", etiqueta: "Correos de quien la organiza contigo", icono: "person_add", modo: "email", entero: true }
+        ],
+        confirmar: "Crear",
+        alEnviar: async function (v) {
+          const yo = String((state.currentUser || {}).emailAddress || "").toLowerCase();
+          const correos = v.correos.toLowerCase().split(/[\s,;]+/).filter(function (x, i, todos) { return x && x !== yo && todos.indexOf(x) === i; });
+          const malo = correos.find(function (x) { return !CORREO.test(x); });
+          if (malo) throw errorGoogle("«" + malo + "» no parece un correo.", {});
+          const raiz = await ensurePaellasRootFolder();
+          const paella = await crearEnDrive({ name: v.nombre.replace(/\s+/g, " "), mimeType: DRIVE_FOLDER_MIME, parents: [raiz.id], appProperties: Object.assign({}, PAELLA_APP_PROPERTIES) }, intento);
+          const fallos = await invitar(paella.id, correos, "writer");
+          cambiosLocales += 1;
+          state.paellaItems = [paella].concat(state.paellaItems.filter(function (p) { return p.id !== paella.id; }));
+          inicioGuardado.de[paella.id] = [];
+          guardarInicio();
+          setTimeout(function () { abrirPaella(paella); }, 0);
+          if (fallos.length) avisar("La paella está creada. " + textoDeInvitacionesFallidas(fallos), { tono: "error", fija: true, accion: { texto: "Compartir", fn: function () { openShareModal(paella); } } });
+        }
+      });
     }
 
     /* ─── SHARING ─────────────────────────────────────────────────────── */
@@ -9117,7 +9028,7 @@
     function caraDe(permiso, nombre) {
       const cara = document.createElement("span");
       cara.className = "acceso-cara";
-      cara.textContent = iniciales(nombre).charAt(0);
+      ponerAvatar(cara, nombre);
       if (permiso.photoLink) {
         const foto = document.createElement("img");
         foto.src = permiso.photoLink;
@@ -9531,7 +9442,7 @@
       const formId = state.formId, folderId = currentFormFolderId(), intento = nuevoIntento();
       abrirFormulario({
         titulo: "Crear hoja",
-        campos: [{ clave: "nombre", etiqueta: "Nombre", valor: currentTitle() + " (Respuestas)", obligatorio: true, entero: true, falta: "Ponle un nombre." }],
+        campos: [{ clave: "nombre", etiqueta: "Nombre", icono: "edit", valor: currentTitle() + " (Respuestas)", obligatorio: true, entero: true, falta: "Ponle un nombre." }],
         confirmar: "Crear",
         alEnviar: async function (v) { await unirHojaAlFormulario(formId, await createSpreadsheetFile({ name: normalizeDriveItemName(v.nombre, "Respuestas"), folderId: folderId, intento: intento })); }
       });
@@ -10251,198 +10162,6 @@
     function ensurePaellasRootFolder() {
       return findOrCreateDriveSubfolder("root", PAELLAS_ROOT_FOLDER_NAME);
     }
-    function setPaellaWizardStatus(stepEl, text, tone) {
-      if (!stepEl) return;
-      setStatusOnElement(stepEl, text, tone);
-    }
-    function renderPaellaWizard() {
-      if (!els.paellaWizard) return;
-      const step = Math.max(0, Math.min(2, Number(state.paellaWizardStep) || 0));
-      const cleanName = String(state.paellaWizardName || "").trim() || "Nueva paella";
-      const submitting = !!state.paellaWizardSubmitting;
-      const stepPanels = [els.paellaWizardStep0, els.paellaWizardStep1, els.paellaWizardStep2];
-      stepPanels.forEach(function (panel, idx) {
-        if (panel) panel.classList.toggle("hidden", idx !== step);
-      });
-      Array.prototype.forEach.call(els.paellaWizard.querySelectorAll(".pw-step[data-pw-step]"), function (btn) {
-        const idx = Number(btn.dataset.pwStep);
-        const isActive = idx === step;
-        const isDone = idx < step;
-        btn.classList.toggle("is-active", isActive);
-        btn.classList.toggle("is-done", isDone);
-        btn.disabled = submitting || idx > step;
-        btn.setAttribute("aria-selected", isActive ? "true" : "false");
-      });
-      if (els.paellaWizardProgressFill) {
-        els.paellaWizardProgressFill.style.width = ((step / 2) * 100) + "%";
-      }
-      const selfEmail = String((state.currentUser && state.currentUser.emailAddress) || "").trim().toLowerCase();
-      const selfName = String((state.currentUser && state.currentUser.displayName) || "").trim();
-      const selfPhoto = String((state.currentUser && state.currentUser.photoLink) || "").trim();
-      const selfLabel = selfEmail || selfName || "Tu cuenta";
-      if (els.paellaWizardEmailList) {
-        els.paellaWizardEmailList.innerHTML = "";
-        els.paellaWizardEmailList.classList.remove("hidden");
-        const selfRow = document.createElement("div");
-        selfRow.className = "pw-editor-item is-self";
-        const selfAvatar = selfPhoto
-          ? "<img class='pw-editor-avatar pw-editor-avatar-img' src='" + escapeHtml(selfPhoto) + "' alt=''>"
-          : "<span class='pw-editor-avatar is-self'>" + escapeHtml(selfLabel.charAt(0).toUpperCase()) + "</span>";
-        selfRow.innerHTML =
-          selfAvatar +
-          "<span class='pw-editor-email'>" + escapeHtml(selfLabel) + "</span>" +
-          "<span class='pw-role-admin'>Propietario</span>";
-        els.paellaWizardEmailList.appendChild(selfRow);
-        state.paellaWizardEditors.forEach(function (email, index) {
-          const row = document.createElement("div");
-          row.className = "pw-editor-item";
-          row.innerHTML =
-            "<span class='pw-editor-avatar'>" + escapeHtml(String(email || "?").charAt(0).toUpperCase()) + "</span>" +
-            "<span class='pw-editor-email'>" + escapeHtml(email) + "</span>" +
-            "<span class='pw-role-editor'>Editor</span>";
-          const removeBtn = document.createElement("button");
-          removeBtn.className = "pw-editor-remove";
-          removeBtn.type = "button";
-          removeBtn.disabled = submitting;
-          removeBtn.title = "Quitar";
-          removeBtn.setAttribute("aria-label", "Quitar " + email);
-          removeBtn.innerHTML = "&times;";
-          removeBtn.addEventListener("click", function () {
-            if (state.paellaWizardSubmitting) return;
-            state.paellaWizardEditors.splice(index, 1);
-            renderPaellaWizard();
-          });
-          row.appendChild(removeBtn);
-          els.paellaWizardEmailList.appendChild(row);
-        });
-      }
-      if (els.paellaWizardSummaryName) {
-        els.paellaWizardSummaryName.textContent = cleanName;
-      }
-      if (els.paellaWizardSummaryEditors) {
-        els.paellaWizardSummaryEditors.innerHTML = "";
-        [selfLabel].concat(state.paellaWizardEditors).forEach(function (quien, i) {
-          const linea = document.createElement("div");
-          linea.textContent = i ? quien : quien + " (tú)";
-          els.paellaWizardSummaryEditors.appendChild(linea);
-        });
-      }
-      if (els.paellaWizardCloseBtn) els.paellaWizardCloseBtn.disabled = submitting;
-      if (els.paellaWizardBackBtn) {
-        els.paellaWizardBackBtn.classList.toggle("is-hidden-step0", step === 0);
-        els.paellaWizardBackBtn.disabled = submitting || step === 0;
-        els.paellaWizardBackBtn.textContent = "Atrás";
-      }
-      if (els.paellaWizardNextBtn) {
-        els.paellaWizardNextBtn.classList.toggle("hidden", step === 2);
-        els.paellaWizardNextBtn.disabled = submitting;
-        els.paellaWizardNextBtn.textContent = (step === 1 && !state.paellaWizardEditors.length)
-          ? "Sin nadie más"
-          : "Siguiente";
-      }
-      if (els.paellaWizardCreateBtn) {
-        els.paellaWizardCreateBtn.classList.toggle("hidden", step !== 2);
-        els.paellaWizardCreateBtn.disabled = submitting;
-        els.paellaWizardCreateBtn.textContent = submitting ? "Creando…" : "Crear la paella";
-      }
-      Array.prototype.forEach.call(els.paellaWizard.querySelectorAll("[data-pw-goto]"), function (btn) {
-        btn.disabled = submitting;
-      });
-    }
-    function setPaellaWizardStep(nextStep) {
-      if (state.paellaWizardSubmitting) return;
-      const prevStep = Number(state.paellaWizardStep) || 0;
-      const targetStep = Math.max(0, Math.min(2, Number(nextStep) || 0));
-      state.paellaWizardStep = targetStep;
-      setPaellaWizardStatus(els.paellaWizardStep0Status, "", "");
-      setPaellaWizardStatus(els.paellaWizardStep1Status, "", "");
-      setPaellaWizardStatus(els.paellaWizardSubmitStatus, "", "");
-      renderPaellaWizard();
-      const panels = [els.paellaWizardStep0, els.paellaWizardStep1, els.paellaWizardStep2];
-      const activePanel = panels[targetStep];
-      if (activePanel && targetStep !== prevStep) {
-        const animClass = targetStep > prevStep ? "is-enter-forward" : "is-enter-backward";
-        activePanel.classList.remove("is-enter-forward", "is-enter-backward");
-        void activePanel.offsetWidth;
-        activePanel.classList.add(animClass);
-      }
-      requestAnimationFrame(function () {
-        if (state.paellaWizardStep === 0 && els.paellaWizardNameInput) {
-          els.paellaWizardNameInput.focus();
-        } else if (state.paellaWizardStep === 1 && els.paellaWizardEmailInput) {
-          els.paellaWizardEmailInput.focus();
-        } else if (state.paellaWizardStep === 2 && els.paellaWizardCreateBtn) {
-          els.paellaWizardCreateBtn.focus();
-        }
-      });
-    }
-    function openPaellaWizard() {
-      if (!els.paellaWizard) return;
-      closeItemActionMenu();
-      state.paellaWizardOpen = true;
-      state.paellaWizardStep = 0;
-      state.paellaWizardName = "";
-      state.paellaWizardEditors = [];
-      state.paellaWizardSubmitting = false;
-      state.paellaWizardIntento = nuevoIntento();
-      if (els.paellaWizardNameInput) els.paellaWizardNameInput.value = "";
-      if (els.paellaWizardEmailInput) els.paellaWizardEmailInput.value = "";
-      setPaellaWizardStatus(els.paellaWizardStep0Status, "", "");
-      setPaellaWizardStatus(els.paellaWizardStep1Status, "", "");
-      setPaellaWizardStatus(els.paellaWizardSubmitStatus, "", "");
-      renderPaellaWizard();
-      els.paellaWizard.classList.remove("hidden");
-      document.body.classList.add("paella-wizard-open");
-      if (window.syncMercadoTopNav) window.syncMercadoTopNav();
-      requestAnimationFrame(function () {
-        if (els.paellaWizardNameInput) els.paellaWizardNameInput.focus();
-      });
-    }
-    function closePaellaWizard(force) {
-      if (!els.paellaWizard) return;
-      if (state.paellaWizardSubmitting && !force) return;
-      state.paellaWizardOpen = false;
-      state.paellaWizardSubmitting = false;
-      els.paellaWizard.classList.add("hidden");
-      document.body.classList.remove("paella-wizard-open");
-      if (window.syncMercadoTopNav) window.syncMercadoTopNav();
-    }
-    function addPaellaWizardEmailsFromInput(options) {
-      const config = options || {};
-      if (!els.paellaWizardEmailInput) return true;
-      const raw = String(els.paellaWizardEmailInput.value || "").trim();
-      if (!raw) {
-        if (!config.allowEmpty) {
-          setPaellaWizardStatus(els.paellaWizardStep1Status, "Introduce al menos un correo electrónico.", "error");
-          els.paellaWizardEmailInput.focus();
-          return false;
-        }
-        return true;
-      }
-      const tokens = raw.split(/[\s,;]+/).map(function (item) {
-        return item.trim().toLowerCase();
-      }).filter(Boolean);
-      const invalid = tokens.filter(function (email) {
-        return !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-      });
-      if (invalid.length) {
-        setPaellaWizardStatus(els.paellaWizardStep1Status, "Correo no válido: " + invalid[0], "error");
-        els.paellaWizardEmailInput.focus();
-        return false;
-      }
-      const selfEmail = String((state.currentUser && state.currentUser.emailAddress) || "").trim().toLowerCase();
-      tokens.forEach(function (email) {
-        if (selfEmail && email === selfEmail) return;
-        if (state.paellaWizardEditors.indexOf(email) === -1) {
-          state.paellaWizardEditors.push(email);
-        }
-      });
-      els.paellaWizardEmailInput.value = "";
-      setPaellaWizardStatus(els.paellaWizardStep1Status, "", "");
-      renderPaellaWizard();
-      if (!config.skipFocus) els.paellaWizardEmailInput.focus();
-      return true;
-    }
 
     function persistSpreadsheetTitle() {
       const nextTitle = currentTitle();
@@ -11089,12 +10808,6 @@
     window.paellasBack = function () {
       if (state.activeItemMenu) { closeItemActionMenu(true); return true; }
       if (!lec("Ficha").classList.contains("hidden")) { if (lector && !lector.ocupado) cerrarFichaLector(); return true; }
-      if (state.paellaWizardOpen) {
-        if (state.paellaWizardSubmitting) return true;
-        if (state.paellaWizardStep > 0) setPaellaWizardStep(state.paellaWizardStep - 1);
-        else closePaellaWizard();
-        return true;
-      }
       const openModal = Array.prototype.find.call(document.querySelectorAll(".modal-overlay"), function (el) {
         return el.offsetParent !== null || getComputedStyle(el).display !== "none" && getComputedStyle(el).visibility !== "hidden" && el.getBoundingClientRect().width > 0;
       });
@@ -11271,7 +10984,7 @@
       const aqui = rutaActual();
       const donde = hashDe(aqui);
       // Whatever is open on top closes first, as in any app.
-      if (state.activeItemMenu || document.querySelector(".modal-overlay.visible, .lector-ficha:not(.hidden)") || document.body.classList.contains("paella-wizard-open") || document.body.classList.contains("group-panel-open")) {
+      if (state.activeItemMenu || document.querySelector(".modal-overlay.visible, .lector-ficha:not(.hidden)") || document.body.classList.contains("group-panel-open")) {
         window.paellasBack();
         escribirRuta(donde, "pushState");
         return;
@@ -11440,7 +11153,7 @@
         localStorage.removeItem(AUTH_REMEMBER_KEY);
         els.searchInput.value = "";
         quitarAviso();
-        closePaellaWizard(true);
+        cerrarFormulario();
         closeShareModal();
         closeMoveModal();
         closeProfileMenu();
@@ -11453,93 +11166,8 @@
     els.profileLogoutBtn.addEventListener("click", resetSession);
     els.searchInput.addEventListener("input", function() { pintarListas(); });
     els.createPaellaBtn.addEventListener("click", function () {
-      if (document.body.dataset.homeTab === "files") openNewSheetModal(); else openPaellaWizard();
+      if (document.body.dataset.homeTab === "files") openNewSheetModal(); else nuevaPaella();
     });
-    if (els.paellaWizardCloseBtn) {
-      els.paellaWizardCloseBtn.addEventListener("click", function () { closePaellaWizard(); });
-    }
-    if (els.paellaWizardBackBtn) {
-      els.paellaWizardBackBtn.addEventListener("click", function () {
-        if (state.paellaWizardSubmitting) return;
-        if (state.paellaWizardStep === 0) closePaellaWizard();
-        else setPaellaWizardStep(state.paellaWizardStep - 1);
-      });
-    }
-    if (els.paellaWizardNextBtn) {
-      els.paellaWizardNextBtn.addEventListener("click", function () {
-        if (state.paellaWizardSubmitting) return;
-        if (state.paellaWizardStep === 0) {
-          const name = String(els.paellaWizardNameInput && els.paellaWizardNameInput.value || "").replace(/\s+/g, " ").trim();
-          if (!name) {
-            setPaellaWizardStatus(els.paellaWizardStep0Status, "Escribe un nombre para la paella.", "error");
-            if (els.paellaWizardNameInput) els.paellaWizardNameInput.focus();
-            return;
-          }
-          state.paellaWizardName = name;
-          setPaellaWizardStep(1);
-          return;
-        }
-        if (state.paellaWizardStep === 1) {
-          if (!addPaellaWizardEmailsFromInput({ allowEmpty: true, skipFocus: true })) return;
-          setPaellaWizardStep(2);
-        }
-      });
-    }
-    if (els.paellaWizardCreateBtn) {
-      els.paellaWizardCreateBtn.addEventListener("click", function () {
-        submitPaellaWizard().catch(function () {});
-      });
-    }
-    if (els.paellaWizardNameInput) {
-      els.paellaWizardNameInput.addEventListener("input", function () {
-        state.paellaWizardName = String(els.paellaWizardNameInput.value || "");
-        if (els.paellaWizardStep0Status && els.paellaWizardStep0Status.textContent) {
-          setPaellaWizardStatus(els.paellaWizardStep0Status, "", "");
-        }
-      });
-      els.paellaWizardNameInput.addEventListener("keydown", function (event) {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          if (els.paellaWizardNextBtn) els.paellaWizardNextBtn.click();
-        }
-      });
-    }
-    if (els.paellaWizardAddEmailBtn) {
-      els.paellaWizardAddEmailBtn.addEventListener("click", function () {
-        addPaellaWizardEmailsFromInput({ allowEmpty: false });
-      });
-    }
-    if (els.paellaWizardEmailInput) {
-      els.paellaWizardEmailInput.addEventListener("keydown", function (event) {
-        if (event.key !== "Enter") return;
-        event.preventDefault();
-        const raw = String(els.paellaWizardEmailInput.value || "").trim();
-        if (raw) {
-          addPaellaWizardEmailsFromInput({ allowEmpty: false });
-        } else if (els.paellaWizardNextBtn) {
-          els.paellaWizardNextBtn.click();
-        }
-      });
-      els.paellaWizardEmailInput.addEventListener("input", function () {
-        if (els.paellaWizardStep1Status && els.paellaWizardStep1Status.textContent) {
-          setPaellaWizardStatus(els.paellaWizardStep1Status, "", "");
-        }
-      });
-    }
-    if (els.paellaWizard) {
-      els.paellaWizard.addEventListener("click", function (event) {
-        const stepBtn = event.target.closest(".pw-step[data-pw-step]");
-        if (stepBtn && !stepBtn.disabled) {
-          const idx = Number(stepBtn.dataset.pwStep);
-          if (idx <= state.paellaWizardStep) setPaellaWizardStep(idx);
-          return;
-        }
-        const gotoBtn = event.target.closest("[data-pw-goto]");
-        if (gotoBtn && !gotoBtn.disabled) {
-          setPaellaWizardStep(Number(gotoBtn.dataset.pwGoto));
-        }
-      });
-    }
     els.profileBtn.addEventListener("click", function () {
       toggleProfileMenu();
     });
@@ -11690,7 +11318,7 @@
         pintarLugar(lugar);
         const datos = secciones();
         const dentro = (!els.profileBox.classList.contains("hidden") || document.documentElement.classList.contains("restoring-session")) && lugar !== "login";
-        const tapada = !!document.querySelector(".modal-overlay.visible, .lector-ficha:not(.hidden)") || document.body.classList.contains("paella-wizard-open") || document.body.classList.contains("group-panel-open") || state.profileMenuOpen;
+        const tapada = !!document.querySelector(".modal-overlay.visible, .lector-ficha:not(.hidden)") || document.body.classList.contains("group-panel-open") || state.profileMenuOpen;
         const hay = dentro && datos.items.length > 1;
         barra.classList.toggle("is-hidden", !hay || tapada);
         document.body.classList.toggle("has-bottom-bar", hay);
@@ -11717,7 +11345,7 @@
       document.getElementById("subVolver").addEventListener("click", subir);
       document.getElementById("hojaBtn").addEventListener("click", function () { abrirMenuDeHojas(this); });
       document.getElementById("masBtn").addEventListener("click", function () {
-        abrirMenu(this, "Más", [{ texto: "Archivos", fn: function () { ponerInicio("files"); } }, { texto: "Papelera", fn: function () { ponerInicio("trash"); } }]);
+        abrirMenu(this, "Más", [{ icono: "folder", texto: "Archivos", fn: function () { ponerInicio("files"); } }, { icono: "delete", texto: "Papelera", fn: function () { ponerInicio("trash"); } }]);
       });
       els.homeBtn.addEventListener("click", function () {
         if (!els.loginView.classList.contains("hidden")) return;
@@ -11767,7 +11395,7 @@
       abrirFormulario({
         titulo: "Nueva pestaña",
         texto: "Se añade a esta misma hoja de cálculo.",
-        campos: [{ clave: "nombre", etiqueta: "Nombre", obligatorio: true, entero: true }],
+        campos: [{ clave: "nombre", etiqueta: "Nombre", icono: "edit", obligatorio: true, entero: true }],
         confirmar: "Crear",
         alEnviar: async function (valores) {
           const name = normalizeTitle(valores.nombre);
@@ -11901,10 +11529,6 @@
     });
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
-        if (state.paellaWizardOpen) {
-          closePaellaWizard();
-          return;
-        }
         closeItemActionMenu();
         closePresencePopup();
         closeMoveModal();
