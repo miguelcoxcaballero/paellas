@@ -5121,13 +5121,13 @@
             <label class="enlace">Usar una foto<input id="lectorFoto" class="sr-only" type="file" accept="image/*"></label>
           </div>
           <label class="campo es-entero hidden"><span>Hoja de grupos</span><select id="lectorHoja"></select></label>
-          <input id="lectorBuscar" class="search" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar por nombre, DNI o código" aria-label="Buscar a una persona">
+          <input id="lectorBuscar" class="search" type="search" autocomplete="off" spellcheck="false" placeholder="Nombre, DNI o código" aria-label="Buscar por nombre, DNI o código">
           <div id="lectorEstado" class="status" aria-live="polite"></div>
           <ul id="lectorLista" class="personas"></ul>
           <p id="lectorNada" class="panel-nota"></p>
         </div>
       </div>
-      <div id="lectorFicha" class="lector-ficha hidden" role="alertdialog" aria-labelledby="lectorFichaTitulo" aria-describedby="lectorFichaDetalle">
+      <div id="lectorFicha" class="lector-ficha hidden" role="alertdialog" aria-modal="true" tabindex="-1" aria-labelledby="lectorFichaTitulo" aria-describedby="lectorFichaDetalle">
         <div class="lector-ficha-dentro">
           <h3 id="lectorFichaTitulo" aria-live="assertive"></h3>
           <p id="lectorFichaDetalle"></p>
@@ -9458,9 +9458,12 @@
       anular.classList.toggle("hidden", !config.anular);
       anular.onclick = config.anular || null;
       const estaba = !ficha.classList.contains("hidden");
+      if (!estaba && lector) lector.origenFicha = document.activeElement;
       ficha.classList.remove("hidden");
       lec("Modal").classList.add("con-ficha");
-      if (!estaba || document.activeElement === document.body) (config.si && !config.espera ? si : no).focus({ preventScroll: true });
+      if (!estaba || document.activeElement === document.body || document.activeElement === ficha || !document.activeElement.getClientRects().length) {
+        (config.espera ? ficha : config.si ? si : no).focus({ preventScroll: true });
+      }
     }
     function abrirFichaLector(p) {
       const este = lector;
@@ -9480,9 +9483,14 @@
       fichaLector(debe || !p.code ? "Puede entrar, pero mira esto" : "Puede entrar", debe || !p.code ? "aviso" : "bien", aviso, p, este.canEdit ? { si: "Dejar entrar", alSi: function () { dejarEntrar(p); } } : { no: "Seguir" });
     }
     function cerrarFichaLector() {
-      if (lector) { lector.persona = null; lector.resuelto = false; clearTimeout(lector.cierre); }
+      const origen = lector && lector.origenFicha;
+      if (lector) { lector.persona = null; lector.origenFicha = null; lector.resuelto = false; clearTimeout(lector.cierre); }
       lec("Ficha").classList.add("hidden");
       lec("Modal").classList.remove("con-ficha");
+      if (origen) {
+        const volver = lec("Modal").contains(origen) && origen.getClientRects().length && !origen.disabled;
+        (volver ? origen : lec("CloseBtn")).focus({ preventScroll: true });
+      }
     }
     function codigoLeido(texto) {
       const limpio = PaellasNucleo.limpiarCodigo(texto);
@@ -9691,6 +9699,7 @@
     let camara = null;
     function pintarCamara(texto) {
       const viva = !!(camara && camara.stream);
+      lec("Card").classList.toggle("sin-camara", !camara);
       lec("Camara").classList.toggle("encendida", viva);
       lec("CamaraBtn").textContent = camara ? "Apagar la cámara" : "Encender la cámara";
       if (texto !== undefined) ponerTexto(lec("CamaraTexto"), texto);
