@@ -37,6 +37,7 @@ const correo = "Responsable - email UPV", codigo = "Responsable - entrada codigo
 module.exports = prueba => {
   for (const [motivo, cambio] of [
     ["el correo", t => t.cambiar(correo, "correccion@example.com")],
+    ["el teléfono que figura en el PDF", t => t.cambiar("Responsable - telefono", "600000001")],
     ["el documento", t => t.cambiar("Responsable - DNI", "OTRO-IDENTIFICADOR")],
     ["la persona", t => t.cambiar("Responsable - nombre completo", "Otra persona")],
     ["la admisión del grupo", t => t.cambiar("Pago - estado", "Petición de grupo")],

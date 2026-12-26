@@ -4358,18 +4358,41 @@
     }
     async function descargarEntradas(groups, filtro, boton) {
       const lista = Array.isArray(groups) ? groups : [groups];
-      if (boton) { if (boton.disabled) return; boton.disabled = true; boton.classList.add("esperando"); }
+      const apertura = aperturaDocumento, hoja = state.spreadsheetId, title = state.currentSheetTitle, cuenta = state.currentUser?.emailAddress;
+      const vigente = function () {
+        if (apertura !== aperturaDocumento || hoja !== state.spreadsheetId || title !== state.currentSheetTitle || cuenta !== state.currentUser?.emailAddress) {
+          throw errorGoogle("La hoja ya no está abierta.", { otraHoja: true });
+        }
+      };
+      if (boton) { if (boton.disabled || boton.classList.contains("esperando")) return; boton.disabled = true; boton.classList.add("esperando"); }
       try {
-        const gente = await emitirEntradas(lista.map(function (g) { return g.id; }), filtro);
-        const blob = await dibujarEntradas(gente, await disenoParaEntradas());
+        const cambio = () => errorGoogle("Los datos han cambiado. Revisa las entradas.", {});
+        // En el menú individual el puesto de un asistente puede tener ya otro titular.
+        const seleccion = filtro && lista.flatMap(g => buildTicketPeopleFromGroup(g)).filter(filtro);
+        const incluir = filtro && function (p) {
+          if (!filtro(p)) return false;
+          const anterior = seleccion.find(a => a.key === p.key);
+          if (!mismoDestinatario(anterior, p) || (anterior.guardado && anterior.code !== p.code)) throw cambio();
+          return true;
+        };
+        const gente = await emitirEntradas(lista.map(function (g) { return g.id; }), incluir);
+        vigente();
+        const design = await disenoParaEntradas();
+        vigente();
+        const blob = await dibujarEntradas(gente, design);
+        // Un solo repaso del lote. Importa el código, no la posición de la fila.
+        const indice = await leerEntradasVigentes(title, vigente);
+        vigente();
+        if (gente.some(p => !mismaEntradaImpresa(indice.get(p.code), p))) throw cambio();
         const nombre = gente.length === 1 ? "Entrada de " + gente[0].name : (lista.length === 1 ? "Entradas de " + lista[0].title : "Entradas de " + state.spreadsheetTitle);
         downloadBlob(blob, sanitizeExportName(nombre, "entradas") + ".pdf");
         avisar(gente.length === 1 ? "Entrada de " + gente[0].name + " descargada." : cuantos(gente.length, "entrada", "entradas") + " en el PDF.");
       } catch (err) {
+        if (err.otraHoja || apertura !== aperturaDocumento) return;
         console.warn(err);
         avisar("No se ha creado el PDF. " + messageFromError(err, ""), { tono: "error" });
       } finally {
-        if (boton) { boton.disabled = false; boton.classList.remove("esperando"); refreshGroupsScreen(); }
+        if (boton) { boton.disabled = false; boton.classList.remove("esperando"); refreshSheetScreen(); }
       }
     }
     function rutaPermisosEntrada(id) {
@@ -4572,6 +4595,24 @@
     function mismoDestinatario(a, b) {
       return !!a && !!b && a.name === b.name && a.dni === b.dni && a.email === b.email;
     }
+    function mismaEntradaImpresa(hoy, impresa) {
+      return mismoDestinatario(hoy, impresa) && hoy.admitido && hoy.phone === impresa.phone && hoy.info === impresa.info &&
+        hoy.groupTitle === impresa.groupTitle && hoy.role === impresa.role && hoy.number === impresa.number;
+    }
+    function leerEntradasVigentes(title, vigente) {
+      return enTurno(async function () {
+        vigente();
+        const filas = await fetchSheetRowsByTitle(title);
+        vigente();
+        // La próxima apertura de la lista ya debe mostrar los datos corregidos.
+        announceSheetChanges(title, adoptSheetRows(title, filas));
+        const modelo = buildPaellaGroupsFromSheetRows(filas, title);
+        return indiceEntradas(modelo.groups.flatMap(function (g) {
+          const admitido = canEmitTicketsForPaymentStatus(g.payment.status);
+          return buildTicketPeopleFromGroup(g).map(p => Object.assign(p, { admitido }));
+        }), "code");
+      });
+    }
     function comprobarDestinos(actual) {
       // La tanda puede durar minutos. Comprobar la versión justo antes de compartir
       // y volver a leer Sheets solo si cambió o Drive no reconoce la versión.
@@ -4588,23 +4629,12 @@
           throw errorGoogle("Comprueba el acceso a la hoja de inscripciones.", { sinEdicion: true });
         }
         if (!meta.version || meta.version !== version) {
-          indice = await enTurno(async function () {
-            vigente();
-            const filas = await fetchSheetRowsByTitle(actual.title);
-            vigente();
-            // La próxima apertura de la lista ya debe mostrar el correo corregido.
-            announceSheetChanges(actual.title, adoptSheetRows(actual.title, filas));
-            const modelo = buildPaellaGroupsFromSheetRows(filas, actual.title);
-            return indiceEntradas(modelo.groups.flatMap(function (g) {
-              const admitido = canEmitTicketsForPaymentStatus(g.payment.status);
-              return buildTicketPeopleFromGroup(g).map(p => Object.assign(p, { admitido }));
-            }), "code");
-          });
+          indice = await leerEntradasVigentes(actual.title, vigente);
           vigente();
           version = meta.version;
         }
         const hoy = indice.get(persona.code);
-        if (!mismoDestinatario(hoy, persona) || !hoy.admitido || !hoy.guardado || hoy.status !== persona.status) {
+        if (!mismaEntradaImpresa(hoy, persona) || !hoy.guardado || hoy.status !== persona.status) {
           throw errorGoogle("Han cambiado los datos de la entrada. Vuelve a abrir la lista.", { cambioEntrada: true });
         }
       };
@@ -4812,7 +4842,8 @@
           (dentro ? dato("confirmation_number", dentro + "/" + gente.length, "Han entrado " + dentro + " de " + gente.length) : "")
       });
       document.getElementById("entradasEnviarBtn").disabled = !gente.length;
-      document.getElementById("entradasPdfBtn").disabled = !gente.length;
+      const pdf = document.getElementById("entradasPdfBtn");
+      pdf.disabled = !gente.length || pdf.classList.contains("esperando");
       document.getElementById("entradasBarra").classList.toggle("sin-gente", !gente.length);
       Object.keys(FILTROS_ENTRADAS).forEach(function (id) { document.getElementById(id).setAttribute("aria-pressed", filtroEntradas === id ? "true" : "false"); });
       document.getElementById("entradasFiltroCorreo").classList.toggle("hidden", !sinCorreo);
