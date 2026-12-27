@@ -140,6 +140,13 @@ final class ProfileSheet extends FrameLayout {
         });
     }
 
+    /** The scrim covers the whole screen; only the card stays clear of the system bars. */
+    void setInsets(int left, int right, int bottom) {
+        LayoutParams params = (LayoutParams) card.getLayoutParams();
+        params.setMargins(dp(10) + left, 0, dp(10) + right, dp(10) + bottom);
+        card.setLayoutParams(params);
+    }
+
     void setListener(Listener listener) {
         this.listener = listener;
     }

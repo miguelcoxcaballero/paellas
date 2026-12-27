@@ -1008,7 +1008,7 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
 .diseno.solo-lectura .diseno-acciones { justify-content: center; }
 .diseno.solo-lectura .diseno-estado { flex-basis: 100%; order: -1; text-align: center; }
 @media (max-width: 760px) {
-  html:not(.native-nav, .keyboard-open) body.has-bottom-bar .diseno.solo-lectura { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  html:not(.keyboard-open) body.has-bottom-bar .diseno.solo-lectura { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 }
 @container muestra (max-height: 344px) {
   .diseno.solo-lectura .sheet-entries-layout { height: auto; }

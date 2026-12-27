@@ -17,19 +17,25 @@ en `android/`.
   - `save`: los PDF de entradas que genera la web, con el diálogo «Guardar como».
   - `open`: enlaces externos en una Custom Tab o en su app.
   - `updates`: abre los ajustes del actualizador (menú de perfil → «Actualizaciones»).
-  - `nav`: la web manda las pestañas de la pantalla en la que está (`items`: id,
-    texto e icono), cuál está activa y si la barra inferior debe verse. Inicio:
-    Paellas, Archivos, Papelera; una hoja: Grupos, Tabla, Entradas, Historial; un
-    formulario: Formulario, Respuestas, Ajustes; una paella no tiene pestañas.
+  - `nav`: la web manda las secciones de la pantalla en la que está (`items`: id, texto y
+    las formas de sus dos iconos, `trazo` y `relleno`), cuál está activa y si la barra
+    inferior debe verse. En una paella: Grupos, Entradas, Puerta y Ajustes; en un
+    formulario, sus tres pestañas; en Inicio no hay barra.
   - `profile`: el avatar de la cuenta abre la hoja nativa de perfil.
   - `haptic`: vibración nativa de Android (`tap`, `soft`, `confirm`, `reject`) al
     pulsar controles; respeta el ajuste «Respuesta táctil» del sistema.
-- Barra inferior nativa en móviles (`NativeNav.java`) con las pestañas que manda la
-  web, la píldora amarilla animada y respuesta táctil; se aparta con el teclado, los
-  diálogos, un grupo abierto y la hoja de perfil. Cada toque llama a
-  `window.paellasNav(id)`. Es la misma lista que las pestañas de carpeta de la web
-  en PC (`initPlaces` en `index.html`). La web oculta su propia barra cuando el user
-  agent lleva `PaellasNav/1`; la APK 1.0.0 no lo lleva y sigue con la barra web.
+  - `share`: el menú «Compartir» de Android (un WebView no tiene `navigator.share`).
+  - `awake`: la pantalla no se apaga mientras se escanean entradas en Puerta.
+    `share` y `awake` existen desde 1.0.3; la web los usa si el user agent lleva
+    `PaellasShare/1`.
+- Barra inferior nativa en móviles (`NativeNav.java`), con el mismo aspecto que la de la
+  web (`.barra-abajo` en `theme-mercado.css`). No conoce ninguna sección por su nombre:
+  dibuja los iconos que manda la web, así que una sección o un icono nuevos no necesitan
+  otra APK. Se aparta con el teclado, los diálogos, un grupo abierto y la hoja de perfil,
+  y no sale si la pantalla mide más de 760 dp (ahí la web enseña sus pestañas). Cada toque
+  llama a `window.paellasNav(id)` y la marca cambia cuando la web confirma la sección. La
+  web oculta su propia barra cuando el user agent lleva `PaellasNav/1`; la APK 1.0.0 no lo
+  lleva. Las 1.0.1 y 1.0.2 usan sus iconos antiguos (campo `icon`).
 - Perfil (`ProfileSheet.java`): hoja nativa con Actualizar, Salir y
   «Actualizaciones de la app». Se cierra tocando fuera, arrastrando o con Atrás.
 - Botón Atrás: primero cierra lo que tenga abierto la web y luego sube un nivel de

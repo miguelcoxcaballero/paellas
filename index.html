@@ -6494,43 +6494,45 @@
       } finally { este.ocupado = false; }
     }
     let sharedScanAudioCtx = null;
+    /** Como en una caja: un pitido agudo y seco si vale, y dos graves y ásperos si hay un problema. */
     function playScanBeep(type) {
       try {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         if (!AudioContext) return;
         if (!sharedScanAudioCtx) sharedScanAudioCtx = new AudioContext();
         const ctx = sharedScanAudioCtx;
-        if (ctx.state === "suspended") ctx.resume();
-        if (type === "valid") {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(800, ctx.currentTime);
-          gain.gain.setValueAtTime(0.1, ctx.currentTime);
-          gain.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
-          osc.start(ctx.currentTime);
-          osc.stop(ctx.currentTime + 0.15);
-        } else if (type === "error") {
-          let t = ctx.currentTime;
-          for (let i = 0; i < 3; i++) {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.type = "square";
-            osc.frequency.setValueAtTime(250, t);
-            gain.gain.setValueAtTime(0.1, t);
-            gain.gain.setTargetAtTime(0, t, 0.02);
-            osc.start(t);
-            osc.stop(t + 0.1);
-            t += 0.15;
-          }
-        }
+        const pitar = function () {
+          const ahora = ctx.currentTime + 0.01;
+          if (type === "valid") tocarPitido(ctx, ahora, 0.11, [2700], "square", 0.22, 6500);
+          // Dos notas casi iguales chocan entre sí: suena mal a propósito.
+          else [0, 0.24].forEach(function (espera) { tocarPitido(ctx, ahora + espera, 0.17, [310, 331], "sawtooth", 0.3, 3200); });
+        };
+        // Tras bloquear el móvil el audio tarda en volver: el pitido no se pierde ni sale cortado.
+        const pedido = Date.now();
+        if (ctx.state === "running") pitar(); else ctx.resume().then(function () { if (Date.now() - pedido < 1000) pitar(); }).catch(function () {});
       } catch (err) {
         console.error(err);
       }
+    }
+    /** Volumen plano con principio y final de milésimas: corta en seco, sin chasquido. */
+    function tocarPitido(ctx, desde, dura, tonos, onda, volumen, techo) {
+      const gain = ctx.createGain(), filtro = ctx.createBiquadFilter();
+      filtro.type = "lowpass";
+      filtro.frequency.value = techo;
+      filtro.connect(gain);
+      gain.connect(ctx.destination);
+      gain.gain.setValueAtTime(0, desde);
+      gain.gain.linearRampToValueAtTime(volumen, desde + 0.003);
+      gain.gain.setValueAtTime(volumen, desde + dura - 0.006);
+      gain.gain.linearRampToValueAtTime(0, desde + dura);
+      tonos.forEach(function (tono) {
+        const osc = ctx.createOscillator();
+        osc.type = onda;
+        osc.frequency.value = tono;
+        osc.connect(filtro);
+        osc.start(desde);
+        osc.stop(desde + dura);
+      });
     }
     /* What the groups sheet shows. If it fails it is tried again with the next refresh. */
     function ponerEstadosPendientes(este) {
@@ -6557,11 +6559,27 @@
     let camara = null;
     function pintarCamara(texto) {
       const viva = !!(camara && camara.stream);
+      mantenerDespierta();
       lec("Camara").classList.toggle("encendida", viva);
       const activa = !!camara || (!!camaraAlVolver && !document.hidden);
       document.getElementById("puertaView").classList.toggle("con-camara", activa);
       ponerHtml(lec("CamaraBtn"), activa ? trazo("close") + "<span>Parar</span>" : trazo("qr_code_scanner") + "<span>Escanear</span>");
       if (texto !== undefined) ponerTexto(lec("CamaraTexto"), texto);
+    }
+    // Con la cámara abierta nadie toca la pantalla: sin esto el móvil se bloquea en la puerta.
+    let despierta = null, despiertaNativa = false;
+    async function mantenerDespierta() {
+      const hace = function () { return !!(camara && camara.stream); };
+      if (NATIVE_SHARE) {
+        if (hace() !== despiertaNativa) { despiertaNativa = hace(); androidAppMessage({ type: "awake", on: despiertaNativa }); }
+        return;
+      }
+      if (!hace()) { const suelta = despierta; despierta = null; if (suelta) suelta.release().catch(function () {}); return; }
+      if (despierta && !despierta.released || !navigator.wakeLock) return;
+      try {
+        const nueva = await navigator.wakeLock.request("screen");
+        if (hace() && (!despierta || despierta.released)) despierta = nueva; else nueva.release().catch(function () {});
+      } catch (err) { console.warn("El móvil puede apagar la pantalla:", err); }
     }
     function soltarCamara(stream) { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); }
     function apagarCamara(texto) {
@@ -9287,7 +9305,7 @@
       ponerTexto(zona.querySelector("h2"), formulario.name || "Inscripción");
       ponerTexto(zona.querySelector("p"), ficha.mirada && !ficha.abierta ? (ficha.fallo ? "No se ha podido leer el formulario." : "Cerrada: se abre al copiar el enlace.") : "");
       zona.querySelector("[data-hacer='editar']").classList.toggle("hidden", !itemCanEdit(formulario));
-      zona.querySelector("[data-hacer='compartir']").classList.toggle("hidden", !navigator.share);
+      zona.querySelector("[data-hacer='compartir']").classList.toggle("hidden", !navigator.share && !NATIVE_SHARE);
       zona.formulario = formulario;
     }
     document.getElementById("ajustesInscripcion").addEventListener("click", function (event) {
@@ -9298,6 +9316,7 @@
     async function compartirInscripcion(formulario) {
       const enlace = await enlaceDeInscripcion(formulario);
       if (!enlace) return;
+      if (NATIVE_SHARE) { androidAppMessage({ type: "share", title: formulario.name || "", url: enlace }); return; }
       try { await navigator.share({ title: formulario.name, url: enlace }); }
       catch (err) { if (err.name !== "AbortError") copiarInscripcion(formulario); }
     }
@@ -11922,6 +11941,8 @@
     // 1.0.0 does not, so it keeps the page's own bar.
     const NATIVE_NAV = ANDROID_APP && /\bPaellasNav\/1\b/.test(navigator.userAgent);
     if (NATIVE_NAV) document.documentElement.classList.add("native-nav");
+    // From 1.0.3 the app also opens Android's share sheet and keeps the screen on.
+    const NATIVE_SHARE = ANDROID_APP && /\bPaellasShare\/1\b/.test(navigator.userAgent);
     // Haptics: the app uses Android's own feedback (it follows the system setting);
     // a browser only gets a short vibration on navigation taps.
     let lastHaptic = 0;
@@ -12358,7 +12379,7 @@
        {type:"nav"} message and call window.paellasNav(id) on taps. */
     const PESTANAS_FORMULARIO = { "form-main": "formViewMainBtn", "form-responses": "formViewResponsesBtn", "form-settings": "formViewSettingsBtn" };
     const ICONOS_BARRA = { groups: "group", entries: "confirmation_number", door: "qr_code_scanner", settings: "tune", "form-main": "assignment", "form-responses": "table_chart", "form-settings": "link" };
-    // The installed app only knows how to draw these.
+    // APKs up to 1.0.2 only know how to draw these; later ones draw the shapes sent with each section.
     const ICONOS_NATIVOS = { door: "table", "form-main": "form", "form-responses": "table", "form-settings": "settings" };
     document.body.dataset.homeTab = "paellas";
     function ponerInicio(lugar) {
@@ -12466,6 +12487,7 @@
           if (i.puesta) boton.setAttribute("aria-current", "page"); else boton.removeAttribute("aria-current");
         });
       }
+      function formaDe(icono) { return (trazo(icono).match(/ d="([^"]+)"/) || [])[1] || ""; }
       let ultimoAviso = "";
       function syncPlaces() {
         const lugar = lugarActual();
@@ -12480,7 +12502,7 @@
         document.body.classList.toggle("has-bottom-bar", hay);
         pintarBarra(datos);
         if (NATIVE_NAV) {
-          const aviso = JSON.stringify({ type: "nav", visible: hay && !tapada, active: datos.activa, items: datos.items.map(function (i) { return { id: i.id, label: i.label, icon: ICONOS_NATIVOS[i.id] || i.id }; }) });
+          const aviso = JSON.stringify({ type: "nav", visible: hay && !tapada, active: datos.activa, items: datos.items.map(function (i) { return { id: i.id, label: i.label, icon: ICONOS_NATIVOS[i.id] || i.id, trazo: formaDe(ICONOS_BARRA[i.id]), relleno: formaDe(ICONOS_BARRA[i.id] + "-fill") }; }) });
           if (aviso !== ultimoAviso) { ultimoAviso = aviso; androidAppMessage(JSON.parse(aviso)); }
         }
         anotarRuta();
