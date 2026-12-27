@@ -3,9 +3,16 @@ const assert = require("node:assert/strict");
 const { crearDelegacion } = require("../apoyo/datos");
 const { abrirGrupos, irA, limpio } = require("../apoyo/pasos");
 
-async function preparar(e) {
+async function preparar(e, nativo = false) {
   const d = crearDelegacion();
-  const p = await e.persona(d.google, "ana", { ancho: 390, guion: "window.BarcodeDetector = undefined;" });
+  const guion = nativo ? `
+    window.sugerencias = [];
+    window.detecciones = 0;
+    window.BarcodeDetector = class {
+      static async getSupportedFormats() { return ["qr_code"]; }
+      async detect() { detecciones++; return sugerencias.map(rawValue => ({ rawValue })); }
+    };` : "window.BarcodeDetector = undefined;";
+  const p = await e.persona(d.google, "ana", { ancho: 390, guion });
   await abrirGrupos(p, d);
   await irA(p, "door");
   const filas = p.locator("#lectorLista .fila-persona");
@@ -20,7 +27,13 @@ async function preparar(e) {
     assert.equal(d.google.pestana(d.hoja.id, "Registro de entradas")?.filas.length > 1, false);
     await p.click("#lectorSeguirBtn");
   };
-  return { p, a, b, comprobar };
+  const sugerir = codigos => p.evaluate(c => { window.sugerencias = c; }, codigos);
+  const esperar = async persona => {
+    await p.waitForSelector("#lectorFicha:not(.hidden) strong", { timeout: 5000 });
+    assert.equal(await p.textContent("#lectorFichaDatos strong"), persona.name);
+    await p.click("#lectorSeguirBtn");
+  };
+  return { p, a, b, comprobar, sugerir, esperar };
 }
 
 // Códigos generados por la aplicación y leídos desde una foto real del lienzo, sin cámara.
@@ -80,6 +93,66 @@ module.exports = prueba => {
     await comprobar();
     await foto(p, [b.code, a.code], true, 11);
     await comprobar();
+    limpio(p);
+  });
+
+  prueba("una foto que el navegador no reconoce se intenta leer localmente y la siguiente conserva ambos lectores", async e => {
+    const { p, a, b, sugerir, esperar } = await preparar(e, true);
+    await foto(p, [a.code]);
+    await esperar(a);
+    await sugerir([b.code]);
+    await foto(p, []);
+    await esperar(b);
+    assert.equal(await p.evaluate(() => detecciones), 2);
+    limpio(p);
+  });
+
+  prueba("si el navegador solo detecta el cartel, la entrada también se busca en la foto", async e => {
+    const { p, a, sugerir, esperar } = await preparar(e, true);
+    const cartel = "https://example.com/cartel";
+    await sugerir([cartel]);
+    await foto(p, [cartel, a.code, cartel]);
+    await esperar(a);
+    limpio(p);
+  });
+
+  prueba("si cada lector encuentra una entrada diferente se pide una sola", async e => {
+    const { p, a, b, sugerir, comprobar } = await preparar(e, true);
+    await sugerir([a.code]);
+    await foto(p, [b.code]);
+    await comprobar();
+    await foto(p, [a.code, b.code]);
+    await comprobar();
+    limpio(p);
+  });
+
+  prueba("el mismo código en un enlace y por separado corresponde a una única persona", async e => {
+    const { p, b, sugerir, esperar } = await preparar(e, true);
+    const enlace = "https://example.com/?entrada=" + b.code.toLowerCase();
+    await sugerir([enlace, b.code]);
+    await foto(p, [b.code]);
+    await esperar(b);
+    await p.fill("#lectorBuscar", enlace + " " + b.code);
+    await p.press("#lectorBuscar", "Enter");
+    await esperar(b);
+    limpio(p);
+  });
+
+  prueba("dos resultados nativos distintos bastan para rechazar una foto sin cargar otro lector", async e => {
+    const { p, a, b, sugerir, comprobar } = await preparar(e, true);
+    await sugerir([a.code, b.code]);
+    await foto(p, [a.code]);
+    await comprobar();
+    assert.equal(await p.evaluate(() => typeof window.jsQR), "undefined");
+    limpio(p);
+  });
+
+  prueba("sin conexión para cargar el segundo lector se conserva la lectura del navegador", async e => {
+    const { p, a, sugerir, esperar } = await preparar(e, true);
+    await p.route("**/lib/jsQR.js", r => r.abort());
+    await sugerir([a.code]);
+    await foto(p, [a.code]);
+    await esperar(a);
     limpio(p);
   });
 };

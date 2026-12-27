@@ -5501,16 +5501,22 @@
       (zona.contains(origen) && origen.getClientRects().length && !origen.disabled ? origen : lec("CamaraBtn")).focus({ preventScroll: true });
     }
     const variosQr = { titulo: "Varios códigos", detalle: "Enseña una sola entrada." };
-    function lecturaUnica(textos) {
-      const distintos = new Set(textos.map(PaellasNucleo.limpiarCodigo).filter(Boolean));
-      // Un cartel u otro QR al lado no impide leer la entrada.
-      const entradas = Array.from(distintos).filter(c => /(?:PAE|SIN)-[A-Z0-9]{4,}/.test(c));
-      return entradas.length > 1 ? variosQr : entradas[0] || distintos.values().next().value || "";
+    function lecturaUnica(textos, soloEntradas = false) {
+      // Un mismo código impreso y dentro de un enlace sigue siendo una sola entrada.
+      let entrada = "", otro = "";
+      for (const valor of textos) {
+        if (valor === variosQr) return variosQr;
+        const texto = PaellasNucleo.limpiarCodigo(valor);
+        if (!otro) otro = texto;
+        for (const codigo of texto.match(/(?:PAE|SIN)-[A-Z0-9]{4,}/g) || []) {
+          if (entrada && codigo !== entrada) return variosQr;
+          entrada = codigo;
+        }
+      }
+      return entrada || (soloEntradas ? "" : otro);
     }
     function codigoLeido(texto) {
-      if (texto === variosQr) return variosQr;
-      const limpio = PaellasNucleo.limpiarCodigo(texto);
-      return lecturaUnica(limpio.match(/(?:PAE|SIN)-[A-Z0-9]{4,}/g) || []);
+      return lecturaUnica([texto], true);
     }
     async function alLeerQr(texto) {
       const este = lector;
@@ -5947,22 +5953,30 @@
             let local;
             return async function (fuente, ancho, alto) {
               const tipo = fuente instanceof HTMLVideoElement ? "video" : "foto";
+              let primera;
               if (!incompatibles.has(tipo)) {
                 try {
                   const codigos = await nativo.detect(fuente);
-                  return lecturaUnica(codigos.map(c => c.rawValue));
+                  primera = lecturaUnica(codigos.map(c => c.rawValue));
+                  // El vídeo solo se analiza una vez. En una foto el navegador puede
+                  // haber encontrado únicamente el cartel o una de varias entradas.
+                  if (tipo === "video" || primera === variosQr) return primera;
                 } catch {
-                  // Algunos navegadores anuncian soporte para QR pero rechazan fotos o vídeo.
                   if (!ancho || !alto) return "";
                 }
               }
-              if (!local) {
-                try { local = await conLibreria(); }
-                catch { throw errorGoogle("No se ha podido cargar el lector de códigos.", { sinLector: true }); }
+              try {
+                if (!local) local = await conLibreria();
+                const segunda = await local(fuente, ancho, alto);
+                if (primera !== undefined) return lecturaUnica([primera, segunda]);
+                // Si falla el detector del navegador, volver a usar el lector local para este formato.
+                incompatibles.add(tipo);
+                return segunda;
+              } catch (error) {
+                if (primera !== undefined) return primera;
+                if (!local) throw errorGoogle("No se ha podido cargar el lector de códigos.", { sinLector: true });
+                throw error;
               }
-              const texto = await local(fuente, ancho, alto);
-              incompatibles.add(tipo);
-              return texto;
             };
           }
         } catch (err) { console.warn(err); }
