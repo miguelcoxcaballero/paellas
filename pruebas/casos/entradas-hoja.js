@@ -5,6 +5,45 @@ const { crearDelegacion } = require("../apoyo/datos");
 const { abrirGrupos, irA, limpio, hasta } = require("../apoyo/pasos");
 
 module.exports = prueba => {
+  for (const momento of ["la primera lectura", "la ampliación de columnas", "la lectura de las cabeceras", "el guardado de códigos"]) {
+    prueba("Parar durante " + momento + " impide iniciar nuevas escrituras del envío", async e => {
+      const d = crearDelegacion({ latencia: 4 });
+      const p = await e.persona(d.google, "ana", { ancho: 390, alto: 844 });
+      await abrirGrupos(p, d);
+      await irA(p, "entries");
+      await p.evaluate(() => stopCollabPolling());
+      await p.click("#entradasEnviarBtn");
+      await p.click("#envioTodas");
+      const primera = p.locator("#envioLista li input").first();
+      await primera.check();
+      let soltar, ampliada = false;
+      d.google.fallar({ si: new RegExp(d.hoja.id + "(/values)?:batch(Get|Update)"), despues: async peticion => {
+        let paso = ampliada ? "la lectura de las cabeceras" : "la primera lectura";
+        if (peticion.metodo === "POST") {
+          if (peticion.cuerpo.includes("PAE-")) paso = "el guardado de códigos";
+          else { ampliada = true; paso = "la ampliación de columnas"; }
+        }
+        if (!soltar && paso === momento) await new Promise(ok => { soltar = ok; });
+      } });
+      let desde;
+      try {
+        await p.click("#envioConfirmarBtn");
+        await hasta(() => soltar, "se alcanza " + momento);
+        await p.click("#envioCancelBtn");
+        desde = d.google.registro.length;
+      } finally { soltar?.(); }
+      await p.waitForFunction(() => envio && !envio.enviando, null, { timeout: 24000 });
+      assert.deepEqual(d.google.registro.slice(desde).filter(r => r.metodo !== "GET").map(r => r.metodo), []);
+      assert.equal(d.google.avisos.length, 0);
+      assert.ok(await primera.isChecked());
+      await p.click("#envioConfirmarBtn");
+      await p.waitForFunction(() => envio && !envio.enviando, null, { timeout: 24000 });
+      assert.equal(d.google.avisos.length, 1);
+      assert.ok(!await primera.isChecked());
+      limpio(p);
+    });
+  }
+
   for (const momento of [
     "la espera de turno", "la primera lectura", "la ampliación de columnas", "la lectura de las cabeceras",
     "el guardado de los códigos", "la verificación final", "la confirmación de la descarga"

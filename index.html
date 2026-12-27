@@ -4674,7 +4674,7 @@
       await lotesLector(hoja, cambios);
       return true;
     }
-    async function emitirEntradas(ids, filtro, { permitirVacio = false } = {}) {
+    async function emitirEntradas(ids, filtro, { permitirVacio = false, envioActual } = {}) {
       const hoja = hojaDeEntradas(), { title, vigente } = hoja;
       // No emitir códigos si el título o los logos todavía están en disputa.
       await esperarEdicionDeEntrada();
@@ -4690,12 +4690,15 @@
       return enTurno(async function () {
         const permitirEscritura = function () {
           vigente();
+          // Parar conserva lo ya confirmado en Sheets y evita iniciar la siguiente escritura.
+          if (envioActual && (envioActual.parar || !envioVigente(envioActual))) throw errorGoogle("Envío detenido.");
           if (!state.canEdit) throw errorGoogle("Necesitas permiso de edición para emitir entradas.", {});
         };
         const leer = async function () {
           await leerHojaDeEntradas(title, vigente);
           return rebuildCurrentSheetGroupsModel();
         };
+        permitirEscritura();
         let model = await leer();
         let lote = reunir(model);
         if (!lote.elegidas.some(p => !p.guardado || p.status === "Pendiente")) return revisar(lote.elegidas);
@@ -5173,7 +5176,7 @@
         const gente = await emitirEntradas(grupos, p => {
           const anterior = marcadas.get(p.key);
           return mismoDestinatario(p, anterior) && (!anterior.guardado || anterior.code === p.code);
-        }, { permitirVacio: true });
+        }, { permitirVacio: true, envioActual: actual });
         const emitidas = indiceEntradas(gente, "key");
         let evento, carpeta, comprobar;
         for (const fila of filas) {
