@@ -31,7 +31,8 @@ async function preparar(e, n = 1, conDiseno = false) {
   const cambiar = cual => {
     const f = cual === "hoja" ? d.hoja : carpeta();
     assert.ok(f);
-    if (cual === "papelera") f.trashed = true;
+    if (cual === "nombre") f.name = "Archivo anterior";
+    else if (cual === "papelera") f.trashed = true;
     else f.parents = [d.bienvenida.id];
     d.google.tocar(f.id);
   };
@@ -65,7 +66,7 @@ module.exports = prueba => {
     });
   }
 
-  for (const cual of ["carpeta", "hoja", "papelera"]) {
+  for (const cual of ["carpeta", "hoja", "papelera", "nombre"]) {
     prueba("no se sube el PDF si cambia el destino mientras se dibuja (" + cual + ")", async e => {
       const t = await preparar(e);
       await t.alDibujar(cual);
@@ -78,8 +79,9 @@ module.exports = prueba => {
     });
   }
 
-  for (const cual of ["carpeta", "hoja"]) {
-    prueba("no se comparte un PDF recién subido si se mueve la " + cual + " antes de conceder el permiso", async e => {
+  for (const cual of ["carpeta", "hoja", "nombre"]) {
+    const cambio = cual === "nombre" ? "se renombra la carpeta" : "se mueve la " + cual;
+    prueba("no se comparte un PDF recién subido si " + cambio + " antes de conceder el permiso", async e => {
       const t = await preparar(e, 2);
       t.d.google.fallar({ si: /upload\/drive\/v3\/files/, metodo: "POST", veces: 1, despues: () => t.cambiar(cual) });
       const estado = await t.enviar();

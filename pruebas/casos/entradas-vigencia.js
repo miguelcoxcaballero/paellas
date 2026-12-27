@@ -64,6 +64,43 @@ module.exports = prueba => {
     }
   }
 
+  for (const enviar of [false, true]) {
+    for (const cambio of ["mover la hoja", "mover la carpeta", "retirar el diseño", "actualizar el diseño", "duplicar el diseño"]) {
+      prueba((enviar ? "enviar" : "imprimir") + " se detiene al " + cambio + " durante la descarga", async e => {
+        const { p, d, carpeta, archivo, descargados } = await preparar(e);
+        if (enviar) {
+          await p.click("#entradasEnviarBtn");
+          await p.click("#envioTodas");
+          await p.locator("#envioLista li input").first().check();
+        }
+        let ocurrido = false;
+        d.google.fallar({ si: /alt=media/, veces: 1, despues: () => {
+          ocurrido = true;
+          if (cambio === "mover la hoja") d.hoja.parents = [d.bienvenida.id];
+          if (cambio === "mover la carpeta") carpeta.parents = [d.bienvenida.id];
+          if (cambio === "retirar el diseño") archivo.trashed = true;
+          if (cambio === "actualizar el diseño") {
+            archivo.contenido = JSON.stringify({ eventName: "Turno de mañana" });
+            d.google.tocar(archivo.id);
+          }
+          if (cambio === "duplicar el diseño") d.google.crearArchivo("ana", {
+            name: archivo.name, mimeType: archivo.mimeType, parents: [carpeta.id], contenido: archivo.contenido
+          });
+        } });
+        const comienzo = d.google.registro.length;
+        await p.click(enviar ? "#envioConfirmarBtn" : "#entradasPdfBtn");
+        await p.waitForFunction(env => env ? envio && !envio.enviando :
+          !document.querySelector("#entradasPdfBtn").classList.contains("esperando"), enviar, { timeout: 24000 });
+        assert.ok(ocurrido);
+        assert.equal(descargados.length + d.google.avisos.length, 0);
+        assert.deepEqual(await p.evaluate(() => titulos), []);
+        assert.ok(!d.google.registro.slice(comienzo).some(r => r.metodo !== "GET"));
+        assert.match(await p.innerText(enviar ? "#envioEstado" : "#avisos"), /carpeta|diseño/i);
+        if (enviar) assert.ok(await p.locator("#envioLista li input").first().isChecked());
+        limpio(p);
+      });
+    }
+  }
   prueba("Parar durante la lectura del diseño no genera códigos ni marca las entradas como emitidas", async e => {
     const { p, d } = await preparar(e);
     await p.click("#entradasEnviarBtn");
