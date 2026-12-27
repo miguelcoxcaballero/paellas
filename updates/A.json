@@ -2,15 +2,24 @@
   "schemaVersion": 1,
   "channel": "A",
   "latest": {
-    "version": "1.0.2",
-    "versionCode": 3,
-    "apkUrl": "https://github.com/miguelcoxcaballero/paellas/releases/download/android-v1.0.2/paellas-1.0.2.apk",
-    "apkSha256": "7e0bd1eb8a04053837bfec068c07de7ebbd54c7a35227bbd98b5005edcba8194",
-    "apkSizeBytes": 219276,
-    "changelog": "Shared Google login across apps.",
-    "releasedAt": "2026-11-15T13:52:23+00:00"
+    "version": "1.0.3",
+    "versionCode": 4,
+    "apkUrl": "https://github.com/miguelcoxcaballero/paellas/releases/download/android-v1.0.3/paellas-1.0.3.apk",
+    "apkSha256": "eeedff7fe3207d9b58011f22ac27d021d35c5f26970c85f7f11bf2a3049cd04e",
+    "apkSizeBytes": 214564,
+    "changelog": "New design, sharing and screen awake at the door",
+    "releasedAt": "2026-12-27T19:49:50+00:00"
   },
   "releases": [
+    {
+      "version": "1.0.3",
+      "versionCode": 4,
+      "apkUrl": "https://github.com/miguelcoxcaballero/paellas/releases/download/android-v1.0.3/paellas-1.0.3.apk",
+      "apkSha256": "eeedff7fe3207d9b58011f22ac27d021d35c5f26970c85f7f11bf2a3049cd04e",
+      "apkSizeBytes": 214564,
+      "changelog": "New design, sharing and screen awake at the door",
+      "releasedAt": "2026-12-27T19:49:50+00:00"
+    },
     {
       "version": "1.0.2",
       "versionCode": 3,

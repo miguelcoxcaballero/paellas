@@ -100,7 +100,7 @@ module.exports = prueba => {
     const marca = n.marcaRegistro(n.ENTRA, { enviada: true });
     const anular = entrada(n.marcaRegistro(n.ANULADA, { marca }), n.ANULADA);
     filas.push(entrada(marca), entrada("otra puerta"), anular);
-    assert.deepEqual(n.leerRegistro(filas, codigo), { vigente: null, enviada: true });
+    assert.deepEqual(n.leerRegistro(filas, codigo), { vigente: null, enviada: true, otra: "" });
     filas.push(entrada("nueva"), anular);
     assert.equal(n.entradaVigente(filas, codigo).marca, "nueva");
     assert.equal(n.leerRegistro(filas, codigo).enviada, false);

@@ -1101,9 +1101,10 @@
       <div id="lectorFichaDatos" class="lector-ficha-datos"></div>
       <div class="lector-ficha-botones">
         <button id="lectorConfirmarBtn" class="btn primary" type="button"></button>
+        <button id="lectorOtraVezBtn" class="btn hidden" type="button"><span data-ic="login"></span>Marcar nuevo acceso</button>
+        <button id="lectorAnularBtn" class="btn hidden" type="button"><span data-ic="block"></span>Anular acceso anterior</button>
         <button id="lectorSeguirBtn" class="btn" type="button"></button>
       </div>
-      <button id="lectorAnularBtn" class="enlace es-peligro hidden" type="button">Se marcó por error</button>
     </div>
   </div>
 
@@ -5796,7 +5797,7 @@
       estadoLector("");
       lec("FichaDatos").replaceChildren();
       lec("FichaDetalle").textContent = "";
-      lec("ConfirmarBtn").onclick = lec("AnularBtn").onclick = null;
+      lec("ConfirmarBtn").onclick = lec("AnularBtn").onclick = lec("OtraVezBtn").onclick = null;
     }
     function cerrarLector() {
       if (!lector) return;
@@ -5927,9 +5928,11 @@
       const registro = filas && PaellasNucleo.leerRegistro(filas, p.clave);
       const vigente = registro?.vigente;
       const enviada = p.status === "Enviada" || (p.status === "HA ENTRADO" && !!registro?.enviada);
-      if (vigente) return { dentro: true, hora: vigente.hora, por: vigente.por, marca: vigente.marca, enviada };
-      // Marked by hand in the sheet (or by an older version), with nothing in the log.
-      return { dentro: p.status === "HA ENTRADO" && !filas, hora: p.scannedAt, por: "", enviada };
+      const otra = registro?.otra || "";
+      if (vigente) return { dentro: true, hora: vigente.hora, por: vigente.por, marca: vigente.marca, enviada, otra };
+      // Marked by hand in the sheet (or by an older version), with nothing else in the log.
+      const aMano = !filas || filas.every(function (f) { return f[4] === PaellasNucleo.OTRA_VEZ; });
+      return { dentro: p.status === "HA ENTRADO" && aMano, hora: p.scannedAt, por: "", marca: undefined, enviada, otra };
     }
     function enTurnoLector(este, tarea) {
       const turno = este.turno.then(tarea, tarea).catch(async function (err) {
@@ -6086,7 +6089,7 @@
         if (este.porCodigo?.get(este.persona.clave) === null) return mostrarCodigoInvalido(este, codigoRepetido);
         const ahora = buscarEnLector(este, este.persona.clave);
         if (!ahora) return mostrarCodigoInvalido(este, codigoRetirado);
-        if (este.fichaEditable !== este.canEdit || ahora.dentro !== este.persona.dentro || ahora.marca !== este.persona.marca || cambioEnPuerta(este.persona, ahora)) abrirFichaLector(ahora);
+        if (este.fichaEditable !== este.canEdit || ahora.dentro !== este.persona.dentro || ahora.marca !== este.persona.marca || ahora.otra !== este.persona.otra || cambioEnPuerta(este.persona, ahora)) abrirFichaLector(ahora);
       }
     }
     /** What is missing in the payment of their group, or nothing. */
@@ -6202,7 +6205,7 @@
       este.resuelto = true;
       playScanBeep("error");
       haptic("reject");
-      fichaLector(aviso.titulo, "mal", aviso.detalle, null, { no: "Seguir" });
+      fichaLector(aviso.titulo, "mal", aviso.detalle, null, { no: "Cerrar" });
     }
     function horaCorta(texto) { const m = /(\d{1,2}:\d{2})/.exec(texto || ""); return m ? m[1] : texto || ""; }
     // Al cambiar los datos de la ficha, soltar el botón anterior no debe aceptar la nueva acción.
@@ -6228,12 +6231,16 @@
         }).join("")
         : "";
       const config = botones || {};
-      ponerHtml(lec("FichaIcono"), trazo(config.icono || { bien: "check_circle", hecho: "check_circle-fill", mal: "cancel-fill", aviso: "warning-fill" }[tono] || "sync"));
-      const si = accionFicha("ConfirmarBtn"), no = lec("SeguirBtn"), anular = accionFicha("AnularBtn");
+      ponerHtml(lec("FichaIcono"), trazo(config.icono || { bien: "confirmation_number-fill", hecho: "check_circle-fill", mal: "cancel-fill", aviso: "warning-fill", nota: "restart_alt" }[tono] || "sync"));
+      const si = accionFicha("ConfirmarBtn"), no = lec("SeguirBtn"), anular = accionFicha("AnularBtn"), otraVez = accionFicha("OtraVezBtn");
       si.classList.toggle("hidden", !config.si);
       if (config.si) { si.textContent = config.si; si.onclick = config.alSi; si.disabled = !!config.espera; }
       no.textContent = config.no || "Cancelar";
-      no.classList.toggle("primary", !config.si);
+      // Con una entrada ya usada ningún botón destaca: ninguno es «aceptar».
+      no.classList.toggle("primary", !config.si && !config.anular);
+      no.parentElement.classList.toggle("son-tres", !!config.anular);
+      otraVez.classList.toggle("hidden", !config.otraVez);
+      otraVez.onclick = config.otraVez || null;
       no.disabled = !!config.espera;
       anular.classList.toggle("hidden", !config.anular);
       anular.onclick = config.anular || null;
@@ -6258,14 +6265,16 @@
       if (p.dentro) {
         playScanBeep("error");
         haptic("reject");
-        fichaLector("Ya ha entrado", "aviso", [p.hora ? "A las " + horaCorta(p.hora) : "", p.por].filter(Boolean).join(", "), p, { icono: "history", no: "Seguir", anular: este.canEdit ? function () { anularEntrada(p); } : null });
+        fichaLector("Ya ha entrado", "aviso", [p.hora ? "A las " + horaCorta(p.hora) : "", p.otra ? "otra vez a las " + horaCorta(p.otra) : "", p.por].filter(Boolean).join(", "), p, este.canEdit
+          ? { icono: "history", no: "Cancelar", anular: function () { anularEntrada(p); }, otraVez: function () { entrarOtraVez(p); } }
+          : { icono: "history", no: "Cerrar" });
         return;
       }
       const debe = deudaDe(p);
       const pega = debe ? debe.titulo : (p.code ? "" : "Sin entrada emitida");
       playScanBeep(debe ? "error" : "valid");
       fichaLector(pega || "Puede entrar", pega ? "aviso" : "bien", [debe && debe.corto ? debe.corto + " en total" : "", este.canEdit ? "" : "Tu cuenta solo puede consultar la lista."].filter(Boolean).join(". "), p,
-        Object.assign({ icono: debe ? "payments-fill" : "" }, este.canEdit ? { si: "Dejar entrar", alSi: function () { dejarEntrar(p); } } : { no: "Seguir" }));
+        Object.assign({ icono: debe ? "payments-fill" : "" }, este.canEdit ? { si: "Dejar entrar", alSi: function () { dejarEntrar(p); } } : { no: "Cerrar" }));
     }
     function cerrarFichaLector() {
       const origen = lector && lector.origenFicha;
@@ -6298,7 +6307,7 @@
       if (!este || este.persona || este.ocupado) return;
       const codigo = codigoLeido(texto);
       if (codigo === variosQr) return mostrarCodigoInvalido(este, variosQr);
-      if (!codigo) { playScanBeep("error"); fichaLector("No es una entrada", "mal", "Ese código es de otra cosa.", null, { no: "Seguir" }); este.persona = {}; este.resuelto = true; return; }
+      if (!codigo) { playScanBeep("error"); fichaLector("No es una entrada", "mal", "Ese código es de otra cosa.", null, { no: "Cerrar" }); este.persona = {}; este.resuelto = true; return; }
       este.persona = {};
       este.resuelto = true;
       haptic("tap");
@@ -6322,7 +6331,7 @@
       if (p) { abrirFichaLector(p); return; }
       playScanBeep("error");
       haptic("reject");
-      fichaLector("No está en la lista", "mal", "Puede ser de otra paella o de alguien que ya no va.", null, { no: "Seguir" });
+      fichaLector("No está en la lista", "mal", "Puede ser de otra paella o de alguien que ya no va.", null, { no: "Cerrar" });
     }
     function revisarAcceso(este, p) {
       const ahora = buscarEnLector(este, p.clave);
@@ -6457,13 +6466,9 @@
         if (resultado === codigoRepetido || resultado === codigoRetirado) mostrarCodigoInvalido(este, resultado);
         else if (resultado.revisar) abrirFichaLector(resultado.revisar);
         else if (resultado.ya) abrirFichaLector(Object.assign({}, resultado.ya, { dentro: true }));
-        else if (!resultado.bien) { este.resuelto = true; playScanBeep("error"); fichaLector(resultado.titulo, "mal", resultado.detalle, p, { no: "Seguir" }); }
+        else if (!resultado.bien) { este.resuelto = true; playScanBeep("error"); fichaLector(resultado.titulo, "mal", resultado.detalle, p, { no: "Cerrar" }); }
         else {
-          este.resuelto = true;
-          playScanBeep("valid");
-          haptic("tap");
-          fichaLector("Dentro", "hecho", "", p, { no: "Siguiente" });
-          este.cierre = setTimeout(function () { if (lector === este && este.resuelto) cerrarFichaLector(); }, 2200);
+          mostrarDentro(este, p, "");
           ponerEstadosPendientes(este);
         }
         pintarLector();
@@ -6477,6 +6482,41 @@
       } finally {
         este.ocupado = false;
       }
+    }
+    /** La misma entrada pasa otra vez y en la puerta lo dan por bueno: el primer acceso no se toca. */
+    async function entrarOtraVez(p) {
+      const este = lector;
+      if (!este || este.ocupado || !este.canEdit) return;
+      este.ocupado = true;
+      fichaLector("Un momento…", "", "", p, { no: "Cancelar", espera: true });
+      try {
+        const linea = await enTurnoLector(este, async function () {
+          await leerLector(este);
+          await prepararUnaVez(este);
+          const ahora = revisarAnulacion(este, p);
+          return ahora.dentro ? apuntarEnRegistro(este, ahora, PaellasNucleo.OTRA_VEZ) : null;
+        });
+        if (este !== lector) return;
+        if (!linea) return void mostrarFichaActual(este, p); // Alguien lo acaba de anular.
+        mostrarDentro(este, p, "Nuevo acceso apuntado.");
+        pintarLector();
+      } catch (err) {
+        console.warn("No se ha podido apuntar el nuevo acceso:", err);
+        if (este !== lector) return;
+        if (err.sinEdicion) return void mostrarFichaActual(este, p);
+        este.resuelto = true;
+        playScanBeep("error");
+        if (err.cambiado) pintarLector();
+        if (err.pendiente) return void fichaLector("Sin confirmar", "mal", "Comprueba si se apuntó el nuevo acceso.", p, { si: "Comprobar", alSi: function () { comprobarDeNuevo(p); }, no: "Cancelar" });
+        fichaLector("No se ha apuntado", "mal", messageFromError(err, ""), p, { no: "Cerrar" });
+      } finally { este.ocupado = false; }
+    }
+    function mostrarDentro(este, p, detalle) {
+      este.resuelto = true;
+      playScanBeep("valid");
+      haptic("tap");
+      fichaLector("Dentro", "hecho", detalle, p, { no: "Siguiente" });
+      este.cierre = setTimeout(function () { if (lector === este && este.resuelto) cerrarFichaLector(); }, 2200);
     }
     function mostrarFichaActual(este, p) {
       const ahora = buscarEnLector(este, p.clave);
@@ -6504,7 +6544,7 @@
     }
     function anulacionConfirmada(este, p) {
       este.resuelto = true;
-      fichaLector("Anulada", "hecho", p.name + " puede volver a entrar.", null, { no: "Seguir" });
+      fichaLector("Anulada", "nota", p.name + " puede volver a entrar.", null, { no: "Siguiente" });
     }
     async function anularEntrada(p) {
       const este = lector;
@@ -6529,47 +6569,49 @@
         este.resuelto = true;
         if (err.cambiado) pintarLector();
         if (err.pendiente) return fichaLector("Sin confirmar", "mal", "Comprueba si se anuló la entrada.", p, { si: "Comprobar", alSi: function () { comprobarDeNuevo(p, true); } });
-        fichaLector("No se ha anulado", "mal", messageFromError(err, ""), p, { no: "Seguir" });
+        fichaLector("No se ha anulado", "mal", messageFromError(err, ""), p, { no: "Cerrar" });
       } finally { este.ocupado = false; }
     }
     let sharedScanAudioCtx = null;
+    /** Como en una caja: un pitido agudo y seco si vale, y dos graves y ásperos si hay un problema. */
     function playScanBeep(type) {
       try {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         if (!AudioContext) return;
         if (!sharedScanAudioCtx) sharedScanAudioCtx = new AudioContext();
         const ctx = sharedScanAudioCtx;
-        if (ctx.state === "suspended") ctx.resume();
-        if (type === "valid") {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(800, ctx.currentTime);
-          gain.gain.setValueAtTime(0.1, ctx.currentTime);
-          gain.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
-          osc.start(ctx.currentTime);
-          osc.stop(ctx.currentTime + 0.15);
-        } else if (type === "error") {
-          let t = ctx.currentTime;
-          for (let i = 0; i < 3; i++) {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.type = "square";
-            osc.frequency.setValueAtTime(250, t);
-            gain.gain.setValueAtTime(0.1, t);
-            gain.gain.setTargetAtTime(0, t, 0.02);
-            osc.start(t);
-            osc.stop(t + 0.1);
-            t += 0.15;
-          }
-        }
+        const pitar = function () {
+          const ahora = ctx.currentTime + 0.01;
+          if (type === "valid") tocarPitido(ctx, ahora, 0.11, [2700], "square", 0.22, 6500);
+          // Dos notas casi iguales chocan entre sí: suena mal a propósito.
+          else [0, 0.24].forEach(function (espera) { tocarPitido(ctx, ahora + espera, 0.17, [310, 331], "sawtooth", 0.3, 3200); });
+        };
+        // Tras bloquear el móvil el audio tarda en volver: el pitido no se pierde ni sale cortado.
+        const pedido = Date.now();
+        if (ctx.state === "running") pitar(); else ctx.resume().then(function () { if (Date.now() - pedido < 1000) pitar(); }).catch(function () {});
       } catch (err) {
         console.error(err);
       }
+    }
+    /** Volumen plano con principio y final de milésimas: corta en seco, sin chasquido. */
+    function tocarPitido(ctx, desde, dura, tonos, onda, volumen, techo) {
+      const gain = ctx.createGain(), filtro = ctx.createBiquadFilter();
+      filtro.type = "lowpass";
+      filtro.frequency.value = techo;
+      filtro.connect(gain);
+      gain.connect(ctx.destination);
+      gain.gain.setValueAtTime(0, desde);
+      gain.gain.linearRampToValueAtTime(volumen, desde + 0.003);
+      gain.gain.setValueAtTime(volumen, desde + dura - 0.006);
+      gain.gain.linearRampToValueAtTime(0, desde + dura);
+      tonos.forEach(function (tono) {
+        const osc = ctx.createOscillator();
+        osc.type = onda;
+        osc.frequency.value = tono;
+        osc.connect(filtro);
+        osc.start(desde);
+        osc.stop(desde + dura);
+      });
     }
     /* What the groups sheet shows. If it fails it is tried again with the next refresh. */
     function ponerEstadosPendientes(este) {
@@ -6596,11 +6638,27 @@
     let camara = null;
     function pintarCamara(texto) {
       const viva = !!(camara && camara.stream);
+      mantenerDespierta();
       lec("Camara").classList.toggle("encendida", viva);
       const activa = !!camara || (!!camaraAlVolver && !document.hidden);
       document.getElementById("puertaView").classList.toggle("con-camara", activa);
       ponerHtml(lec("CamaraBtn"), activa ? trazo("close") + "<span>Parar</span>" : trazo("qr_code_scanner") + "<span>Escanear</span>");
       if (texto !== undefined) ponerTexto(lec("CamaraTexto"), texto);
+    }
+    // Con la cámara abierta nadie toca la pantalla: sin esto el móvil se bloquea en la puerta.
+    let despierta = null, despiertaNativa = false;
+    async function mantenerDespierta() {
+      const hace = function () { return !!(camara && camara.stream); };
+      if (NATIVE_SHARE) {
+        if (hace() !== despiertaNativa) { despiertaNativa = hace(); androidAppMessage({ type: "awake", on: despiertaNativa }); }
+        return;
+      }
+      if (!hace()) { const suelta = despierta; despierta = null; if (suelta) suelta.release().catch(function () {}); return; }
+      if (despierta && !despierta.released || !navigator.wakeLock) return;
+      try {
+        const nueva = await navigator.wakeLock.request("screen");
+        if (hace() && (!despierta || despierta.released)) despierta = nueva; else nueva.release().catch(function () {});
+      } catch (err) { console.warn("El móvil puede apagar la pantalla:", err); }
     }
     function soltarCamara(stream) { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); }
     function apagarCamara(texto) {
@@ -9326,7 +9384,7 @@
       ponerTexto(zona.querySelector("h2"), formulario.name || "Inscripción");
       ponerTexto(zona.querySelector("p"), ficha.mirada && !ficha.abierta ? (ficha.fallo ? "No se ha podido leer el formulario." : "Cerrada: se abre al copiar el enlace.") : "");
       zona.querySelector("[data-hacer='editar']").classList.toggle("hidden", !itemCanEdit(formulario));
-      zona.querySelector("[data-hacer='compartir']").classList.toggle("hidden", !navigator.share);
+      zona.querySelector("[data-hacer='compartir']").classList.toggle("hidden", !navigator.share && !NATIVE_SHARE);
       zona.formulario = formulario;
     }
     document.getElementById("ajustesInscripcion").addEventListener("click", function (event) {
@@ -9337,6 +9395,7 @@
     async function compartirInscripcion(formulario) {
       const enlace = await enlaceDeInscripcion(formulario);
       if (!enlace) return;
+      if (NATIVE_SHARE) { androidAppMessage({ type: "share", title: formulario.name || "", url: enlace }); return; }
       try { await navigator.share({ title: formulario.name, url: enlace }); }
       catch (err) { if (err.name !== "AbortError") copiarInscripcion(formulario); }
     }
@@ -11961,6 +12020,8 @@
     // 1.0.0 does not, so it keeps the page's own bar.
     const NATIVE_NAV = ANDROID_APP && /\bPaellasNav\/1\b/.test(navigator.userAgent);
     if (NATIVE_NAV) document.documentElement.classList.add("native-nav");
+    // From 1.0.3 the app also opens Android's share sheet and keeps the screen on.
+    const NATIVE_SHARE = ANDROID_APP && /\bPaellasShare\/1\b/.test(navigator.userAgent);
     // Haptics: the app uses Android's own feedback (it follows the system setting);
     // a browser only gets a short vibration on navigation taps.
     let lastHaptic = 0;
@@ -12397,7 +12458,7 @@
        {type:"nav"} message and call window.paellasNav(id) on taps. */
     const PESTANAS_FORMULARIO = { "form-main": "formViewMainBtn", "form-responses": "formViewResponsesBtn", "form-settings": "formViewSettingsBtn" };
     const ICONOS_BARRA = { groups: "group", entries: "confirmation_number", door: "qr_code_scanner", settings: "tune", "form-main": "assignment", "form-responses": "table_chart", "form-settings": "link" };
-    // The installed app only knows how to draw these.
+    // APKs up to 1.0.2 only know how to draw these; later ones draw the shapes sent with each section.
     const ICONOS_NATIVOS = { door: "table", "form-main": "form", "form-responses": "table", "form-settings": "settings" };
     document.body.dataset.homeTab = "paellas";
     function ponerInicio(lugar) {
@@ -12505,6 +12566,7 @@
           if (i.puesta) boton.setAttribute("aria-current", "page"); else boton.removeAttribute("aria-current");
         });
       }
+      function formaDe(icono) { return (trazo(icono).match(/ d="([^"]+)"/) || [])[1] || ""; }
       let ultimoAviso = "";
       function syncPlaces() {
         const lugar = lugarActual();
@@ -12519,7 +12581,7 @@
         document.body.classList.toggle("has-bottom-bar", hay);
         pintarBarra(datos);
         if (NATIVE_NAV) {
-          const aviso = JSON.stringify({ type: "nav", visible: hay && !tapada, active: datos.activa, items: datos.items.map(function (i) { return { id: i.id, label: i.label, icon: ICONOS_NATIVOS[i.id] || i.id }; }) });
+          const aviso = JSON.stringify({ type: "nav", visible: hay && !tapada, active: datos.activa, items: datos.items.map(function (i) { return { id: i.id, label: i.label, icon: ICONOS_NATIVOS[i.id] || i.id, trazo: formaDe(ICONOS_BARRA[i.id]), relleno: formaDe(ICONOS_BARRA[i.id] + "-fill") }; }) });
           if (aviso !== ultimoAviso) { ultimoAviso = aviso; androidAppMessage(JSON.parse(aviso)); }
         }
         anotarRuta();

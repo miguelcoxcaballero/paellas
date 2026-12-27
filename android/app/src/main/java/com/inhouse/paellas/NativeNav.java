@@ -5,20 +5,23 @@ import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.graphics.Outline;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewOutlineProvider;
 import android.view.animation.OvershootInterpolator;
 import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+
+import androidx.core.graphics.PathParser;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -27,69 +30,49 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The phone bottom bar drawn natively, so taps, the sliding yellow pill and haptics
- * feel like Android rather than a web page. Same design as the page's own bar
- * (index.html initPlaces, theme-mercado.css .mobile-nav), which the page hides when
- * the user agent says PaellasNav/1.
+ * The phone bottom bar drawn natively, so taps, ripples and haptics feel like
+ * Android rather than a web page. Same design as the page's own bar
+ * (theme-mercado.css .barra-abajo), which the page hides when the user agent says
+ * PaellasNav/1.
  *
- * The bar shows the tabs of the screen the page is on (Inicio: Paellas, Archivos,
- * Papelera; a sheet: Grupos, Tabla, Entradas, Historial; a form: Formulario,
- * Respuestas, Ajustes). The page sends them with
- * {type:"nav", items:[{id, label, icon}], active, visible} and the shell calls
- * window.paellasNav(id) for each tap. The pill moves on the tap itself and settles
- * on whatever the page reports next.
+ * The bar shows the sections of the screen the page is on and knows none of them
+ * by name: the page sends {type:"nav", items:[{id, label, trazo, relleno}], active,
+ * visible}, where trazo and relleno are the outlined and filled icon as SVG path
+ * data (Material, viewBox "0 -960 960 960"). A new section or icon on the web needs
+ * no new APK. Each tap calls window.paellasNav(id); the mark moves when the page
+ * reports the change, so it never points at a screen that did not open.
  */
 final class NativeNav extends FrameLayout {
+    /** Same height as the page's bar, whose room the page already reserves. */
+    static final int HEIGHT_DP = 60;
+
     interface Listener {
         void onTab(String id);
     }
 
     private final int ink;
     private final int idle;
-    private final View pill;
+    private final Paint line = new Paint();
     private final LinearLayout row;
-    private final List<String> ids = new ArrayList<>();
-    private final List<ImageView> icons = new ArrayList<>();
-    private final List<TextView> labels = new ArrayList<>();
-    private final List<ValueAnimator> tints = new ArrayList<>();
+    private final List<Tab> tabs = new ArrayList<>();
     private String itemsKey = "";
     private Listener listener;
-    private int active = -1;
+    private String active = "";
     private boolean shown = true;
-    private boolean laidOut;
-    private boolean pillMoving;
 
     NativeNav(Context context) {
         super(context);
         ink = context.getColor(R.color.nav_ink);
         idle = context.getColor(R.color.nav_idle);
-        int pad = dp(6);
-        setPadding(pad, pad, pad, pad);
-        setClipToPadding(false);
-
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(ink);
-        background.setCornerRadius(dp(32));
-        setBackground(background);
-        setElevation(dp(14));
-        setOutlineProvider(new ViewOutlineProvider() {
-            @Override
-            public void getOutline(View view, Outline outline) {
-                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), view.getHeight() / 2f);
-            }
-        });
-
-        pill = new View(context);
-        GradientDrawable pillShape = new GradientDrawable();
-        pillShape.setColor(context.getColor(R.color.app_band));
-        pillShape.setCornerRadius(dp(26));
-        pill.setBackground(pillShape);
-        pill.setAlpha(0f);
-        addView(pill, new LayoutParams(0, LayoutParams.MATCH_PARENT));
-
+        line.setColor(context.getColor(R.color.nav_line));
+        setBackgroundColor(context.getColor(R.color.nav_background));
+        // Empty parts of the bar must not reach the page behind it.
+        setClickable(true);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        row.setPadding(dp(4), 0, dp(4), 0);
+        addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, dp(HEIGHT_DP), Gravity.TOP));
     }
 
     void setListener(Listener listener) {
@@ -97,181 +80,33 @@ final class NativeNav extends FrameLayout {
     }
 
     int tabCount() {
-        return ids.size();
+        return tabs.size();
     }
 
     /** Rebuilds the tabs when the page's list changes (another screen). */
     void setItems(JSONArray items) {
-        StringBuilder key = new StringBuilder();
-        for (int i = 0; items != null && i < items.length(); i++) {
-            JSONObject item = items.optJSONObject(i);
-            if (item != null) key.append(item.optString("id")).append('|').append(item.optString("label")).append(',');
-        }
-        if (key.toString().equals(itemsKey)) return;
-        itemsKey = key.toString();
-        for (ValueAnimator tint : tints) if (tint != null) tint.cancel();
+        String key = items == null ? "" : items.toString();
+        if (key.equals(itemsKey)) return;
+        itemsKey = key;
+        for (Tab tab : tabs) if (tab.tint != null) tab.tint.cancel();
         row.removeAllViews();
-        ids.clear();
-        icons.clear();
-        labels.clear();
-        tints.clear();
-        active = -1;
-        pill.animate().cancel();
-        pill.setAlpha(0f);
+        tabs.clear();
+        active = "";
         for (int i = 0; items != null && i < items.length(); i++) {
             JSONObject item = items.optJSONObject(i);
             if (item == null) continue;
-            row.addView(makeTab(item.optString("id"), item.optString("label"), item.optString("icon")),
-                    new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
-        }
-        requestLayout();
-    }
-
-    private static int iconFor(String name) {
-        switch (name) {
-            case "paellas":
-                return R.drawable.nav_paellas;
-            case "files":
-                return R.drawable.nav_drive;
-            case "trash":
-                return R.drawable.nav_trash;
-            case "groups":
-                return R.drawable.nav_groups;
-            case "table":
-                return R.drawable.nav_table;
-            case "entries":
-                return R.drawable.nav_entries;
-            case "history":
-                return R.drawable.nav_history;
-            case "form":
-                return R.drawable.nav_form;
-            case "settings":
-                return R.drawable.nav_settings;
-            default:
-                return R.drawable.nav_home;
+            Tab tab = new Tab(getContext(), item);
+            tabs.add(tab);
+            row.addView(tab, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
         }
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    private View makeTab(String id, String text, String iconName) {
-        Context context = getContext();
-        LinearLayout tab = new LinearLayout(context);
-        tab.setOrientation(LinearLayout.VERTICAL);
-        tab.setGravity(Gravity.CENTER);
-        tab.setFocusable(true);
-        tab.setClickable(true);
-        tab.setContentDescription(text);
-
-        ImageView icon = new ImageView(context);
-        icon.setImageResource(iconFor(iconName));
-        tab.addView(icon, new LinearLayout.LayoutParams(dp(22), dp(22)));
-
-        TextView label = new TextView(context);
-        label.setText(text);
-        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        label.setIncludeFontPadding(false);
-        label.setSingleLine(true);
-        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
-                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-        labelParams.topMargin = dp(3);
-        tab.addView(label, labelParams);
-        applyTint(icon, label, idle);
-
-        ids.add(id);
-        icons.add(icon);
-        labels.add(label);
-        tints.add(null);
-        // Pressed tabs sink a little and spring back, like a physical key.
-        tab.setOnTouchListener((view, event) -> {
-            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                view.animate().scaleX(.9f).scaleY(.9f).setDuration(70).setInterpolator(EASE).start();
-            } else if (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-                view.animate().scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(new OvershootInterpolator(3f)).start();
-            }
-            return false;
-        });
-        tab.setOnClickListener(view -> {
-            Haptics.tap(view, "tap");
-            select(id, true);
-            if (listener != null) listener.onTab(id);
-        });
-        return tab;
-    }
-
-    /** Moves the pill to tab {@code id}; an unknown id leaves no tab marked. */
-    void select(String id, boolean animate) {
-        int index = ids.indexOf(id);
-        if (index == active) return;
-        paint(index, animate && laidOut && active >= 0);
-    }
-
-    private void paint(int index, boolean animate) {
-        int previous = active;
-        active = index;
-        for (int i = 0; i < ids.size(); i++) {
-            int target = i == index ? ink : idle;
-            if (tints.get(i) != null) tints.get(i).cancel();
-            ImageView icon = icons.get(i);
-            TextView label = labels.get(i);
-            float scale = i == index ? 1.06f : 1f;
-            if (!animate || (i != index && i != previous)) {
-                applyTint(icon, label, target);
-                icon.setScaleX(scale);
-                icon.setScaleY(scale);
-                continue;
-            }
-            ValueAnimator tint = ValueAnimator.ofObject(new ArgbEvaluator(), label.getCurrentTextColor(), target);
-            tint.setDuration(180);
-            tint.addUpdateListener(a -> applyTint(icon, label, (int) a.getAnimatedValue()));
-            tint.start();
-            tints.set(i, tint);
-            icon.animate().scaleX(scale).scaleY(scale).setDuration(260).setInterpolator(new OvershootInterpolator(2.5f)).start();
-        }
-        if (index < 0) {
-            pill.animate().alpha(0f).setDuration(120).start();
-            return;
-        }
-        if (!laidOut) return;
-        float x = slot(index);
-        if (animate) {
-            pillMoving = true;
-            pill.animate().translationX(x).alpha(1f).setDuration(280).setInterpolator(new OvershootInterpolator(1.1f))
-                    .withEndAction(() -> pillMoving = false).start();
-        } else {
-            pill.animate().cancel();
-            pillMoving = false;
-            pill.setTranslationX(x);
-            pill.setAlpha(1f);
-        }
-    }
-
-    private static void applyTint(ImageView icon, TextView label, int color) {
-        icon.setImageTintList(ColorStateList.valueOf(color));
-        label.setTextColor(color);
-    }
-
-    private float slot(int index) {
-        int count = Math.max(1, ids.size());
-        return index * (float) (getWidth() - getPaddingLeft() - getPaddingRight()) / count;
-    }
-
-    @Override
-    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        // The pill is exactly one tab wide.
-        int width = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
-        pill.getLayoutParams().width = Math.max(0, width / Math.max(1, ids.size()));
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-    }
-
-    @Override
-    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-        super.onLayout(changed, left, top, right, bottom);
-        laidOut = true;
-        if (!pillMoving && active >= 0) {
-            pill.setTranslationX(slot(active));
-            pill.setAlpha(1f);
-        }
+    /** Marks tab {@code id}; an unknown id leaves no tab marked. */
+    void select(String id) {
+        if (id.equals(active)) return;
+        boolean animate = !active.isEmpty() && shown && isLaidOut();
+        active = id;
+        for (Tab tab : tabs) tab.mark(tab.id.equals(id), animate);
     }
 
     /** Slides the bar out of the way (dialogs, an open group, the keyboard) and back. */
@@ -281,14 +116,137 @@ final class NativeNav extends FrameLayout {
         animate().cancel();
         if (show) {
             setVisibility(VISIBLE);
-            animate().translationY(0).alpha(1f).setDuration(220).setInterpolator(EASE).withEndAction(null).start();
+            animate().translationY(0).setDuration(220).setInterpolator(EASE).withEndAction(null).start();
         } else {
-            float away = getHeight() + dp(28);
-            animate().translationY(away).alpha(0f).setDuration(160).setInterpolator(EASE)
+            animate().translationY(Math.max(getHeight(), dp(HEIGHT_DP))).setDuration(160).setInterpolator(EASE)
                     .withEndAction(() -> { if (!shown) setVisibility(INVISIBLE); }).start();
         }
     }
 
+    @Override
+    protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        canvas.drawRect(0, 0, getWidth(), Math.max(1, dp(1)), line);
+    }
+
+    /** One section: its icon over its name. */
+    @SuppressLint({"ClickableViewAccessibility", "ViewConstructor"})
+    private final class Tab extends LinearLayout {
+        final String id;
+        final IconView icon;
+        final TextView label;
+        ValueAnimator tint;
+
+        Tab(Context context, JSONObject item) {
+            super(context);
+            id = item.optString("id");
+            setOrientation(VERTICAL);
+            setGravity(Gravity.CENTER);
+            setFocusable(true);
+            setContentDescription(item.optString("label"));
+            RippleDrawable ripple = new RippleDrawable(ColorStateList.valueOf(getContext().getColor(R.color.nav_ripple)), null, null);
+            ripple.setRadius(dp(36));
+            setBackground(ripple);
+
+            icon = new IconView(context, item.optString("trazo"), item.optString("relleno"));
+            addView(icon, new LayoutParams(dp(24), dp(24)));
+
+            label = new TextView(context);
+            label.setText(item.optString("label"));
+            // Larger system text is followed as far as the bar has room for it.
+            float scale = Math.min(getResources().getConfiguration().fontScale, 1.3f);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f * scale);
+            label.setIncludeFontPadding(false);
+            label.setSingleLine(true);
+            label.setEllipsize(TextUtils.TruncateAt.END);
+            label.setGravity(Gravity.CENTER);
+            LayoutParams params = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+            params.topMargin = dp(3);
+            addView(label, params);
+            mark(false, false);
+
+            // Pressed tabs sink a little and spring back, like a physical key.
+            setOnTouchListener((view, event) -> {
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    icon.animate().scaleX(.88f).scaleY(.88f).setDuration(70).setInterpolator(EASE).start();
+                } else if (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                    icon.animate().scaleX(1f).scaleY(1f).setDuration(240).setInterpolator(new OvershootInterpolator(3f)).start();
+                }
+                return false;
+            });
+            setOnClickListener(view -> {
+                Haptics.tap(view, "tap");
+                if (listener != null) listener.onTab(id);
+            });
+        }
+
+        void mark(boolean on, boolean animate) {
+            setSelected(on);
+            icon.setFilled(on);
+            label.setTypeface(on ? BOLD : MEDIUM);
+            int target = on ? ink : idle;
+            if (tint != null) tint.cancel();
+            if (!animate) {
+                paint(target);
+                return;
+            }
+            tint = ValueAnimator.ofObject(new ArgbEvaluator(), label.getCurrentTextColor(), target);
+            tint.setDuration(150);
+            tint.addUpdateListener(a -> paint((int) a.getAnimatedValue()));
+            tint.start();
+        }
+
+        private void paint(int color) {
+            icon.setColor(color);
+            label.setTextColor(color);
+        }
+    }
+
+    /** A Material icon from its path data; nothing is drawn if it cannot be read. */
+    @SuppressLint("ViewConstructor")
+    private static final class IconView extends View {
+        private static final float BOX = 960f;
+        private final Path outline;
+        private final Path solid;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private boolean filled;
+
+        IconView(Context context, String outline, String solid) {
+            super(context);
+            this.outline = parse(outline);
+            this.solid = parse(solid);
+        }
+
+        private static Path parse(String data) {
+            try {
+                Path path = PathParser.createPathFromPathData(data);
+                return path == null ? new Path() : path;
+            } catch (RuntimeException error) {
+                return new Path();
+            }
+        }
+
+        void setFilled(boolean filled) {
+            this.filled = filled;
+            invalidate();
+        }
+
+        void setColor(int color) {
+            paint.setColor(color);
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float scale = getWidth() / BOX;
+            canvas.scale(scale, scale);
+            canvas.translate(0, BOX);
+            canvas.drawPath(filled && !solid.isEmpty() ? solid : outline, paint);
+        }
+    }
+
+    private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface BOLD = Typeface.create("sans-serif", Typeface.BOLD);
     static final PathInterpolator EASE = new PathInterpolator(.2f, .9f, .3f, 1f);
 
     private int dp(int value) {

@@ -14,6 +14,7 @@ import android.os.SystemClock;
 import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -70,6 +71,8 @@ import java.util.Collections;
  * native views over the page, with Android haptics (Haptics). The page sends the
  * tabs of the screen it is on ({type:"nav"}), opens the account ({type:"profile"}),
  * asks for haptics ({type:"haptic"}) and handles each tap in window.paellasNav(id).
+ * It can also open the share sheet ({type:"share"}) and keep the screen on while the
+ * ticket reader is scanning ({type:"awake"}).
  *
  * APK updates come from the shared Inhouse services updater (UPDATER.md):
  * NativeUpdates runs its hidden checker with the bundled assets and opens
@@ -86,6 +89,7 @@ public class MainActivity extends ComponentActivity {
 
     private WebView webView;
     private FrameLayout root;
+    private View statusBand;
     private boolean pageReady;
     private boolean offlineRetry;
     private long createdAt;
@@ -98,9 +102,9 @@ public class MainActivity extends ComponentActivity {
     private boolean cameraPromptOpen;
     private NativeNav nav;
     private ProfileSheet profile;
-    private String pageTab = "home";
     private boolean pageWantsNav;
     private boolean keyboardOpen;
+    private boolean phoneWidth;
 
     private final ActivityResultLauncher<String> cameraPermission = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(), granted -> {
@@ -145,21 +149,40 @@ public class MainActivity extends ComponentActivity {
 
         root = new FrameLayout(this);
         // The status bar sits on the page's yellow band; the rest is the cream page.
-        root.setBackgroundColor(ContextCompat.getColor(this, R.color.app_band));
+        root.setBackgroundColor(background);
+        statusBand = new View(this);
+        statusBand.setBackgroundColor(ContextCompat.getColor(this, R.color.app_band));
+        root.addView(statusBand, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 0, Gravity.TOP));
         webView = new WebView(this);
         webView.setBackgroundColor(background);
         root.addView(webView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         addProfileSheet();
-        // Phones get the native bottom bar; wider screens use the page's folder tabs.
-        if (getResources().getConfiguration().screenWidthDp <= 760) addNativeNavigation();
+        addNativeNavigation();
         setContentView(root);
+        // Up to 760 px the page leaves the bottom bar to the shell; wider, it shows its own
+        // tabs. Measured on the page itself, because rotating does not restart the activity.
+        webView.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            boolean narrow = right - left <= 760 * getResources().getDisplayMetrics().density;
+            if (narrow == phoneWidth) return;
+            phoneWidth = narrow;
+            view.post(this::syncNav);
+        });
 
         // Edge to edge: the page is laid out between the system bars and above the keyboard.
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             Insets system = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-            view.setPadding(system.left, system.top, system.right, Math.max(system.bottom, ime.bottom));
+            place(webView, system.left, system.top, system.right, Math.max(system.bottom, ime.bottom));
+            ViewGroup.LayoutParams band = statusBand.getLayoutParams();
+            band.height = system.top;
+            statusBand.setLayoutParams(band);
+            // The bar and the sheet reach the edges and keep their content clear of the system bars.
+            ViewGroup.LayoutParams bar = nav.getLayoutParams();
+            bar.height = Math.round(NativeNav.HEIGHT_DP * getResources().getDisplayMetrics().density) + system.bottom;
+            nav.setLayoutParams(bar);
+            nav.setPadding(system.left, 0, system.right, system.bottom);
+            profile.setInsets(system.left, system.right, system.bottom);
             // The bar steps aside while typing, like any Android app's.
             keyboardOpen = insets.isVisible(WindowInsetsCompat.Type.ime());
             syncNav();
@@ -209,8 +232,9 @@ public class MainActivity extends ComponentActivity {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
         // Identify the shell without hiding that this is a WebView.
-        // PaellasNav/1 tells the page this shell draws the bottom bar natively.
-        settings.setUserAgentString(settings.getUserAgentString() + " PaellasApp/" + BuildConfig.VERSION_NAME + " PaellasNav/1");
+        // PaellasNav/1 tells the page this shell draws the bottom bar natively;
+        // PaellasShare/1, that it understands "share" and "awake".
+        settings.setUserAgentString(settings.getUserAgentString() + " PaellasApp/" + BuildConfig.VERSION_NAME + " PaellasNav/1 PaellasShare/1");
         // Keeps scrolling and the page's own animations smooth.
         settings.setOffscreenPreRaster(true);
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
@@ -260,13 +284,17 @@ public class MainActivity extends ComponentActivity {
                 case "nav":
                     // The tabs of the screen the page is on, which one is active and
                     // whether the bar should show (not over dialogs or an open group).
-                    pageTab = message.optString("active");
                     pageWantsNav = message.optBoolean("visible");
-                    if (nav != null) {
-                        nav.setItems(message.optJSONArray("items"));
-                        nav.select(pageTab, true);
-                    }
+                    nav.setItems(message.optJSONArray("items"));
+                    nav.select(message.optString("active"));
                     syncNav();
+                    break;
+                case "share":
+                    share(message.optString("title"), message.optString("url"));
+                    break;
+                case "awake":
+                    // While the ticket reader has the camera open nobody touches the screen.
+                    webView.setKeepScreenOn(message.optBoolean("on"));
                     break;
                 case "profile":
                     // The account avatar: Actualizar, Salir and the updater's settings.
@@ -317,15 +345,11 @@ public class MainActivity extends ComponentActivity {
     private void addNativeNavigation() {
         nav = new NativeNav(this);
         float density = getResources().getDisplayMetrics().density;
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, Math.round(64 * density), Gravity.BOTTOM);
-        params.leftMargin = params.rightMargin = Math.round(14 * density);
-        params.bottomMargin = Math.round(12 * density);
         // Under the profile sheet's scrim, like the page's own bar.
-        root.addView(nav, root.indexOfChild(profile), params);
+        root.addView(nav, root.indexOfChild(profile), new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, Math.round(NativeNav.HEIGHT_DP * density), Gravity.BOTTOM));
         // Hidden until the page says the user is signed in.
         nav.setVisibility(View.INVISIBLE);
-        nav.setAlpha(0f);
         nav.setTranslationY(120 * density);
         nav.setShown(false);
         nav.setListener(this::runPageNav);
@@ -336,9 +360,22 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void syncNav() {
-        if (nav == null) return;
         // The bar steps aside for the keyboard and for the account sheet.
-        nav.setShown(pageWantsNav && nav.tabCount() > 1 && !keyboardOpen && !profile.isOpen());
+        nav.setShown(phoneWidth && pageWantsNav && nav.tabCount() > 1 && !keyboardOpen && !profile.isOpen());
+    }
+
+    private static void place(View view, int left, int top, int right, int bottom) {
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) view.getLayoutParams();
+        params.setMargins(left, top, right, bottom);
+        view.setLayoutParams(params);
+    }
+
+    /** Android's share sheet: a WebView has no navigator.share. */
+    private void share(String title, String url) {
+        if (!url.startsWith("https://")) return;
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, url);
+        startActivity(Intent.createChooser(send, null));
     }
 
     // --- Google sign-in -------------------------------------------------------
@@ -482,6 +519,7 @@ public class MainActivity extends ComponentActivity {
             // A new page reports its own state once it has signed in.
             pageWantsNav = false;
             syncNav();
+            view.setKeepScreenOn(false);
         }
 
         @Override
