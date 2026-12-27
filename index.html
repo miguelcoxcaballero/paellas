@@ -6239,6 +6239,7 @@
         }).join("")
         : "";
       const config = botones || {};
+      if (config.espera) turnoPitido += 1;
       ponerHtml(lec("FichaIcono"), trazo(config.icono || { bien: "confirmation_number-fill", hecho: "check_circle-fill", mal: "cancel-fill", aviso: "warning-fill", nota: "restart_alt" }[tono] || "sync"));
       const si = accionFicha("ConfirmarBtn"), no = lec("SeguirBtn"), anular = accionFicha("AnularBtn"), otraVez = accionFicha("OtraVezBtn");
       si.classList.toggle("hidden", !config.si);
@@ -6285,6 +6286,7 @@
         Object.assign({ icono: debe ? "payments-fill" : "" }, este.canEdit ? { si: "Dejar entrar", alSi: function () { dejarEntrar(p); } } : { no: "Cerrar" }));
     }
     function cerrarFichaLector() {
+      turnoPitido += 1;
       const origen = lector && lector.origenFicha;
       if (lector) { lector.persona = null; lector.origenFicha = null; lector.resuelto = false; clearTimeout(lector.cierre); }
       lec("Ficha").classList.add("hidden");
@@ -6592,7 +6594,7 @@
         fichaLector("No se ha anulado", "mal", messageFromError(err, ""), p, { no: "Cerrar" });
       } finally { este.ocupado = false; }
     }
-    let sharedScanAudioCtx = null;
+    let sharedScanAudioCtx = null, turnoPitido = 0;
     /** Tres sonidos que no se confunden: el pitido seco de una caja si la entrada vale, dos
         más graves con el mismo timbre si hay un problema, y las dos notas que suben de un
         torno al abrirse («pasa») cuando se le deja entrar. */
@@ -6610,9 +6612,12 @@
             tocarNota(ctx, ahora + 0.12, 0.5, 1568, 0.4);
           } else [0, 0.19].forEach(function (espera) { tocarPitido(ctx, ahora + espera, 0.12, [980], "square", 0.26, 6500); });
         };
-        // Tras bloquear el móvil el audio tarda en volver: el pitido no se pierde ni sale cortado.
-        const pedido = Date.now();
-        if (ctx.state === "running") pitar(); else ctx.resume().then(function () { if (Date.now() - pedido < 1000) pitar(); }).catch(function () {});
+        // Al despertar el móvil puede haber cambiado la ficha mientras vuelve el audio.
+        const turno = ++turnoPitido, pedido = Date.now();
+        if (ctx.state === "running") pitar();
+        else ctx.resume().then(function () {
+          if (turno === turnoPitido && Date.now() - pedido < 1000) pitar();
+        }).catch(function () {});
       } catch (err) {
         console.error(err);
       }

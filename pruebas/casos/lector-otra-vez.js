@@ -145,7 +145,14 @@ module.exports = prueba => {
         o.start = t => { oidas.push({ hz: o.frequency.value, t: Math.round(t * 1000) }); return empezar.call(o, t); };
         return o;
       };
-      const tocar = async tipo => { oidas.length = 0; playScanBeep(tipo); await new Promise(r => setTimeout(r, 400)); return oidas.slice(); };
+      const tocar = async tipo => {
+        oidas.length = 0;
+        playScanBeep(tipo);
+        // El navegador puede tardar en arrancar el audio. Las notas se programan juntas.
+        const fin = performance.now() + 1200;
+        while (!oidas.length && performance.now() < fin) await new Promise(r => setTimeout(r, 20));
+        return oidas.slice();
+      };
       try { return { bien: await tocar("valid"), mal: await tocar("error"), pasa: await tocar("pasa") }; }
       finally { AudioContext.prototype.createOscillator = crear; }
     });
@@ -168,6 +175,47 @@ module.exports = prueba => {
       return tipos;
     });
     assert.deepEqual(usados, ["valid", "pasa"]);
+    limpio(p);
+  });
+
+  prueba("el pitido pendiente al despertar el móvil corresponde a la ficha visible", async e => {
+    const p = await puerta(e, "ana", crearDelegacion());
+    const notas = await p.evaluate(async () => {
+      // Retener la reanudación del audio, como cuando el móvil está bloqueado.
+      const audio = new OfflineAudioContext(1, 44100, 44100);
+      const anterior = sharedScanAudioCtx, crear = audio.createOscillator.bind(audio);
+      const esperas = [], oidas = [];
+      audio.resume = () => new Promise(ok => esperas.push(ok));
+      audio.createOscillator = () => {
+        const o = crear(), empezar = o.start.bind(o);
+        o.start = t => { oidas.push(o.frequency.value); empezar(t); };
+        return o;
+      };
+      sharedScanAudioCtx = audio;
+      try {
+        const persona = lector.gente[0];
+        const probar = async accion => {
+          abrirFichaLector(persona);
+          accion();
+          esperas.splice(0).forEach(ok => ok());
+          await Promise.resolve();
+          cerrarFichaLector();
+          return oidas.splice(0);
+        };
+        return {
+          actual: await probar(() => {}),
+          cerrada: await probar(cerrarFichaLector),
+          otra: await probar(() => abrirFichaLector({ ...persona, pago: { status: "Pendiente de pago" } })),
+          espera: await probar(() => fichaLector("Comprobando…", "", "", persona, { espera: true })),
+          salida: await probar(cerrarLector)
+        };
+      } finally { sharedScanAudioCtx = anterior; }
+    });
+    assert.ok(notas.actual.length && notas.actual.every(hz => hz > 2000));
+    assert.deepEqual(notas.cerrada, []);
+    assert.ok(notas.otra.length && notas.otra.every(hz => hz < 1200));
+    assert.deepEqual(notas.espera, []);
+    assert.deepEqual(notas.salida, []);
     limpio(p);
   });
 };
