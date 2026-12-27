@@ -5135,7 +5135,7 @@
       const sinCorreo = gente.filter(function (p) { return !looksLikeEmailValue(p.email); });
       const lista = document.getElementById("envioLista");
       const fragmento = document.createDocumentFragment(), modelo = document.createElement("li");
-      modelo.innerHTML = "<label><input type='checkbox'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span></span><span class='envio-estado' aria-live='polite'></span></label>";
+      modelo.innerHTML = "<label><input type='checkbox'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span><span class='envio-estado' aria-live='polite'></span></span></label>";
       gente.forEach(function (p) {
         const puede = looksLikeEmailValue(p.email);
         const ya = p.status === "Enviada" || p.status === "HA ENTRADO";

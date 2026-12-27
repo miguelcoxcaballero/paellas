@@ -525,9 +525,11 @@ html.restoring-session #loginView {
 .envio-cabecera h2 { outline: none; }
 .envio .personas { flex: 0 1 auto; min-height: 62px; max-height: min(45dvh, 400px); overflow-y: auto; overscroll-behavior: contain; border-block: 1px solid var(--m-line); }
 .envio .personas li + li { border-top: 1px solid var(--m-line); }
-.envio .personas label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; min-height: 56px; padding: 8px 2px; cursor: pointer; }
-.envio .personas input { grid-row: 1 / span 2; width: 19px; height: 19px; margin: 0; accent-color: var(--m-ink); scroll-margin: 12px; }
-.envio .envio-estado { grid-column: 2; font-size: 13px; font-weight: 600; }
+.envio .personas label { display: flex; align-items: center; column-gap: 12px; min-height: 56px; padding: 8px 2px; cursor: pointer; }
+.envio .personas input { flex-shrink: 0; width: 19px; height: 19px; margin: 0; accent-color: var(--m-ink); scroll-margin: 12px; }
+.envio .persona-quien, .envio .persona-nombre, .envio .persona-detalle { display: block; }
+.envio .persona-detalle { margin-top: 3px; }
+.envio .envio-estado { display: block; font-size: 13px; font-weight: 600; }
 .envio .envio-estado:empty { display: none; }
 .envio .envio-estado[data-tone=good] { color: var(--m-good); }
 .envio .envio-estado[data-tone=error] { color: var(--m-bad); }
