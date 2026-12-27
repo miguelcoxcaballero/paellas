@@ -45,6 +45,24 @@ module.exports = prueba => {
     limpio(p);
   });
 
+  prueba("al salir de Puerta no se conserva la búsqueda sin resultados ni el aviso anterior", async e => {
+    const { p, b, filas, buscar, registro } = await preparar(e);
+    const consulta = b.dni + "9";
+    await buscar.fill(consulta);
+    assert.equal(await filas.count(), 0);
+    assert.ok((await p.textContent("#lectorNada")).includes(consulta));
+    await p.evaluate(() => estadoLector("No se ha podido abrir esa foto.", "error"));
+    await irA(p, "groups");
+    assert.equal(await buscar.inputValue(), "");
+    assert.equal(await p.textContent("#lectorNada"), "");
+    assert.equal(await p.textContent("#lectorEstado"), "");
+    await irA(p, "door");
+    await filas.first().waitFor();
+    assert.equal(await p.textContent("#lectorNada"), "");
+    assert.equal(registro().length, 0);
+    limpio(p);
+  });
+
   prueba("el botón de marcar por teclado deja seguir en la lista sin abrir una ficha", async e => {
     const { p, filas, ficha, registro } = await preparar(e, 1280);
     const boton = filas.first().locator(".cobro");

@@ -5688,6 +5688,8 @@
       quitarAviso("puerta");
       lec("Lista").replaceChildren();
       lec("Buscar").value = "";
+      lec("Nada").textContent = "";
+      estadoLector("");
       lec("FichaDatos").replaceChildren();
       lec("FichaDetalle").textContent = "";
       lec("ConfirmarBtn").onclick = lec("AnularBtn").onclick = null;
