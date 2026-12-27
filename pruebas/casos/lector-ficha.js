@@ -80,7 +80,8 @@ module.exports = prueba => {
     await p.click("#lectorSeguirBtn");
     await escanear(b);
     assert.equal(await p.textContent("#lectorFichaTitulo"), "Ya ha entrado");
-    for (const [w, h] of [[568, 320], [667, 375], [844, 390], [320, 568], [1280, 800]]) await visible(p, w, h, true);
+    for (const [w, h] of [[320, 320], [390, 396], [460, 521], [568, 320], [600, 525], [667, 375],
+      [844, 390], [320, 568], [1024, 522], [1280, 800]]) await visible(p, w, h, true);
     limpio(p);
   });
 
