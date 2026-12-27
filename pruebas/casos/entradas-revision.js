@@ -130,4 +130,38 @@ module.exports = prueba => {
     assert.equal(consultas.length, tipo === "personal" ? 2 : 5);
     limpio(t.p);
   });
+
+  // Drive puede tardar un instante en dejar de listar el permiso que se acaba de retirar.
+  const conRetraso = (t, ms) => {
+    const deAntes = t.pdf.permisosPropios.find(x => x.email === t.email), permisosDe = t.d.google.permisosDe.bind(t.d.google);
+    const visto = { veces: 0 };
+    t.d.google.permisosDe = f => {
+      const lista = permisosDe(f);
+      if (f !== t.pdf || lista.some(x => x.id === deAntes.id)) return lista;
+      visto.desde ??= Date.now();
+      if (Date.now() - visto.desde > ms) return lista;
+      visto.veces++;
+      return lista.concat(deAntes);
+    };
+    return visto;
+  };
+  for (const tipo of ["personal", "compartida"]) {
+    prueba("si Drive tarda en reflejar el permiso retirado, el reenvío espera y continúa (unidad " + tipo + ")", async e => {
+      const t = await preparar(e, tipo), visto = conRetraso(t, 800);
+      assert.match(await t.enviar(), /1 entrada enviada/);
+      assert.ok(visto.veces > 0);
+      assert.equal(t.d.google.avisos.length, 2);
+      assert.equal(t.pdf.permisosPropios.filter(x => x.email === t.email).length, 1);
+      limpio(t.p);
+    });
+
+    prueba("si Drive no confirma la retirada del permiso, la persona recupera su acceso y se puede reintentar (unidad " + tipo + ")", async e => {
+      const t = await preparar(e, tipo);
+      conRetraso(t, 1e6);
+      assert.match(await t.enviar(), /no ha salido/);
+      assert.equal(t.d.google.avisos.length, 1);
+      assert.equal(t.pdf.permisosPropios.filter(x => x.email === t.email).length, 1, "Se ha quedado sin acceso");
+      assert.equal(await t.p.locator("#envioLista li input").first().isDisabled(), false);
+    });
+  }
 };

@@ -4509,14 +4509,16 @@
       throw errorGoogle("Otro dispositivo está preparando esta entrada.", { otroEnvio: true });
     }
     // En un reenvío puede seguir llegando el mismo id aunque ya no sea el mismo PDF.
-    async function comprobarPdfExistente(archivo, carpeta, codigo, esperados, unidad) {
+    async function comprobarPdfExistente(archivo, carpeta, codigo, esperados, { unidad, retirado, restaurar, esperas = [300, 700, 1200] } = {}) {
       const ruta = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(archivo.id);
       // Mi unidad incluye los permisos en la misma respuesta. En una unidad compartida se piden aparte.
       const [f, lista] = await Promise.all([
         fetchJson(ruta + "?supportsAllDrives=true&fields=id,headRevisionId,mimeType,parents,trashed,appProperties,capabilities(canEdit,canShare),permissions(id,type,role,emailAddress,deleted)"),
         unidad && permisosEntrada(archivo.id)
       ]);
-      const permisos = lista || (f.permissions?.length ? f.permissions.filter(p => !p.deleted) : await permisosEntrada(archivo.id));
+      const todos = lista || (f.permissions?.length ? f.permissions.filter(p => !p.deleted) : await permisosEntrada(archivo.id));
+      // Drive puede seguir mostrando un momento el permiso que se acaba de retirar. No es un cambio ajeno.
+      const permisos = retirado ? todos.filter(p => p.id !== retirado.id) : todos;
       const anteriores = new Map(esperados.map(p => [p.id, p]));
       const mismoAcceso = permisos.length === anteriores.size && permisos.every(p => {
         const a = anteriores.get(p.id);
@@ -4527,6 +4529,10 @@
           !f.capabilities?.canEdit || !f.capabilities?.canShare || !mismoAcceso) {
         throw errorGoogle("El PDF o su acceso han cambiado. Revisa la entrada en Drive.", { revisarEntrada: true, cambioPdf: true });
       }
+      if (permisos.length === todos.length || restaurar) return;
+      if (!esperas.length) throw errorGoogle("Drive no confirma el cambio de acceso. Vuelve a intentarlo.", {});
+      await esperar(esperas[0]);
+      return comprobarPdfExistente(archivo, carpeta, codigo, esperados, { unidad, retirado, esperas: esperas.slice(1) });
     }
     /** Shares one ticket with its owner; Google sends the e-mail with the link. */
     async function enviarEntrada(persona, design, carpeta, evento, texto, comprobar) {
@@ -4540,9 +4546,9 @@
       // Drive puede haber enviado el aviso antes de que el otro dispositivo anote el estado.
       if (suyo && !tieneEntrada(persona)) return { yaEnviada: true };
       const sinLector = previo.permisos?.filter(p => p.id !== (suyo || previo.anterior)?.id);
-      const comprobarAmbos = async (pdf, permisos, restaurar = false) => {
+      const comprobarAmbos = async (pdf, permisos, { retirado, restaurar = false } = {}) => {
         const [vigente] = await Promise.all([
-          comprobar(persona, { restaurar }), comprobarPdfExistente(pdf, carpeta, persona.code, permisos, previa.driveId)
+          comprobar(persona, { restaurar }), comprobarPdfExistente(pdf, carpeta, persona.code, permisos, { unidad: previa.driveId, retirado, restaurar })
         ]);
         vigente();
       };
@@ -4551,7 +4557,7 @@
       // Si se corrigió el correo, comprobar que el permiso anterior ya no está antes de subir nada.
       if (previo.anterior) {
         await authFetch(rutaPermisosEntrada(previa.id) + "/" + encodeURIComponent(previo.anterior.id) + "?supportsAllDrives=true", { method: "DELETE" });
-        await comprobarAmbos(previa, sinLector);
+        await comprobarAmbos(previa, sinLector, { retirado: previo.anterior });
       }
       const limite = "-----paellas" + PaellasNucleo.codigoNuevo().slice(4);
       const ficha = previa ? { name: nombre } : { name: nombre, parents: [carpeta], mimeType: "application/pdf", appProperties: { paellasEntrada: persona.code } };
@@ -4561,7 +4567,7 @@
         body: new Blob(["--" + limite + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(ficha) + "\r\n--" + limite + "\r\nContent-Type: application/pdf\r\n\r\n", blob, "\r\n--" + limite + "--"])
       });
       if (!archivo.id || (previa && previa.id !== archivo.id)) throw errorGoogle("No se ha podido confirmar el PDF de la entrada.", {});
-      if (previa) await comprobarAmbos(archivo, suyo ? previo.permisos : sinLector);
+      if (previa) await comprobarAmbos(archivo, suyo ? previo.permisos : sinLector, { retirado: previo.anterior });
       else {
         await comprobarPdfNuevo(archivo, carpeta, persona.code, email);
         await comprobar(persona);
@@ -4569,7 +4575,7 @@
       const permisos = rutaPermisosEntrada(archivo.id);
       const compartir = async conCorreo => {
         // Un reenvío retira antes el permiso. No restaurarlo a una dirección que ya no corresponde.
-        if (suyo) await comprobarAmbos(archivo, sinLector, !conCorreo);
+        if (suyo) await comprobarAmbos(archivo, sinLector, { retirado: suyo, restaurar: !conCorreo });
         return fetchJson(permisos + "?supportsAllDrives=true&fields=id&sendNotificationEmail=" + conCorreo + (conCorreo ? "&emailMessage=" + encodeURIComponent(texto) : ""), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
