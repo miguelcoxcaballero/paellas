@@ -3688,11 +3688,41 @@
         "'" + parentFolderId + "' in parents and trashed=false and mimeType='application/vnd.google-apps.folder' and name='" + folderName.replace(/'/g, "\\'") + "'"
       );
       return fetchJson(
-        "https://www.googleapis.com/drive/v3/files?q=" + query + "&orderBy=createdTime&fields=incompleteSearch,files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true"
+        "https://www.googleapis.com/drive/v3/files?q=" + query + "&orderBy=createdTime&fields=nextPageToken,incompleteSearch,files(id,name,createdTime)&supportsAllDrives=true&includeItemsFromAllDrives=true"
       ).then(function (data) {
-        if (folderName === ENTRADAS_FOLDER_NAME && (!data || data.incompleteSearch)) throw cambioDeCarpetaEntrada();
+        if (folderName === ENTRADAS_FOLDER_NAME) return carpetaDeEntradas(data);
         return data?.files?.[0] || null;
       });
+    }
+    // Dos personas pueden estrenar la paella a la vez. No elegir por el orden de la respuesta
+    // ni retirar carpetas: una de ellas puede contener el diseño o permisos sobre los PDF.
+    async function carpetaDeEntradas(datos) {
+      if (!Array.isArray(datos?.files) || datos.incompleteSearch || datos.nextPageToken || datos.files.some(f => !f.id)) {
+        throw cambioDeCarpetaEntrada();
+      }
+      if (datos.files.length < 2) return datos.files[0] || null;
+      let ocupada;
+      for (const carpeta of datos.files) {
+        const q = encodeURIComponent("'" + carpeta.id + "' in parents and trashed=false");
+        let hijos;
+        try {
+          hijos = await fetchJson("https://www.googleapis.com/drive/v3/files?q=" + q +
+            "&pageSize=1&fields=nextPageToken,incompleteSearch,files(id)&supportsAllDrives=true&includeItemsFromAllDrives=true");
+        } catch (error) {
+          // Falta saber en cuál está el diseño. Una copia de este dispositivo no resuelve la duda.
+          error.conflictoDiseno = true;
+          throw error;
+        }
+        if (!Array.isArray(hijos?.files) || hijos.incompleteSearch || (!hijos.files.length && hijos.nextPageToken)) {
+          throw cambioDeCarpetaEntrada();
+        }
+        if (!hijos.files.length) continue;
+        if (ocupada) {
+          throw errorGoogle("Hay varias carpetas de entradas con archivos. Revisa «Archivos Entradas» en Drive.", { conflictoDiseno: true });
+        }
+        ocupada = carpeta;
+      }
+      return ocupada || datos.files.sort(ordenDeCreacion)[0];
     }
     function findOrCreateDriveSubfolder(parentFolderId, folderName) {
       return findDriveSubfolder(parentFolderId, folderName).then(function (carpeta) {
