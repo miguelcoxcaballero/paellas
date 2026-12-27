@@ -2658,7 +2658,9 @@
       syncEditorSurface();
       applyEditorMode();
       refreshDirtyState();
+      const sigue = mismoFormulario(state.formId);
       return maybeHydrateLinkedSheetName().then(function () {
+        if (!sigue()) return true;
         renderFormQuestions();
         if (responsesChanged && state.formLinkedSheetId) {
           syncFormResponsesToSheet().catch(function () {});
@@ -2783,19 +2785,23 @@
       if (file.appProperties) updatePresenceFromProps(file.appProperties);
       return meta;
     }
+    /** An answer may arrive when another form, or the same one again, is already open. */
+    function mismoFormulario(id) {
+      const vez = aperturaDocumento;
+      return function () { return vez === aperturaDocumento && isFormDocumentActive() && state.formId === id; };
+    }
     function maybeHydrateLinkedSheetName() {
       if (!state.formLinkedSheetId) {
         state.formLinkedSheetName = "";
         renderFormLinkedSheetMeta();
         return Promise.resolve("");
       }
-      return fetchDriveFileMeta(state.formLinkedSheetId).then(function (file) {
-        state.formLinkedSheetName = file && file.name ? file.name : "";
+      const sigue = mismoFormulario(state.formId), hoja = state.formLinkedSheetId;
+      return fetchDriveFileMeta(hoja).catch(function () { return null; }).then(function (file) {
+        if (!sigue() || hoja !== state.formLinkedSheetId) return "";
+        if (file) state.formLinkedSheetName = file.name || "";
         renderFormLinkedSheetMeta();
         return state.formLinkedSheetName;
-      }).catch(function () {
-        renderFormLinkedSheetMeta();
-        return "";
       });
     }
     function applyFormDocumentMeta(meta, options) {
@@ -2830,7 +2836,9 @@
       syncEditorTitle();
       syncEditorSurface();
       if (!config.skipApplyMode) applyEditorMode();
+      const sigue = mismoFormulario(state.formId);
       return maybeHydrateLinkedSheetName().then(function () {
+        if (!sigue()) return null;
         renderFormQuestions();
         if (state.formLinkedSheetId && state.formResponses.length) {
           syncFormResponsesToSheet().catch(function () {});
@@ -2839,8 +2847,9 @@
       });
     }
     function loadFormMeta(id, options) {
+      const sigue = mismoFormulario(id);
       return fetchFormDocumentMeta(id).then(function (meta) {
-        return applyFormDocumentMeta(meta, options);
+        return sigue() ? applyFormDocumentMeta(meta, options) : null;
       });
     }
     function shouldApplyRemoteMeta(meta) {
@@ -11560,6 +11569,7 @@
       return guardadoEnCurso;
     }
     function handleSaveError(err) {
+      if (err.sinEdicion) { setSaveState("error", "Sin guardar: solo puedes ver"); cambiarPermiso(false); return; }
       if (esFalloPasajero(err)) {
         fallosGuardado += 1;
         setSaveState("error", "Sin guardar todavía: " + messageFromError(err, "Google no responde"));
@@ -11591,6 +11601,7 @@
       for (let intento = 0; ; intento += 1) {
         const meta = await fetchFormDocumentMeta(documento);
         if (documento !== state.formId) return;
+        if (meta.file.capabilities && !meta.file.capabilities.canEdit) throw errorGoogle("Ya no puedes editar este formulario.", { sinEdicion: true });
         if (meta.file.appProperties) updatePresenceFromProps(meta.file.appProperties);
         if (!state.formRevisionId || meta.form.revisionId !== state.formRevisionId || shouldApplyRemoteMeta(meta.file)) await rebaseFormDraftWithRemoteMeta(meta);
         if (!hasPendingChanges()) return;
@@ -11681,12 +11692,20 @@
         programarSincronizacion();
       }
     }
-    /** Somebody has given or taken away editing while the sheet was open. */
+    /** Somebody has given or taken away editing while the sheet or the form was open. */
     function cambiarPermiso(edita) {
       state.canEdit = edita;
       closeItemActionMenu(true);
       applyEditorMode();
       if (superficieActual() === "settings") pintarAjustes();
+      if (isFormDocumentActive()) {
+        // The draft stays: it is saved if editing comes back.
+        clearTimeout(state.saveTimer);
+        const pendiente = hasPendingChanges();
+        avisar(edita ? "Ya puedes editar este formulario." : "Ahora solo puedes ver este formulario." + (pendiente ? " Tus últimos cambios no se han guardado." : ""), pendiente && !edita ? { tono: "error" } : null);
+        if (edita && pendiente) queueAutosave(0);
+        return;
+      }
       // What was typed and not saved is discarded and named.
       if (!edita && hasPendingChanges() && !guardadoEnCurso) { flushPendingChanges(); return; }
       avisar(edita ? "Ya puedes editar esta hoja." : "Ahora solo puedes ver esta hoja.");
@@ -11771,11 +11790,12 @@
       const ficha = await fetchJson(spreadsheetFileMetaUrl(), { reintentos: 0 });
       if (documento !== state.formId) return;
       if (ficha.appProperties) updatePresenceFromProps(ficha.appProperties);
+      if (ficha.capabilities && !!ficha.capabilities.canEdit !== state.canEdit && !guardadoEnCurso) cambiarPermiso(!!ficha.capabilities.canEdit);
       if (!shouldApplyRemoteMeta(ficha) || hasPendingChanges() || guardadoEnCurso) {
         await refreshFormResponses();
         return;
       }
-      await loadFormMeta(state.formId, { preserveDirtyTitle: true, preserveDirtyForm: true, skipApplyMode: true });
+      if (!(await loadFormMeta(state.formId, { preserveDirtyTitle: true, preserveDirtyForm: true, skipApplyMode: true }))) return;
       applyEditorMode();
       refreshDirtyState();
     }

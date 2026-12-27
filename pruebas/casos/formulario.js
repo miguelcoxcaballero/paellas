@@ -189,4 +189,71 @@ module.exports = (prueba) => {
     assert.ok(await p.isDisabled("#formTituloInput"));
     limpio(p);
   });
+
+  const permiso = (d, valor) => {
+    d.primavera.permisosPropios.find((i) => i.email === d.google.usuarios.get("bea").emailAddress).role = valor ? "writer" : "reader";
+  };
+
+  prueba("al perder la edición con la inscripción abierta se cierra, y al volver se guarda el borrador", async (e) => {
+    const d = crearDelegacion();
+    const p = await editor(e, d, "bea");
+    await abrir(p, "Responsable - DNI");
+    assert.ok(await p.isEnabled("#formTituloInput"));
+    permiso(d, false);
+    await aviso(p, "Ahora solo puedes ver este formulario.");
+    assert.ok(await p.isDisabled("#formTituloInput"));
+    assert.strictEqual(await p.locator(".pregunta-editor:visible, #formAddQuestionBtn:visible").count(), 0);
+    permiso(d, true);
+    await aviso(p, "Ya puedes editar este formulario.");
+    assert.ok(await p.isEnabled("#formTituloInput"));
+    limpio(p);
+  });
+
+  prueba("si el permiso cambia justo antes de guardar no se escribe nada y el cambio no se pierde", async (e) => {
+    const d = crearDelegacion();
+    const p = await editor(e, d, "bea");
+    const antes = JSON.stringify(form(d)), nombre = d.google.archivos.get(d.form.id).name;
+    await p.evaluate(() => stopCollabPolling());
+    permiso(d, false);
+    const escrituras = d.google.registro.length;
+    await p.fill("#formTituloInput", "Inscripción de abril");
+    await aviso(p, "Tus últimos cambios no se han guardado.");
+    assert.strictEqual(JSON.stringify(form(d)), antes);
+    assert.strictEqual(d.google.archivos.get(d.form.id).name, nombre);
+    assert.ok(!d.google.registro.slice(escrituras).some((r) => /PATCH|POST|PUT/.test(r.metodo || r.method) && r.url.includes(d.form.id)));
+    permiso(d, true);
+    await p.evaluate(() => startCollabPolling());
+    await hasta(() => d.google.archivos.get(d.form.id).name === "Inscripción de abril", "guardar al recuperar la edición", 20000);
+    await guardado(p);
+    limpio(p);
+  });
+
+  prueba("la respuesta atrasada de una inscripción no se pinta sobre otra", async (e) => {
+    const d = crearDelegacion();
+    const p = await editor(e, d);
+    const otra = await p.evaluate(async (id) => {
+      // La misma página pide una inscripción, y antes de que llegue ya se ha abierto otra.
+      const leer = fetchFormDocumentMeta;
+      let soltar;
+      fetchFormDocumentMeta = async function (cual) {
+        const meta = JSON.parse(JSON.stringify(await leer(id)));
+        if (cual === "lenta") { await new Promise((ok) => { soltar = ok; }); return meta; }
+        meta.form.items = meta.form.items.slice(0, 1);
+        meta.file.name = "La segunda";
+        meta.file.capabilities.canEdit = false;
+        return meta;
+      };
+      const primera = openForm({ id: "lenta", name: "Lenta" });
+      while (!soltar) await new Promise((ok) => setTimeout(ok, 20));
+      await openForm({ id: "segunda", name: "La segunda" });
+      stopCollabPolling();
+      soltar();
+      await primera;
+      await new Promise((ok) => setTimeout(ok, 200));
+      fetchFormDocumentMeta = leer;
+      return { id: state.formId, preguntas: state.formItems.length, edita: state.canEdit };
+    }, d.form.id);
+    assert.deepStrictEqual(otra, { id: "segunda", preguntas: 1, edita: false });
+    limpio(p);
+  });
 };
