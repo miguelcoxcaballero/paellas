@@ -80,8 +80,15 @@ module.exports = prueba => {
     await p.click("#lectorSeguirBtn");
     await escanear(b);
     assert.equal(await p.textContent("#lectorFichaTitulo"), "Ya ha entrado");
-    for (const [w, h] of [[320, 320], [390, 396], [460, 521], [568, 320], [600, 525], [667, 375],
+    for (const [w, h] of [[320, 320], [390, 396], [460, 290], [460, 521], [480, 272], [568, 320], [600, 525], [667, 375],
       [844, 390], [320, 568], [1024, 522], [1280, 800]]) await visible(p, w, h, true);
+    await p.setViewportSize({ width: 460, height: 290 });
+    const lineas = await p.locator("#lectorSeguirBtn").evaluate(b => {
+      const texto = document.createRange();
+      texto.selectNodeContents(b);
+      return new Set([...texto.getClientRects()].filter(r => r.width).map(r => Math.round(r.top))).size;
+    });
+    assert.equal(lineas, 1, "Cancelar debe leerse sin partir la palabra");
     limpio(p);
   });
 
