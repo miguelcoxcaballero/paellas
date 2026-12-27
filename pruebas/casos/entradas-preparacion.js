@@ -124,8 +124,9 @@ module.exports = prueba => {
     await irA(p, "groups");
     await irA(p, "entries");
     await p.evaluate(() => {
-      const preparar = disenoParaEntradas;
-      disenoParaEntradas = async () => { window.preparandoLote = true; return preparar(); };
+      // La espera se hace antes de emitir los códigos.
+      const preparar = esperarEdicionDeEntrada;
+      esperarEdicionDeEntrada = async () => { window.preparandoLote = true; return preparar(); };
     });
     await p.click("#entradasPdfBtn");
     await p.waitForFunction(() => window.preparandoLote, null, { timeout: 18000 });
