@@ -123,9 +123,14 @@ module.exports = prueba => {
     await elegir(2, 0, "green");
     await irA(p, "groups");
     await irA(p, "entries");
+    await p.evaluate(() => {
+      // La espera se hace antes de emitir los códigos.
+      const preparar = esperarEdicionDeEntrada;
+      esperarEdicionDeEntrada = async () => { window.preparandoLote = true; return preparar(); };
+    });
     const inicio = d.google.registro.length;
     await p.click("#entradasPdfBtn");
-    await p.waitForSelector("#entradasPdfBtn.esperando");
+    await p.waitForFunction(() => window.preparandoLote, null, { timeout: 18000 });
     assert.equal(await p.evaluate(() => impresiones.length), 0);
     assert.ok(!d.google.registro.slice(inicio).some(r => r.metodo === "POST" && r.url.includes("batchUpdate")));
     await soltar(0);

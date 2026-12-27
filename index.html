@@ -1232,6 +1232,7 @@
       activePaellaPermissions: [],
       paellaAbierta: null,
       paellaHoja: "",
+      hojaPedida: "",
       paellaFallo: "",
       hojaSuelta: false,
       documentoListo: false,
@@ -3265,7 +3266,7 @@
         reintentar: function () {
           state.paellaHoja = "";
           if (!sinHoja && state.currentSheetTitle) loadSheet(state.currentSheetTitle);
-          else if (state.paellaAbierta) abrirPaella(state.paellaAbierta, { vista: state.spreadsheetViewMode });
+          else if (state.paellaAbierta) abrirPaella(state.paellaAbierta, { vista: state.spreadsheetViewMode, hoja: state.hojaPedida });
           pintarSeccion();
         },
         texto: sinHoja ? (crear ? "Abre la inscripción" : "Todavía no hay inscripción") : "Todavía no hay grupos",
@@ -3805,8 +3806,9 @@
     // solo puede retirar su propia copia recién creada, intacta y sin permisos nuevos.
     async function confirmarDisenoNuevo(sesion, carpeta, creado) {
       let lista = await archivosDiseno(carpeta);
-      if (!lista.some(f => f.id === creado.id)) {
-        await esperar(350);
+      for (const pausa of [350, 900, 1800]) {
+        if (lista.some(f => f.id === creado.id)) break;
+        await esperar(pausa);
         lista = await archivosDiseno(carpeta);
       }
       const mio = lista.find(f => f.id === creado.id);
@@ -4636,6 +4638,8 @@
     async function disenoParaEntradas() {
       await esperarEdicionDeEntrada();
       try { await loadTicketDesign(); } catch (err) {
+        // Con dos diseños guardados no se sabe cuál vale, y una entrada enviada ya no se puede cambiar.
+        if (err.conflictoDiseno) throw err;
         console.warn("No se ha podido leer el diseño:", err);
         avisar("No se ha podido leer el diseño de Drive. Las entradas llevan el último que vio este dispositivo.", { tono: "error" });
       }
@@ -10644,6 +10648,8 @@
     function recordarHoja() {
       const raiz = currentActivePaellaRoot();
       if (!raiz || !esHojaDeGruposAbierta()) return;
+      // La portada y la próxima apertura siguen con las hojas de la propia paella.
+      if (state.activePaellaItems.length && !state.activePaellaItems.some(function (f) { return f.id === state.spreadsheetId; })) return;
       inicioGuardado.ultimas = Object.assign({}, inicioGuardado.ultimas, { [raiz.id]: state.spreadsheetId });
       const hojas = inicioGuardado.de[raiz.id] || (inicioGuardado.de[raiz.id] = []);
       if (hojas.indexOf(state.spreadsheetId) === -1) hojas.push(state.spreadsheetId);
@@ -10671,6 +10677,18 @@
       applyEditorMode();
       pintarSeccion();
     }
+    /** La carpeta de la hoja si sigue dentro de la paella, en cualquier nivel. */
+    async function carpetaDentroDePaella(hoja, paella) {
+      try {
+        let archivo = await fetchDriveFileMeta(hoja, ["trashed"]);
+        const carpeta = (archivo.parents || [])[0];
+        for (let nivel = 0; nivel < 12 && !archivo.trashed && archivo.parents?.[0]; nivel += 1) {
+          if (archivo.parents[0] === paella) return carpeta;
+          archivo = await fetchDriveFileMeta(archivo.parents[0], ["trashed"]);
+        }
+      } catch (err) { if (!noDisponible(err)) throw err; }
+      return "";
+    }
     /** opciones: { vista, hoja, carpeta, lanzar } */
     async function abrirPaella(item, opciones) {
       const config = opciones || {};
@@ -10680,6 +10698,7 @@
       const vez = ++aperturaDocumento;
       const sigue = function () { return vez === aperturaDocumento; };
       ponerPaella(item, config.vista);
+      state.hojaPedida = config.hoja || "";
       if (config.carpeta) { state.archivosPila = [config.carpeta]; abrirCarpetaDeArchivos(); }
       const lista = loadPaellaFolder(item.id, { lanzar: true });
       lista.catch(function () {});
@@ -10708,11 +10727,20 @@
         const archivos = await lista;
         if (!sigue()) return false;
         if (abierta && !archivos.some(function (a) { return a.id === state.spreadsheetId; })) {
-          // It was in the trash, or somewhere else.
-          if (config.hoja) avisar("Esa hoja ya no está en esta paella.", { tono: "error" });
-          return abrirPaella(item, { vista: state.spreadsheetViewMode, sinUltima: true });
+          const carpeta = config.hoja ? await carpetaDentroDePaella(primera, item.id) : "";
+          if (!sigue()) return false;
+          if (!carpeta) {
+            // It was in the trash, or somewhere else.
+            if (config.hoja) avisar("Esa hoja ya no está en esta paella.", { tono: "error" });
+            return abrirPaella(item, { vista: state.spreadsheetViewMode, sinUltima: true });
+          }
+          state.entradasParentFolderId = state.entradasParentFolderId || carpeta;
+          if ((inicioGuardado.ultimas || {})[item.id] === primera) delete inicioGuardado.ultimas[item.id];
+          inicioGuardado.de[item.id] = (inicioGuardado.de[item.id] || []).filter(function (id) { return id !== primera; });
+          anotarRuta();
         }
         if (!abierta) {
+          if (config.hoja) avisar("Esa hoja ya no está disponible. Se abre la de la paella.", { tono: "error" });
           const hoja = await elegirHojaDeGrupos(archivos);
           if (!sigue()) return false;
           if (hoja) await abrir(hoja.id, hoja.name);
@@ -11516,7 +11544,9 @@
       if (!raiz || !enSecciones()) ruta.archivo = currentDriveFileId();
       if (!enSecciones()) return ruta;
       const hojas = raiz ? hojasDeGrupos() : [];
-      if (state.spreadsheetId && hojas.length > 1 && hojas[0].id !== state.spreadsheetId) ruta.hoja = state.spreadsheetId;
+      // También si está en una subcarpeta: al recargar no se debe pasar a la hoja principal.
+      const otraCarpeta = raiz && !state.activePaellaLoading && !state.activePaellaLoadError && !state.activePaellaItems.some(function (f) { return f.id === state.spreadsheetId; });
+      if (state.spreadsheetId && (hojas.length > 1 ? hojas[0].id !== state.spreadsheetId : otraCarpeta)) ruta.hoja = state.spreadsheetId;
       ruta.ver = DIRECCION_VISTA[state.spreadsheetViewMode];
       if (state.spreadsheetViewMode === "files" && state.archivosPila.length) ruta.carpeta = state.archivosPila[state.archivosPila.length - 1].id;
       return ruta;
@@ -11532,7 +11562,9 @@
       const antes = rutaDeLaDireccion();
       if (hash === location.hash.slice(1)) return;
       // Knowing which sheet it is does not move anybody.
-      const soloHoja = hashDe(Object.assign(rutaActual(), { hoja: "" })) === hashDe(Object.assign(antes, { hoja: "" }));
+      // Neither does finding out that the file just opened has groups.
+      const soloHoja = hashDe(Object.assign(rutaActual(), { hoja: "" })) === hashDe(Object.assign({}, antes, { hoja: "" })) ||
+        (!!antes.archivo && antes.paella === (raiz || {}).id && antes.archivo === state.spreadsheetId && enSecciones() && state.spreadsheetViewMode === "groups");
       // In the app, Android's back button already knows the way (paellasBack).
       escribirRuta(hash, ANDROID_APP || navegando || soloHoja ? "replaceState" : "pushState");
       saveStoredUiSession();
