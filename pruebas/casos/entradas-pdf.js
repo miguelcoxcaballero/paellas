@@ -62,6 +62,55 @@ module.exports = prueba => {
     limpio(p);
   });
 
+  prueba("el PDF conserva los acentos combinados y los alfabetos que faltan en Helvetica", async e => {
+    const d = crearDelegacion(), p = await e.persona(d.google, "ana");
+    await abrirGrupos(p, d);
+    await irA(p, "entries");
+    const nombres = ["Comissio\u0301", "Łódź", "Știință", "Δοκιμή", "Проєкт", "制造与设计组", "Đội", "文字排版設計與資訊科技代表部學生團隊"];
+    const { datos, codigos, etiquetas, cruces } = await p.evaluate(async textos => {
+      await loadTicketLibraries();
+      const lista = textos.map((name, i) => ({ name, groupTitle: "Grupo de prueba", code: "PAE-PRUEBA0" + i, role: "asistente", number: "03" }));
+      const opciones = { eventName: "Jornada técnica" };
+      const pdf = await drawTicketPages(lista, opciones);
+      const etiquetas = [], cruces = [];
+      for (const persona of lista) {
+        const svg = await drawTicketPages([persona], { ...opciones, preview: true });
+        document.body.append(svg);
+        const qr = svg.querySelector("image").getBBox();
+        for (const texto of svg.querySelectorAll("text")) {
+          const caja = texto.getBBox();
+          if (caja.y < qr.y + qr.height && caja.y + caja.height > qr.y && caja.x + caja.width > qr.x) cruces.push(texto.textContent);
+        }
+        etiquetas.push(svg.textContent);
+        svg.remove();
+      }
+      const lector = new FileReader();
+      const datos = await new Promise((ok, fallo) => {
+        lector.onload = () => ok(lector.result.split(",")[1]);
+        lector.onerror = fallo;
+        lector.readAsDataURL(pdf);
+      });
+      return { codigos: lista.map(x => x.code), datos, etiquetas, cruces };
+    }, nombres);
+    const pdf = Buffer.from(datos, "base64");
+    assert.deepEqual(cruces, [], "El texto invade el QR de la vista previa");
+    for (const [i, nombre] of nombres.entries()) assert.ok(etiquetas[i].includes(nombre.normalize("NFC")));
+    // Cada línea especial conserva su texto también en visores que solo leen ToUnicode.
+    const bloques = Array.from(pdf.toString("latin1").matchAll(/\bstream\n([\s\S]*?)\nendstream/g), m =>
+      inflateSync(Buffer.from(m[1], "latin1")).toString("latin1"));
+    const etiquetasPdf = bloques.filter(s => s.includes("beginbfchar")).map(s =>
+      Array.from(s.matchAll(/^<[0-9a-f]{2}> <([0-9a-f]+)>$/gmi), m => Buffer.from(m[1], "hex").swap16().toString("utf16le")).join(""));
+    assert.equal(etiquetasPdf.join(""), nombres.slice(1).join(""));
+    if (process.env.PAELLAS_PROBAR_IMPRESION === "1") {
+      const fuentes = execFileSync("pdffonts", ["-"], { input: pdf }).toString();
+      assert.equal(fuentes.match(/^Courier\s+.*\byes\s+\d+\s+0\s*$/gm)?.length, etiquetasPdf.length);
+      const paginas = execFileSync("pdftotext", ["-enc", "UTF-8", "-", "-"], { input: pdf }).toString().split("\f");
+      for (const [i, nombre] of nombres.entries()) assert.ok(paginas[i].replace(/\s/g, "").includes(nombre.normalize("NFC")), paginas[i]);
+      await comprobarImpresion(p, pdf, codigos);
+    }
+    limpio(p);
+  });
+
   prueba("salir durante un lote interrumpe el dibujo antes de imprimir las siguientes entradas", async e => {
     const d = crearDelegacion();
     const p = await e.persona(d.google, "ana", { ancho: 390 });

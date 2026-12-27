@@ -4411,6 +4411,55 @@
     function renderTicketPdfBlob(ticketPeople, options) {
       return loadTicketLibraries().then(function () { return drawTicketPages(ticketPeople, options); });
     }
+    // Cada rótulo que necesita una fuente del dispositivo también lleva su texto.
+    // PDF.js usa ToUnicode al copiar y buscar. Una imagen con ActualText por sí sola no basta.
+    function textoDeRotulos(doc, rotulos, jsPDF) {
+      doc.__private__.setPdfVersion("1.4"); // ActualText y las transparencias de los rótulos.
+      const { events, newObject, putStream, write } = doc.internal;
+      const utf16 = s => s.split("").map(c => c.charCodeAt(0).toString(16).padStart(4, "0")).join("");
+      function flujo(data, campos = {}) {
+        const id = newObject();
+        putStream({ data, objectId: id, additionalKeyValues: Object.entries(campos).map(([key, value]) => ({ key, value })) });
+        write("endobj");
+        return id;
+      }
+      events.subscribe("putResources", () => {
+        for (const r of rotulos.values()) {
+          const rtl = /[\u0590-\u08ff]/.test(r.texto);
+          const visual = rtl ? new jsPDF.__bidiEngine__({ isInputVisual: false, isOutputVisual: true, isInputRtl: false, isOutputRtl: false }).doBidiReorder(r.texto) : r.texto;
+          const letras = Array.from(visual), mapa = [], indices = [];
+          // Un byte por posición, de 21 a 7e. No partir pares de sustitutos.
+          const paso = Math.ceil(letras.length / 94);
+          for (let i = 0; i < letras.length; i += paso) {
+            const codigo = (33 + indices.length).toString(16);
+            indices.push(codigo);
+            mapa.push("<" + codigo + "> <" + utf16(letras.slice(i, i + paso).join("")) + ">");
+          }
+          const tabla = flujo([
+            "/CIDInit /ProcSet findresource begin 12 dict begin begincmap",
+            "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def",
+            "/CMapName /" + r.id + " def /CMapType 2 def",
+            "1 begincodespacerange <00> <FF> endcodespacerange",
+            mapa.length + " beginbfchar", ...mapa, "endbfchar",
+            "endcmap CMapName currentdict /CMap defineresource pop end end"
+          ].join("\n"));
+          // Courier avanza 0,6 em. La capa invisible ocupa una unidad y se ajusta al ancho impreso.
+          let tinta = "BT /T 1 Tf 3 Tr " + (1 / (.6 * indices.length)).toFixed(8) + " 0 0 1 0 0 Tm <" + indices.join("") + "> Tj ET";
+          if (rtl) tinta = "/Span << /ActualText <FEFF" + utf16(r.texto) + "> >> BDC " + tinta + " EMC";
+          // La referencia propia permite que Poppler identifique la tabla de cada fuente.
+          const fuente = newObject();
+          write("<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding /ToUnicode " + tabla + " 0 R >>");
+          write("endobj");
+          r.ref = flujo(tinta, {
+            Type: "/XObject", Subtype: "/Form", BBox: "[0 -0.3 1 1]",
+            Resources: "<< /Font << /T " + fuente + " 0 R >> >>"
+          });
+        }
+      });
+      events.subscribe("putXobjectDict", () => {
+        for (const r of rotulos.values()) write("/" + r.id, r.ref, "0 R");
+      });
+    }
     function drawTicketPages(ticketPeople, options) {
       const config = options || {};
       const jsPDF = window.jspdf && window.jspdf.jsPDF;
@@ -4487,16 +4536,76 @@
           for (const [col, fila, ancho] of tramos) doc.rect(x + col * paso, y + fila * paso, ancho * paso, paso, null);
           doc.fill();
         }
+        // La Helvetica incluida en PDF solo conoce WinAnsi. Para los demás alfabetos
+        // usar el mismo navegador que dibuja la vista previa, sin sustituir el nombre.
+        const codigos = doc.getFont().metadata.Unicode.encoding.WinAnsiEncoding;
+        const especial = s => /[^\x20-\x7e\xa0-\xff]/.test(s) &&
+          Array.from(s).some(c => c.charCodeAt(0) > 255 && !codigos[c.charCodeAt(0)]);
+        const rotulos = new Map(), px = 96;
+        let pincel, segmentos;
+        function fuente(peso) {
+          if (!pincel) pincel = document.createElement("canvas").getContext("2d");
+          if (!pincel) throw new Error("No se ha podido dibujar el texto de la entrada.");
+          pincel.font = peso + " " + px + "px Helvetica, Arial, sans-serif";
+          return pincel;
+        }
+        function lineasEspeciales(valor, maximo, peso) {
+          const ctx = fuente(peso), lineas = [];
+          const cabe = s => ctx.measureText(s).width <= maximo;
+          let linea = "";
+          for (const palabra of valor.split(" ")) {
+            const intento = linea ? linea + " " + palabra : palabra;
+            if (cabe(intento)) { linea = intento; continue; }
+            if (linea) lineas.push(linea);
+            if (cabe(palabra)) { linea = palabra; continue; }
+            // Un espacio no siempre separa las palabras. Mantener juntos los signos combinados.
+            if (Intl.Segmenter) segmentos ??= new Intl.Segmenter(undefined, { granularity: "grapheme" });
+            linea = "";
+            for (const letra of segmentos ? segmentos.segment(palabra) : palabra) {
+              const parte = letra.segment || letra;
+              if (linea && !cabe(linea + parte)) { lineas.push(linea); linea = ""; }
+              linea += parte;
+            }
+          }
+          if (linea) lineas.push(linea);
+          return lineas;
+        }
+        function imprimirEspecial(s, part, x, y) {
+          const color = doc.getTextColor(), clave = part.weight + color + s;
+          let rotulo = rotulos.get(clave);
+          if (!rotulo) {
+            const ctx = fuente(part.weight), m = ctx.measureText(s);
+            const origen = Math.ceil(Math.max(0, m.actualBoundingBoxLeft)) + 2;
+            const base = Math.ceil(m.actualBoundingBoxAscent) + 2;
+            const w = origen + Math.ceil(Math.max(m.width, m.actualBoundingBoxRight)) + 2;
+            const h = base + Math.ceil(m.actualBoundingBoxDescent) + 2;
+            const tipo = ctx.font;
+            ctx.canvas.width = w;
+            ctx.canvas.height = h;
+            ctx.font = tipo;
+            ctx.fillStyle = color;
+            ctx.fillText(s, origen, base);
+            if (!rotulos.size) textoDeRotulos(doc, rotulos, jsPDF);
+            rotulo = { id: "Texto" + rotulos.size, texto: s, url: ctx.canvas.toDataURL(), base, w, h };
+            rotulos.set(clave, rotulo);
+          }
+          const mm = part.size * 25.4 / 72;
+          const escala = Math.min(mm / px, part.width / rotulo.w, mm * 1.1 / rotulo.h);
+          const ancho = rotulo.w * escala;
+          picture(rotulo.url, x, y - rotulo.base * escala, ancho, rotulo.h * escala);
+          const { write, getCoordinateString: pt, getVerticalCoordinateString: alto } = doc.internal;
+          write("q", pt(ancho), 0, 0, part.size, pt(x), alto(y), "cm /" + rotulo.id, "Do Q");
+        }
         // Medir con la misma fuente y el mismo interlineado que se usan en el PDF.
         function block(text, width, weight, size, minimum, rows) {
-          const value = String(text).replace(/\s+/g, " ").trim();
+          const value = String(text).normalize("NFC").replace(/\s+/g, " ").trim(), local = especial(value);
           doc.setFont("helvetica", weight);
           for (;;) {
             doc.setFontSize(size);
-            const lines = doc.splitTextToSize(value, width);
+            const lines = local ? lineasEspeciales(value, width * px * 72 / (size * 25.4) - 4, weight) : doc.splitTextToSize(value, width);
             if (lines.length <= rows || size <= minimum) {
               const mm = size * 25.4 / 72;
-              return { lines, weight, size, baseline: mm * .8, height: mm * (1 + (lines.length - 1) * 1.15) };
+              return { lines, weight, size, width, local, baseline: mm * .8, height: mm * (1 + (lines.length - 1) * 1.15) };
             }
             size = Math.max(minimum, size - .5);
           }
@@ -4510,6 +4619,12 @@
               x, y: top + part.baseline + size * i * 1.15, fill: doc.getTextColor(),
               "font-size": size, "font-weight": part.weight
             }, s));
+          } else if (part.local) {
+            part.lines.forEach((s, i) => {
+              const y = top + part.baseline + part.size * 25.4 / 72 * i * 1.15;
+              if (especial(s)) imprimirEspecial(s, part, x, y);
+              else doc.text(s, x, y);
+            });
           } else doc.text(part.lines, x, top + part.baseline, { lineHeightFactor: 1.15 });
         }
         const title = block(config.eventName || "ENTRADA OFICIAL", titleMaxWidth, "bold", 14, 10.5, 3);
