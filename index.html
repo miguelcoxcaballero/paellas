@@ -5074,8 +5074,19 @@
       }
       const vuelta = envio.vuelta;
       envio = null;
-      document.getElementById("envioModal").classList.remove("visible");
+      const modal = document.getElementById("envioModal");
+      const lista = document.getElementById("envioLista"), primera = lista.firstElementChild;
+      modal.classList.remove("visible");
       if (vuelta && vuelta.isConnected) vuelta.focus({ preventScroll: true });
+      // Al terminar el fundido, soltar también los datos que conserva cada fila.
+      const transiciones = modal.getAnimations ? modal.getAnimations() : [];
+      Promise.allSettled(transiciones.map(a => a.finished)).then(function () {
+        if (envio || lista.firstElementChild !== primera) return;
+        lista.replaceChildren();
+        document.getElementById("envioMensaje").value = "";
+        setStatusOnElement(document.getElementById("envioEstado"), "", "");
+        ponerHtml(document.getElementById("envioCuantas"), "");
+      });
     }
     function envioVigente(actual) {
       return envio === actual && state.spreadsheetId === actual.hoja && state.currentSheetTitle === actual.title && state.canEdit;

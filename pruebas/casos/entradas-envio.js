@@ -147,6 +147,42 @@ module.exports = prueba => {
     limpio(p);
   });
 
+  for (const modo of ["normal", "reducido"]) {
+    prueba("cerrar libera los destinatarios y el mensaje sin tocar otro envío (" + modo + ")", async e => {
+      const { p, d } = await preparar(e);
+      await p.emulateMedia({ reducedMotion: modo === "normal" ? "no-preference" : "reduce" });
+      await abrir(p);
+      const total = await p.locator("#envioLista li").count();
+      assert.ok(total > 2);
+      await p.fill("#envioMensaje", "Primer borrador");
+      // Cerrar y volver a abrir incluso antes de que termine el fundido.
+      await p.evaluate(() => {
+        document.getElementById("envioCancelBtn").click();
+        document.getElementById("entradasEnviarBtn").click();
+        document.getElementById("envioMensaje").value = "Segundo borrador";
+      });
+      const estable = () => p.locator("#envioModal").evaluate(async modal => {
+        await Promise.allSettled(modal.getAnimations().map(animacion => animacion.finished));
+        await new Promise(ok => requestAnimationFrame(ok));
+      });
+      await estable();
+      assert.equal(await p.locator("#envioLista li").count(), total);
+      assert.equal(await p.inputValue("#envioMensaje"), "Segundo borrador");
+      if (modo === "normal") await p.keyboard.press("Escape");
+      else assert.equal(await p.evaluate(() => window.paellasBack()), true);
+      await estable();
+      assert.equal(await p.isVisible("#envioModal"), false);
+      assert.equal(await p.locator("#envioLista li").count(), 0);
+      assert.equal(await p.inputValue("#envioMensaje"), "");
+      await abrir(p);
+      assert.equal(await p.locator("#envioLista li").count(), total);
+      assert.ok((await p.textContent("#envioCuantas")).includes(total + "/" + total));
+      assert.ok(!(await p.inputValue("#envioMensaje")).includes("borrador"));
+      assert.equal(d.google.avisos.length, 0);
+      limpio(p);
+    });
+  }
+
   prueba("el envío permite revisar la selección, el mensaje y las acciones en horizontal", async e => {
     const { p, d } = await preparar(e, 568, 320);
     await abrir(p);
