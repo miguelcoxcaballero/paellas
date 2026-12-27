@@ -5719,11 +5719,15 @@
       // The people of a group still to be accepted are in the list, but nobody waits for them.
       const esperados = este.gente.filter(function (p) { return p.dentro || canEmitTicketsForPaymentStatus(p.pago.status); }).length;
       const cuenta = lec("Cuenta");
-      if (!cuenta.firstChild) cuenta.innerHTML = "<svg viewBox='0 0 120 120' aria-hidden='true'><circle cx='60' cy='60' r='54'/><circle class='anillo-hecho' cx='60' cy='60' r='54' pathLength='100'/></svg><p aria-hidden='true'></p><span class='sr-only' aria-live='polite'></span>";
+      if (!cuenta.firstChild) cuenta.innerHTML = "<svg viewBox='0 0 120 120' aria-hidden='true'><circle cx='60' cy='60' r='54'/><circle class='anillo-hecho' cx='60' cy='60' r='54' pathLength='100'/></svg><p aria-hidden='true'><span></span><span></span></p><span class='sr-only' aria-live='polite'></span>";
       cuenta.style.setProperty("--parte", esperados ? Math.round(dentro / esperados * 1000) / 10 : 0);
       cuenta.classList.toggle("sin-nadie", !dentro);
       cuenta.classList.toggle("completo", esperados > 0 && dentro === esperados);
-      ponerTexto(cuenta.children[1], este.leido ? dentro + "/" + esperados : "…");
+      // Con tres o más cifras, la cuenta se lee en dos líneas dentro del anillo.
+      cuenta.classList.toggle("cuenta-larga", esperados >= 100);
+      const marcas = cuenta.children[1].children;
+      ponerTexto(marcas[0], este.leido ? dentro : "…");
+      ponerTexto(marcas[1], este.leido ? (esperados >= 100 ? " de " : "/") + esperados : "");
       ponerTexto(cuenta.lastElementChild, este.leido ? "Han entrado " + dentro + " de " + esperados : "Cargando la lista");
       const consulta = normalizeCompareText(lec("Buscar").value.trim());
       const palabras = consulta.split(/\s+/).filter(Boolean);

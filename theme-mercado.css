@@ -909,12 +909,14 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
 
 /* puerta */
 .puerta-centro { display: grid; justify-items: center; gap: 22px; padding: 4px 0 10px; }
-.anillo { position: relative; width: 184px; height: 184px; display: grid; place-items: center; }
+.anillo { position: relative; flex-shrink: 0; width: 184px; height: 184px; display: grid; place-items: center; }
 .anillo svg { position: absolute; inset: 0; transform: rotate(-90deg); }
 .anillo circle { fill: none; stroke: rgba(38, 23, 10, .1); stroke-width: 9; }
 .anillo .anillo-hecho { stroke: #2E9A4C; stroke-linecap: round; stroke-dasharray: var(--parte, 0) 100; transition: stroke-dasharray .6s cubic-bezier(.2, .8, .2, 1); }
 .anillo.sin-nadie .anillo-hecho { stroke: none !important; }
 .anillo p { margin: 0; color: var(--m-ink); font: 600 34px/1 var(--m-sans); font-variant-numeric: tabular-nums; }
+.anillo.cuenta-larga p { display: grid; justify-items: center; gap: .1em; }
+.anillo.cuenta-larga p span + span { font-size: .7em; font-weight: 500; }
 .anillo.completo p { color: var(--m-good); }
 .puerta-boton { min-width: 220px; min-height: 60px !important; gap: 12px; font-size: 18px !important; }
 .puerta-boton .ic { width: 28px; height: 28px; }
@@ -929,6 +931,9 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
 .con-camara .puerta-boton { min-width: 0; min-height: 48px !important; font-size: 16px !important; pointer-events: auto; }
 .con-camara .puerta-boton .ic { width: 22px; height: 22px; }
 .con-camara .anillo { width: 68px; height: 68px; border-radius: 50%; background: rgba(23, 16, 10, .72); }
+.con-camara .anillo.cuenta-larga { width: 84px; height: 84px; }
+.con-camara .anillo.cuenta-larga svg { inset: 2px; }
+.con-camara .anillo.cuenta-larga p { font-size: 16px; }
 .con-camara .anillo svg { inset: 4px; }
 .con-camara .anillo circle { stroke: rgba(255, 255, 255, .25); }
 .con-camara .anillo .anillo-hecho { stroke: #5CCB7B; }
@@ -1119,7 +1124,10 @@ html.keyboard-open #sheetEntriesView { padding-block: 8px 20px; scroll-padding-b
   .puerta-centro { display: flex; justify-content: center; gap: 20px; padding: 0; }
   .puerta:not(.con-camara) .anillo { width: 76px; height: 76px; }
   .anillo p { font-size: 16px; }
+  .puerta:not(.con-camara) .anillo.cuenta-larga p { font-size: 15px; }
   .puerta-boton { min-height: 48px !important; }
+  .puerta:not(.con-camara) .puerta-boton { min-width: min(220px, calc(100% - 96px)); }
+  .con-camara > .puerta-centro { padding-inline: 8px; gap: 6px; }
   .lector-ficha-dentro { padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px)); grid-template-rows: auto; grid-template-areas: "icono" "titulo" "detalle" "datos" "botones" "anular"; align-content: safe center; }
   .lector-ficha-icono { grid-area: icono; align-self: end; }
   .lector-ficha-icono .ic { width: 56px; height: 56px; }
@@ -1135,9 +1143,12 @@ html.keyboard-open #puertaView { padding-block: 8px 20px; scroll-padding-block: 
 html.keyboard-open .puerta:not(.con-camara) .puerta-centro { display: none; }
 html.keyboard-open #puertaView > .barra { margin-top: 0; }
 html.keyboard-open #lectorLista > .grupos-seccion:first-child { margin-top: 4px; }
-html.keyboard-open .con-camara { --alto: clamp(64px, calc(var(--app-height) - 248px), 168px); row-gap: 8px; }
-html.keyboard-open .con-camara .puerta-centro { padding: 4px 10px; gap: 6px; }
-html.keyboard-open .con-camara .anillo { width: 56px; height: 56px; }
+html.keyboard-open .con-camara { --alto: clamp(68px, calc(var(--app-height) - 248px), 168px); row-gap: 6px; }
+html.keyboard-open .con-camara .puerta-centro { padding: 2px 10px; gap: 6px; }
+html.keyboard-open .con-camara .anillo { width: 64px; height: 64px; }
+html.keyboard-open .con-camara .anillo svg { inset: 0; }
+html.keyboard-open .con-camara .anillo.cuenta-larga p { font-size: 13px; gap: 0; }
+html.keyboard-open .con-camara .anillo.cuenta-larga p span + span { font-size: 10px; letter-spacing: -.02em; }
 html.keyboard-open #lectorLista .es-grupo > header { min-height: 36px; gap: 8px; }
 html.keyboard-open #lectorLista .es-grupo .avatar { width: 26px; height: 26px; font-size: 13px; }
 html.keyboard-open #lectorLista .personas { padding-left: 34px; }

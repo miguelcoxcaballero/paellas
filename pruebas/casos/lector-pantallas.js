@@ -102,6 +102,57 @@ module.exports = prueba => {
     });
   }
 
+  for (const activa of [true, false]) {
+    prueba("el recuento de Puerta cabe en el anillo con la cámara " + (activa ? "activa" : "apagada"), async e => {
+      const p = await abrir(e);
+      if (!activa) await p.tap("#lectorCamaraBtn");
+      const vistas = [[320,568], [500,320], [568,320], [390,844], [844,390], [1920,1080], [2560,1440], [3840,2160]];
+      if (activa) vistas.push([320,568,280], [844,390,232]);
+      for (const [w, h, alto] of vistas) {
+        await tamano(p, w, h);
+        if (alto) {
+          await p.evaluate(v => {
+            Object.defineProperty(visualViewport, "height", { get: () => v, configurable: true });
+            visualViewport.dispatchEvent(new Event("resize"));
+          }, alto);
+          await p.waitForFunction(() => document.documentElement.classList.contains("keyboard-open"));
+        }
+        const medidas = await p.evaluate(() => {
+          const caja = document.getElementById("lectorCuenta"), campo = document.getElementById("lectorBuscar");
+          const original = lector.gente, persona = original.find(g => canEmitTicketsForPaymentStatus(g.pago.status));
+          try {
+            // Solo cambia el recuento. La búsqueda evita dibujar miles de filas repetidas.
+            campo.value = "sin resultados";
+            return [[2700, 2700], [123, 456], [0, 100], [99, 99]].map(([dentro, total]) => {
+              lector.gente = Array.from({ length: total }, (_, i) => ({ ...persona, dentro: i < dentro }));
+              pintarLector();
+              const anillo = caja.querySelector("svg").getBoundingClientRect(), texto = caja.querySelector("p");
+              const rango = document.createRange();
+              rango.selectNodeContents(texto);
+              const r = rango.getBoundingClientRect(), boton = document.getElementById("lectorCamaraBtn").getBoundingClientRect();
+              const x = (anillo.left + anillo.right) / 2, y = (anillo.top + anillo.bottom) / 2;
+              const extremo = Math.hypot(Math.max(x - r.left, r.right - x), Math.max(y - r.top, r.bottom - y));
+              const radio = Math.min(anillo.width, anillo.height) * (54 - 4.5) / 120;
+              return { dentro, total, cabe: r.width > 0 && extremo <= radio + 1,
+                libre: anillo.right <= boton.left || anillo.bottom <= boton.top,
+                visible: texto.textContent, anuncio: caja.querySelector("[aria-live]").textContent };
+            });
+          } finally {
+            lector.gente = original;
+            campo.value = "";
+            pintarLector();
+          }
+        });
+        for (const m of medidas) {
+          assert.ok(m.cabe && m.libre, w + "×" + h + " " + JSON.stringify(m));
+          assert.equal(m.visible, m.dentro + (m.total < 100 ? "/" : " de ") + m.total);
+          assert.equal(m.anuncio, "Han entrado " + m.dentro + " de " + m.total);
+        }
+      }
+      limpio(p);
+    });
+  }
+
   prueba("apagar la cámara deja sitio para la lista y encenderla recupera la vista", async e => {
     const p = await abrir(e);
     await p.tap("#lectorCamaraBtn");
