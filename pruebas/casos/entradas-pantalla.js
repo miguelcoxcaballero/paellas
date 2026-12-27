@@ -42,22 +42,45 @@ module.exports = prueba => {
     limpio(p);
   });
 
-  prueba("Enviar todas no oculta ninguna opción de persona ni de grupo", async e => {
+  const mirar = p => p.evaluate(() => {
+    const boton = document.getElementById("entradasEnviarBtn"), r = boton.getBoundingClientRect();
+    const lista = document.getElementById("entradasLista"), barra = document.querySelector(".barra-abajo").getBoundingClientRect();
+    const centro = nodo => {
+      const b = nodo.getBoundingClientRect();
+      return nodo.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+    };
+    const visibles = [...lista.querySelectorAll("header button, .fila-mas")].filter(n => n.getBoundingClientRect().bottom <= barra.top && n.getBoundingClientRect().top >= 60);
+    return { enviar: centro(boton), alcance: barra.top - r.bottom, encima: r.bottom <= lista.getBoundingClientRect().top, tapados: visibles.filter(n => !centro(n)).length };
+  });
+
+  prueba("Enviar todas queda junto al pulgar, se aparta al bajar y no tapa el final de la lista", async e => {
     const p = await preparar(e);
-    for (const [w, h] of [[320, 568], [375, 667], [390, 844], [568, 320]]) {
+    for (const [w, h] of [[320, 568], [375, 667], [390, 844]]) {
       await cambiar(p, w, h);
-      const problemas = await p.evaluate(() => {
-        const boton = document.getElementById("entradasEnviarBtn"), r = boton.getBoundingClientRect();
-        const lista = document.getElementById("entradasLista");
-        const centro = nodo => {
-          const b = nodo.getBoundingClientRect();
-          return nodo.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
-        };
-        const visibles = [...lista.querySelectorAll("header button, .fila-mas")].filter(n => n.getBoundingClientRect().bottom <= document.querySelector(".barra-abajo").getBoundingClientRect().top);
-        return { separado: r.bottom <= lista.getBoundingClientRect().top, enviar: centro(boton), tapados: visibles.filter(n => !centro(n)).length };
-      });
-      assert.deepEqual(problemas, { separado: true, enviar: true, tapados: 0 }, String(w));
+      await p.evaluate(() => { document.getElementById("sheetEntriesView").scrollTop = 0; });
+      await p.waitForFunction(() => getComputedStyle(document.getElementById("entradasEnviarBtn")).opacity === "1");
+      const inicio = await mirar(p);
+      assert.ok(inicio.enviar && inicio.alcance >= 0 && inicio.alcance < 40, w + " " + JSON.stringify(inicio));
+      await p.mouse.move(w / 2, h / 2);
+      await p.mouse.wheel(0, 300);
+      await p.waitForFunction(() => getComputedStyle(document.getElementById("entradasEnviarBtn")).opacity === "0");
+      await p.mouse.wheel(0, 20000);
+      await p.waitForTimeout(300);
+      assert.equal((await mirar(p)).tapados, 0, String(w));
+      // Aunque vuelva a aparecer, la última persona sigue libre.
+      await p.evaluate(() => document.querySelectorAll(".bajando").forEach(n => n.classList.remove("bajando")));
+      await p.waitForFunction(() => getComputedStyle(document.getElementById("entradasEnviarBtn")).opacity === "1");
+      const [ultima, boton] = await p.evaluate(() => [[...document.querySelectorAll("#entradasLista .fila-persona")].pop(), document.getElementById("entradasEnviarBtn")].map(n => { const r = n.getBoundingClientRect(); return [r.top, r.bottom]; }));
+      assert.ok(ultima[1] <= boton[0] + 1, w + ": " + ultima + " / " + boton);
     }
+    limpio(p);
+  });
+
+  prueba("con el móvil girado Enviar todas no oculta ninguna opción", async e => {
+    const p = await preparar(e);
+    await cambiar(p, 568, 320);
+    const { enviar, encima, tapados } = await mirar(p);
+    assert.deepEqual({ enviar, encima, tapados }, { enviar: true, encima: true, tapados: 0 });
     limpio(p);
   });
 

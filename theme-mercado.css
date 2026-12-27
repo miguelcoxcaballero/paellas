@@ -1041,19 +1041,7 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
   .vista-cima:not(:has(> :not(.principal):not(.hidden))) { display: none; }
   .barra { margin-top: 16px; gap: 4px; }
   .barra-buscar { flex: 1 1 200px; }
-  /* En Entradas la acción de lote comparte fila con los recuentos, sin tapar a nadie. */
-  .entradas .vista-cima:has(.cobro-resumen:not(.hidden)) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
-  #entradasEnviarBtn {
-    grid-area: 1 / 2 / 3; position: static !important; min-height: 44px !important; padding-inline: 12px !important;
-    border-radius: 999px !important; transform: none; z-index: auto;
-  }
-  #entradasEnviarBtn:enabled { opacity: 1; }
-  #entradasResumen:not(.hidden) { display: contents; }
-  #entradasResumen .cobro-importes { gap: 8px; font-size: 16px; }
-  #entradasResumen .datos { grid-area: 3 / 1 / 4 / -1; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
-  #entradasResumen .datos:empty { display: none; }
   #entradasBarra .barra-buscar { flex-basis: 80px; }
-  .entradas.vista { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
   .es-grupo > header .icono { margin-right: -8px; }
   .sub-cabeza { padding-top: 16px; }
   .sub-volver { display: none; }
@@ -1070,8 +1058,22 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
   .inscripcion { flex-direction: column; align-items: center; gap: 18px; text-align: center; }
   .inscripcion-botones { justify-content: center; }
 }
+/* En vertical «Enviar todas» queda abajo, al alcance del pulgar. Con el móvil girado no hay
+   sitio sin tapar la lista y comparte fila con los recuentos. */
+@media (max-width: 760px) and (max-height: 520px) and (orientation: landscape) {
+  .entradas .vista-cima:has(.cobro-resumen:not(.hidden)) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+  #entradasEnviarBtn {
+    grid-area: 1 / 2 / 3; position: static !important; min-height: 44px !important; padding-inline: 12px !important;
+    border-radius: 999px !important; transform: none; z-index: auto;
+  }
+  #entradasEnviarBtn:enabled { opacity: 1; }
+  #entradasResumen:not(.hidden) { display: contents; }
+  #entradasResumen .cobro-importes { gap: 8px; font-size: 16px; }
+  #entradasResumen .datos { grid-area: 3 / 1 / 4 / -1; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
+  #entradasResumen .datos:empty { display: none; }
+  .entradas.vista { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+}
 @media (max-width: 359px) {
-  #entradasEnviarBtn { gap: 6px; padding-inline: 10px !important; font-size: 14px !important; }
   #entradasResumen .cobro-importes > span { gap: 3px; }
   #entradasResumen .cobro-importes .ic { width: 20px; }
   #entradasBarra { gap: 0; margin-right: -6px; }

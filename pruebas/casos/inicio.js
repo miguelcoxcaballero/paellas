@@ -148,7 +148,7 @@ module.exports = (prueba) => {
     const d = crearDelegacion();
     await Promise.all([["entradas", "entries"], ["puerta", "door"], ["ajustes", "settings"], ["historial", "history"], ["tabla", "table"], ["archivos", "files"], ["diseno", "design"]].map(async ([ver, vista]) => {
       const p = await e.persona(d.google, "ana", { hash: "#paella=" + d.primavera.id + "&ver=" + ver, sinEsperar: true });
-      const ahi = () => p.waitForFunction((v) => state.spreadsheetViewMode === v, vista);
+      const ahi = () => p.waitForFunction((v) => state.spreadsheetViewMode === v && hojaLeida(), vista);
       await ahi(); await p.reload(); await ahi();
       assert.match(p.url(), new RegExp("ver=" + ver));
       limpio(p);
