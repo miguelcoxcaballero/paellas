@@ -3,9 +3,9 @@ const assert = require("node:assert/strict");
 const { crearDelegacion } = require("../apoyo/datos");
 const { abrirGrupos, irA, limpio } = require("../apoyo/pasos");
 
-async function puerta(e) {
+async function puerta(e, cuenta = "ana") {
   const d = crearDelegacion();
-  const p = await e.persona(d.google, "ana", { ancho: 390, alto: 844 });
+  const p = await e.persona(d.google, cuenta, { ancho: 390, alto: 844 });
   await abrirGrupos(p, d);
   await irA(p, "door");
   await p.waitForSelector("#lectorLista .fila-persona");
@@ -240,6 +240,92 @@ module.exports = prueba => {
     assert.equal(await titulo(), "Ya ha entrado");
     assert.equal(await p.evaluate(c => buscarEnLector(lector, c)?.marca, a.code), "anterior");
     assert.deepEqual(registro().map(f => f[4]), ["Entra", "Entra"]);
+    limpio(p);
+  });
+
+  for (const cambio of ["la misma persona", "otra persona", "otro orden", "otra puerta"])
+    prueba("el recibo que llega en modo lectura se comprueba al recuperar edición con " + cambio, async e => {
+      const { p, d, a, fila, celdas, registro, cambiar, corte, ficha, pulsar, titulo } = await puerta(e, "bea");
+      const permiso = d.primavera.permisosPropios.find(i => i.email === d.google.usuarios.get("bea").emailAddress);
+      const actualizar = () => p.evaluate(async () => {
+        lector.fichaLeida = 0;
+        lector.leido -= 16000;
+        await refrescarLector();
+        clearTimeout(relojLector);
+      });
+      const escritos = () => d.google.registro.filter(r => r.metodo === "POST" && r.url.includes("spreadsheets/")).length;
+      await ficha();
+      corte({ despues: () => {
+        d.google.fallar({ si: /values:batchGet/, metodo: "GET", veces: 1, cuerpo: { valueRanges: [] } });
+      } });
+      await pulsar();
+      assert.equal(await titulo(), "Sin confirmar");
+      await pulsar("Seguir");
+      assert.equal(registro().length, 1);
+      const antes = escritos();
+      permiso.role = "reader";
+      await actualizar();
+      assert.equal(await p.evaluate(() => lector.canEdit), false);
+      if (cambio === "otra persona") cambiar("persona");
+      if (cambio === "otro orden") cambiar("orden");
+      if (cambio === "otra puerta") {
+        d.google.filas(d.hoja.id, "Registro de entradas").push([a.clave, "11:00", "", "", "Anulada", "segunda anula " + registro()[0][5]]);
+        d.google.tocar(d.hoja.id);
+      }
+      await actualizar();
+      assert.equal(escritos(), antes, "en lectura no se modifica la hoja");
+      permiso.role = "writer";
+      await actualizar();
+      assert.equal(await p.evaluate(() => lector.canEdit), true);
+      const actual = celdas().find(f => f[a.codeCol] === a.code);
+      if (cambio === "otra persona" || cambio === "otra puerta") {
+        assert.deepEqual(registro().map(f => f[4]), ["Entra", "Anulada"]);
+        assert.notEqual(actual[a.statusCol], "HA ENTRADO");
+      } else {
+        assert.deepEqual(registro().map(f => f[4]), ["Entra"]);
+        assert.equal(actual[a.statusCol], "HA ENTRADO");
+        assert.equal(actual[a.scannedAtCol], registro()[0][1]);
+        if (cambio === "otro orden") assert.notEqual(fila(a)[a.statusCol], "HA ENTRADO");
+      }
+      const despues = escritos();
+      await actualizar();
+      assert.equal(escritos(), despues);
+      limpio(p);
+    });
+
+  prueba("el recibo que llega en modo lectura tras cambiar el titular se corrige al recuperar edición", async e => {
+    const { p, d, a, fila, registro, cambiar, corte, ficha, pulsar, titulo } = await puerta(e, "bea");
+    const permiso = d.primavera.permisosPropios.find(i => i.email === d.google.usuarios.get("bea").emailAddress);
+    await ficha();
+    // Se recibe la marca, pero la lectura que la confirma ya viene sin edición.
+    await p.evaluate(() => {
+      const pedir = window.fetch;
+      window.fetch = async (...args) => {
+        const respuesta = await pedir(...args);
+        if (String(args[0]).includes(":append")) {
+          window.fetch = pedir;
+          lector.fichaLeida = 0;
+        }
+        return respuesta;
+      };
+    });
+    corte({ despues: () => { cambiar("persona"); permiso.role = "reader"; } });
+    await pulsar();
+    assert.equal(await titulo(), "Sin confirmar");
+    assert.equal(await p.evaluate(() => lector.canEdit), false);
+    assert.deepEqual(registro().map(f => f[4]), ["Entra"]);
+    await pulsar("Seguir");
+    permiso.role = "writer";
+    await p.evaluate(async () => {
+      lector.fichaLeida = 0;
+      lector.leido -= 16000;
+      await refrescarLector();
+    });
+    assert.equal(await p.evaluate(() => lector.canEdit), true);
+    assert.deepEqual(registro().map(f => f[4]), ["Entra", "Anulada"]);
+    assert.ok(registro()[1][5].endsWith(" anula " + registro()[0][5]));
+    assert.notEqual(fila(a)[a.statusCol], "HA ENTRADO");
+    assert.equal(await p.evaluate(c => buscarEnLector(lector, c).dentro, a.code), false);
     limpio(p);
   });
 };

@@ -6306,6 +6306,7 @@
     async function descartarAccesoCambiado(este, p, marca) {
       const actual = buscarEnLector(este, p.clave);
       if (actual && !cambioEnPuerta(p, actual)) return false;
+      if (este === lector && !este.canEdit) este.porConfirmar.set(p.clave, { marca, entrada: p });
       if (!este.canEdit || este !== lector) throw errorGoogle("La entrada ha cambiado. Revisa el registro.", { cambiado: true });
       await apuntarEnRegistro(este, Object.assign({}, p, { marca }), PaellasNucleo.ANULADA, true);
       return true;
@@ -6314,9 +6315,11 @@
       // Una lectura posterior a un corte debe comprobar también la persona y el pago.
       for (const [clave, pendiente] of Array.from(este.porConfirmar)) {
         if (!movimientos.get(clave)?.some(f => f[5] === pendiente.marca)) continue;
-        este.porConfirmar.delete(clave);
         if (avisoActual?.pendiente === pendiente.marca) quitarAviso("puerta");
-        if (!este.canEdit || pendiente.correccion) continue;
+        // El registro puede llegar en modo lectura. No perder la comprobación pendiente.
+        if (!este.canEdit && !pendiente.correccion) continue;
+        este.porConfirmar.delete(clave);
+        if (pendiente.correccion) continue;
         if (pendiente.entrada) {
           const actual = buscarEnLector(este, clave);
           const vigente = actual || PaellasNucleo.entradaVigente(este.registro, clave);
