@@ -150,7 +150,8 @@ module.exports = prueba => {
       await loadTicketLibraries();
       const base = { name: "Prueba", groupTitle: "Grupo de prueba", code: "PAE-PRUEBA01",
         role: "asistente", number: "03", email: "ejemplo@example.com", phone: "000000000", dni: "00000000A" };
-      const personas = [base, ...[60, 80, 65, 110].map((n, i) => ({
+      const anchos = ["TAV".repeat(5), "Œ".repeat(9), "YA".repeat(6) + " Łódź"];
+      const personas = [base, ...anchos.map(name => ({ ...base, name })), ...[60, 80, 65, 110].map((n, i) => ({
         ...base, name: i === 2 ? "W".repeat(n) : "Nombre con apellidos ".repeat(6).slice(0, n),
         groupTitle: "Nombre de grupo ".repeat(6).slice(0, [48, 65, 50, 90][i]),
         email: "m".repeat([55, 49, 64, 50][i]) + "@entradas.example.com",
@@ -184,8 +185,10 @@ module.exports = prueba => {
               const [texto, x, base, opciones] = a;
               const alto = doc.getFontSize() * 25.4 / 72;
               const lineas = opciones?.maxWidth ? doc.splitTextToSize(texto, opciones.maxWidth) : [].concat(texto);
+              // Al imprimir se avanza letra a letra. La ligadura Œ ocupa un cuadratín.
+              const medidas = { doKerning: false, widths: { ...doc.getFont().metadata.Unicode.widths, 338: 100 } };
               lineas.forEach((s, i) => hoja().cajas.push({ x, y: base + alto * (i * 1.15 - .75),
-                w: doc.getTextWidth(s), h: alto * .9, s, color: doc.getTextColor() }));
+                w: doc.getStringUnitWidth(s, medidas) * alto, h: alto * .9, s, color: doc.getTextColor() }));
             }
             return imprimir(...a);
           };
@@ -197,7 +200,7 @@ module.exports = prueba => {
         return medidas;
       } finally { window.jspdf.jsPDF = original; }
     });
-    assert.equal(paginas.length, 25);
+    assert.equal(paginas.length, 40);
     for (const [i, pagina] of paginas.entries()) {
       const { cabecera, pie, cajas } = pagina;
       assert.equal(cajas.filter(c => !c.s && c.w >= 32).length, 1);

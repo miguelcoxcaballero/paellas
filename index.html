@@ -4541,6 +4541,19 @@
         const codigos = doc.getFont().metadata.Unicode.encoding.WinAnsiEncoding;
         const especial = s => /[^\x20-\x7e\xa0-\xff]/.test(s) &&
           Array.from(s).some(c => c.charCodeAt(0) > 255 && !codigos[c.charCodeAt(0)]);
+        // El PDF imprime sin ajustar pares como AV. Completar las métricas WinAnsi que
+        // faltan en jsPDF con los avances de Helvetica, en milésimas de cuadratín.
+        const medidas = {};
+        for (const peso of ["normal", "bold"]) {
+          doc.setFont("helvetica", peso);
+          const widths = { ...doc.getFont().metadata.Unicode.widths };
+          const extras = [["Œ", 1000], ["œ", 944], ["ŠÝÞ", 667], ["Ž", 611], ["Ð", 722],
+            ["¼½¾", 834], ["×", 584], ["€", 556], ["ðþ", peso === "bold" ? 611 : 556]];
+          for (const [letras, avance] of extras) {
+            for (const letra of letras) widths[letra.charCodeAt(0)] = avance * widths.fof / 1000;
+          }
+          medidas[peso] = { widths, kerning: {} };
+        }
         const rotulos = new Map(), px = 96;
         let pincel, segmentos;
         function fuente(peso) {
@@ -4551,7 +4564,8 @@
         }
         function lineasEspeciales(valor, maximo, peso) {
           const ctx = fuente(peso), lineas = [];
-          const cabe = s => ctx.measureText(s).width <= maximo;
+          const cabe = s => (especial(s) ? ctx.measureText(s).width :
+            doc.getStringUnitWidth(s, medidas[peso]) * px) <= maximo;
           let linea = "";
           for (const palabra of valor.split(" ")) {
             const intento = linea ? linea + " " + palabra : palabra;
@@ -4602,7 +4616,7 @@
           doc.setFont("helvetica", weight);
           for (;;) {
             doc.setFontSize(size);
-            const lines = local ? lineasEspeciales(value, width * px * 72 / (size * 25.4) - 4, weight) : doc.splitTextToSize(value, width);
+            const lines = local ? lineasEspeciales(value, width * px * 72 / (size * 25.4) - 4, weight) : doc.splitTextToSize(value, width, medidas[weight]);
             if (lines.length <= rows || size <= minimum) {
               const mm = size * 25.4 / 72;
               return { lines, weight, size, width, local, baseline: mm * .8, height: mm * (1 + (lines.length - 1) * 1.15) };
