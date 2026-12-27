@@ -1111,7 +1111,7 @@
     <section id="envioCard" class="card modal-card formulario envio">
       <div class="envio-cabecera">
         <h2 id="envioTitulo" class="formulario-titulo" tabindex="-1">Enviar entradas</h2>
-        <label id="envioTodasFila" class="envio-todas"><input id="envioTodas" type="checkbox"><span id="envioCuantas"></span></label>
+        <label id="envioTodasFila" class="envio-todas"><input id="envioTodas" type="checkbox" aria-label="Seleccionar todas las entradas disponibles" aria-describedby="envioCuantas"><span id="envioCuantas"></span></label>
       </div>
       <p id="envioTexto" class="formulario-texto con-aviso hidden"></p>
       <ul id="envioLista" class="personas"></ul>
@@ -5023,7 +5023,8 @@
       });
       const avisoEnvio = document.getElementById("envioTexto");
       avisoEnvio.classList.toggle("hidden", !sinCorreo.length);
-      avisoEnvio.innerHTML = trazo("unsubscribe") + "<span>" + cuantos(sinCorreo.length, "persona", "personas") + " sin correo válido. Descarga su entrada y dásela tú.</span>";
+      avisoEnvio.innerHTML = sinCorreo.length ? trazo("unsubscribe") + "<span>" + cuantos(sinCorreo.length, "persona", "personas") +
+        " sin correo válido. Descarga " + (sinCorreo.length === 1 ? "su entrada." : "sus entradas.") + "</span>" : "";
       envio.sugerido = mensajeEntrada(evento);
       document.getElementById("envioMensaje").value = envio.sugerido;
       setStatusOnElement(document.getElementById("envioEstado"), "", "");
@@ -5468,6 +5469,14 @@
     document.getElementById("entradasBuscar").addEventListener("input", pintarEntradas);
     Object.keys(FILTROS_ENTRADAS).forEach(function (id) {
       document.getElementById(id).addEventListener("click", function () { filtroEntradas = filtroEntradas === id ? "" : id; pintarEntradas(); });
+    });
+    // El título recibe el foco al abrir, pero no es una parada normal del tabulador.
+    document.getElementById("envioTitulo").addEventListener("keydown", function (event) {
+      if (event.key !== "Tab" || !event.shiftKey || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const enviar = document.getElementById("envioConfirmarBtn");
+      (enviar.disabled ? document.getElementById("envioCancelBtn") : enviar).focus();
     });
     document.getElementById("envioConfirmarBtn").addEventListener("click", enviarMarcadas);
     document.getElementById("envioCancelBtn").addEventListener("click", cerrarEnvio);

@@ -3,8 +3,12 @@ const assert = require("node:assert/strict");
 const { crearDelegacion } = require("../apoyo/datos");
 const { abrirGrupos, irA, limpio } = require("../apoyo/pasos");
 
-async function preparar(e, ancho = 390, alto = 844) {
+async function preparar(e, ancho = 390, alto = 844, sinCorreo = 0) {
   const d = crearDelegacion();
+  if (sinCorreo) {
+    const filas = d.google.filas(d.hoja.id, d.PESTANA);
+    for (const numero of ["03", "02"].slice(0, sinCorreo)) filas[1][filas[0].indexOf("Asistente " + numero + " - email UPV")] = "";
+  }
   const p = await e.persona(d.google, "ana", { ancho, alto });
   await abrirGrupos(p, d);
   await irA(p, "entries");
@@ -38,6 +42,49 @@ async function cabe(p, estado) {
 }
 
 module.exports = prueba => {
+
+  prueba("el foco de la confirmación no sale a la lista que hay detrás al retroceder", async e => {
+    const { p, d } = await preparar(e, 1280, 800);
+    await abrir(p);
+    for (const destino of ["envioConfirmarBtn", "envioCancelBtn"]) {
+      await p.focus("#envioTitulo");
+      await p.keyboard.press("Shift+Tab");
+      assert.equal(await p.evaluate(() => document.activeElement.id), destino);
+      await p.keyboard.press("Tab");
+      assert.equal(await p.evaluate(() => document.activeElement.id), "envioTodas");
+      await p.keyboard.press("Space");
+    }
+    await p.keyboard.press("Escape");
+    assert.equal(d.google.avisos.length, 0);
+    limpio(p);
+  });
+
+  for (const faltan of [0, 1, 2]) {
+    prueba("la confirmación describe la selección y solo avisa de correos que faltan (" + faltan + ")", async e => {
+      const { p } = await preparar(e, 568, 320, faltan);
+      await abrir(p);
+      const aviso = faltan === 0 ? "" : faltan === 1 ?
+        "1 persona sin correo válido. Descarga su entrada." : "2 personas sin correo válido. Descarga sus entradas.";
+      const descripcion = id => p.locator("#" + id).evaluate(n => {
+        const detalle = document.getElementById(n.getAttribute("aria-describedby"));
+        return detalle ? (detalle.querySelector(".sr-only") || detalle).textContent.trim() : "";
+      });
+      assert.equal(await descripcion("envioModal"), aviso);
+      assert.equal(await p.isVisible("#envioTexto"), !!faltan);
+      const todas = p.getByRole("checkbox", { name: "Seleccionar todas las entradas disponibles", exact: true });
+      assert.equal(await todas.count(), 1);
+      const total = await p.locator("#envioLista input").count();
+      assert.equal(await descripcion("envioTodas"), (total - faltan) + " de " + total + " personas");
+      await todas.click();
+      assert.equal(await descripcion("envioTodas"), "0 de " + total + " personas");
+      await p.locator("#envioLista input:enabled").first().check();
+      assert.equal(await descripcion("envioTodas"), "1 de " + total + " personas");
+      assert.ok(await todas.evaluate(n => n.indeterminate));
+      await cabe(p, "selección parcial");
+      limpio(p);
+    });
+  }
+
   prueba("el envío permite revisar la selección, el mensaje y las acciones en horizontal", async e => {
     const { p, d } = await preparar(e, 568, 320);
     await abrir(p);
