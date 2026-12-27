@@ -4736,9 +4736,10 @@
           if (!mismoDestinatario(anterior, p) || (anterior.guardado && anterior.code !== p.code)) throw cambio();
           return true;
         };
-        const gente = await emitirEntradas(lista.map(function (g) { return g.id; }), incluir);
-        vigente();
+        // Comprobar el diseño antes de marcar ninguna entrada como emitida en Sheets.
         const design = await disenoParaEntradas();
+        vigente();
+        const gente = await emitirEntradas(lista.map(function (g) { return g.id; }), incluir);
         vigente();
         const blob = await dibujarEntradas(gente, design);
         // Un solo repaso del lote. Importa el código, no la posición de la fila.
@@ -5117,9 +5118,11 @@
         const padre = (await hojaDeEnvio(actual.hoja, esperada)).parents[0];
         if (actual.parar || !envioVigente(actual)) throw errorGoogle("Envío detenido.");
         state.entradasParentFolderId = padre;
+        const design = await disenoParaEntradas();
+        if (actual.parar || !envioVigente(actual)) throw errorGoogle("Envío detenido.");
         const claves = new Set(filas.map(function (f) { return f.persona.key; }));
         const gente = await emitirEntradas(Array.from(new Set(filas.map(function (f) { return f.persona.groupId; }))), function (p) { return claves.has(p.key); });
-        let design, evento, carpeta, comprobar;
+        let evento, carpeta, comprobar;
         for (const fila of filas) {
           if (actual.parar || !envioVigente(actual)) break;
           const anterior = fila.persona;
@@ -5139,8 +5142,6 @@
             continue;
           }
           if (!carpeta) {
-            design = await disenoParaEntradas();
-            if (actual.parar || !envioVigente(actual)) break;
             evento = effectiveTicketEventName(design);
             if (mensaje.value === actual.sugerido) {
               actual.sugerido = mensajeEntrada(evento);

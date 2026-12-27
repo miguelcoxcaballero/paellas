@@ -46,7 +46,9 @@ module.exports = prueba => {
           await p.waitForFunction(env => env ? envio && !envio.enviando :
             !document.querySelector("#entradasPdfBtn").classList.contains("esperando"), enviar, { timeout: 24000 });
         };
+        const inicio = d.google.registro.length;
         await intentar();
+        assert.ok(!d.google.registro.slice(inicio).some(r => r.metodo !== "GET"), "Se ha emitido sin poder leer el diseño");
         assert.deepEqual(await p.evaluate(() => titulos), []);
         assert.equal(descargados.length + d.google.avisos.length, 0);
         assert.ok(![...d.google.archivos.values()].some(f => f.mimeType === "application/pdf"));
@@ -61,6 +63,31 @@ module.exports = prueba => {
       });
     }
   }
+
+  prueba("Parar durante la lectura del diseño no genera códigos ni marca las entradas como emitidas", async e => {
+    const { p, d } = await preparar(e);
+    await p.click("#entradasEnviarBtn");
+    await p.click("#envioTodas");
+    const primera = p.locator("#envioLista li input").first();
+    await primera.check();
+    let leyendo = false, soltar;
+    const espera = new Promise(ok => { soltar = ok; });
+    d.google.fallar({ si: /alt=media/, veces: 1, despues: () => { leyendo = true; return espera; } });
+    const inicio = d.google.registro.length;
+    try {
+      await p.click("#envioConfirmarBtn");
+      await hasta(() => leyendo, "lectura antes de enviar");
+      await p.click("#envioCancelBtn");
+    } finally { soltar(); }
+    await p.waitForFunction(() => envio && !envio.enviando, null, { timeout: 24000 });
+    assert.ok(!d.google.registro.slice(inicio).some(r => r.metodo !== "GET"));
+    assert.ok(await primera.isChecked());
+    assert.equal(d.google.avisos.length, 0);
+    await p.click("#envioConfirmarBtn");
+    await p.waitForFunction(() => envio && !envio.enviando, null, { timeout: 24000 });
+    assert.equal(d.google.avisos.length, 1);
+    limpio(p);
+  });
 
   for (const quitar of ["archivo", "carpeta"]) {
     prueba("el título retirado de Drive no reaparece en el editor ni al imprimir (" + quitar + ")", async e => {
