@@ -1274,6 +1274,12 @@ html.keyboard-open #lectorLista .persona-fila { min-height: 50px; padding-block:
   .lector-ficha-datos { margin: 0; }
   .lector-ficha-botones.son-tres { flex-direction: row; }
   .lector-ficha-botones.son-tres .btn { flex: 1 1 0; width: auto; }
+  .lector-ficha-botones.son-tres #lectorSeguirBtn { flex: 0 1 21%; min-width: max-content; }
+}
+@media (min-width: 460px) and (max-height: 320px) {
+  #lectorFicha .lector-ficha-dentro:has(.son-tres) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lector-ficha-dentro:has(.son-tres) .lector-ficha-icono .ic { width: 40px; height: 40px; margin-bottom: 4px; }
+  .lector-ficha-botones.son-tres { margin-top: 12px; }
 }
 /* Con tres salidas, en un móvil bajo encogen los espacios y el icono, no los botones. */
 @media (min-height: 521px) and (max-height: 700px) {

@@ -146,4 +146,57 @@ module.exports = prueba => {
     await recursosLibres(p);
     limpio(p);
   });
+
+  for (const momento of ["antes de preparar", "al marcar", "al deshacer", "cambiar de sección"]) {
+    prueba("la comprobación de puerta se limita a la paella abierta: " + momento, async e => {
+      const { p, d } = await abrir(e, "");
+      await p.evaluate(async preparar => {
+        clearTimeout(relojLector);
+        await lector.turno;
+        if (preparar) await enTurnoLector(lector, () => prepararUnaVez(lector));
+      }, momento !== "antes de preparar");
+      const marcar = () => p.locator("#lectorLista .cobro").first().click();
+      if (momento === "al deshacer") {
+        await marcar();
+        await p.locator(".aviso-accion:has-text('Deshacer')").waitFor();
+        await p.evaluate(async () => { await lector.turno; });
+      }
+      const escrituras = () => d.google.registro.filter(r => r.metodo === "POST" && r.url.includes("spreadsheets/"));
+      const antes = escrituras().length;
+      await p.evaluate(() => {
+        window.anterior = lector;
+        const original = window.fetch;
+        window.fetch = async (...args) => {
+          const respuesta = await original(...args);
+          if (String(args[0]).includes("values:batchGet")) {
+            window.fetch = original;
+            await new Promise(resolve => { window.seguirEntrada = resolve; });
+          }
+          return respuesta;
+        };
+      });
+      if (momento === "al deshacer") await p.click(".aviso-accion:has-text('Deshacer')");
+      else await marcar();
+      await p.waitForFunction(() => !!window.seguirEntrada);
+      if (momento === "cambiar de sección") await irA(p, "groups");
+      else {
+        await p.evaluate(() => returnToDrive());
+        await p.click("#paellasGrid .fila-abrir:has-text('" + d.bienvenida.name + "')");
+        await irA(p, "door");
+        await p.waitForSelector("#lectorLista li");
+      }
+      await p.evaluate(async () => {
+        window.seguirEntrada();
+        await window.anterior.turno;
+      });
+      const nuevas = escrituras().slice(antes);
+      if (momento === "cambiar de sección") assert.equal(nuevas.filter(r => r.url.includes(":append")).length, 1);
+      else {
+        assert.equal(nuevas.length, 0);
+        assert.equal(await p.isVisible("#lectorFicha"), false);
+        assert.equal(await p.isVisible("#avisos .aviso-accion"), false);
+      }
+      limpio(p);
+    });
+  }
 };

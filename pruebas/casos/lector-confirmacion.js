@@ -639,4 +639,70 @@ module.exports = prueba => {
       limpio(t.p);
     });
   }
+
+  for (const [cambio, esperado, puede] of [
+    ["persona", "El acceso ha cambiado", false], ["dni", "El acceso ha cambiado", false],
+    ["retirado", "Ya no está en la lista", false], ["repetido", "Código repetido", false],
+    ["otra puerta", "Ya ha entrado", false], ["lectura", "Acceso anulado", false],
+    ["pago", "Acceso anulado", true], ["orden", "Acceso anulado", true]
+  ]) prueba("al terminar de anular, el recibo abierto se actualiza al cambiar " + cambio, async e => {
+    const t = await puerta(e, "bea");
+    const refrescar = () => t.p.evaluate(async () => {
+      lector.fichaLeida = 0;
+      lector.leido -= 16000;
+      await refrescarLector();
+      clearTimeout(relojLector);
+    });
+    await t.ficha();
+    await t.pulsar();
+    await t.pulsar("Seguir");
+    await t.ficha();
+    await t.pulsar("Anular");
+    await t.pulsar();
+    assert.equal(await t.titulo(), "Acceso anulado");
+    assert.equal(await t.p.isVisible("#lectorConfirmarBtn"), true);
+    const permiso = t.d.primavera.permisosPropios.find(i => i.email === t.d.google.usuarios.get("bea").emailAddress);
+    if (cambio === "lectura") permiso.role = "reader";
+    else if (cambio === "otra puerta") {
+      t.d.google.filas(t.d.hoja.id, "Registro de entradas").push(
+        [t.a.code, "12:02:13", t.a.name, "Otra puerta", "Entra", "otro-paso"]);
+      t.d.google.tocar(t.d.hoja.id);
+    } else t.cambiar(cambio);
+    await refrescar();
+    assert.equal(await t.titulo(), esperado);
+    assert.equal(await t.p.isVisible("#lectorConfirmarBtn"), puede);
+    assert.equal(t.peticiones().length, 2);
+    if (cambio === "pago") assert.match(await t.p.textContent("#lectorFichaDetalle"), /No ha pagado/);
+    if (cambio === "lectura") {
+      permiso.role = "writer";
+      await refrescar();
+      assert.equal(await t.titulo(), "Acceso anulado");
+      assert.equal(await t.p.isVisible("#lectorConfirmarBtn"), true);
+    }
+    if (cambio === "orden" || cambio === "lectura") {
+      await t.pulsar();
+      assert.equal(await t.titulo(), "Dentro");
+      assert.deepEqual(t.registro().map(f => f[4]), ["Entra", "Anulada", "Entra"]);
+    }
+    limpio(t.p);
+  });
+
+  for (const cambio of ["persona", "dni", "repetido", "retirado", "pago", "orden"]) {
+    prueba("al terminar de anular, Deshacer comprueba el acceso tras cambiar " + cambio, async e => {
+      const t = await puerta(e);
+      await t.p.locator("#lectorLista .cobro").first().click();
+      const deshacer = t.p.locator(".aviso-accion:has-text('Deshacer')");
+      await deshacer.waitFor();
+      t.corte({ despues: () => t.cambiar(cambio) });
+      await deshacer.click();
+      await t.p.waitForFunction(() => document.querySelector("#avisos .aviso p") && !document.querySelector("#avisos .aviso-accion"));
+      await t.p.evaluate(async () => { await lector.turno; });
+      const texto = await t.p.textContent("#avisos .aviso p");
+      if (cambio === "orden") assert.equal(texto, t.a.name + " puede volver a entrar.");
+      else assert.equal(texto, "Acceso anulado.");
+      assert.deepEqual(t.registro().map(f => f[4]), ["Entra", "Anulada"]);
+      assert.equal(t.peticiones().length, 2);
+      limpio(t.p);
+    });
+  }
 };
