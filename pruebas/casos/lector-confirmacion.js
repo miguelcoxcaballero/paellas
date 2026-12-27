@@ -560,4 +560,41 @@ module.exports = prueba => {
       limpio(t.p);
     });
   }
+
+  for (const [cambio, esperado] of [
+    ["persona", "El acceso ha cambiado"], ["dni", "El acceso ha cambiado"],
+    ["retirado", "Ya no está en la lista"], ["repetido", "Código repetido"],
+    ["orden", "Acceso anulado"]
+  ]) for (const corte of [false, true]) {
+    prueba("el recibo de anulación permite volver a entrar solo al mismo titular: " + cambio + (corte ? " tras un corte" : ""), async e => {
+      const t = await puerta(e);
+      await t.ficha();
+      await t.pulsar();
+      await t.pulsar("Seguir");
+      await t.ficha();
+      await t.pulsar("Anular");
+      t.corte({ despues: () => {
+        t.cambiar(cambio);
+        if (corte) t.d.google.fallar({ si: /values:batchGet/, metodo: "GET", veces: 1, cuerpo: { valueRanges: [] } });
+      } });
+      await t.pulsar();
+      if (corte) {
+        assert.equal(await t.titulo(), "Sin confirmar");
+        await t.pulsar();
+      }
+      assert.equal(await t.titulo(), esperado);
+      assert.equal(await t.p.isVisible("#lectorConfirmarBtn"), cambio === "orden");
+      assert.deepEqual(t.registro().map(f => f[4]), ["Entra", "Anulada"]);
+      assert.equal(t.peticiones().length, 2);
+      if (cambio === "orden") {
+        assert.equal(await t.p.textContent("#lectorFichaDatos strong"), t.a.name);
+        await t.pulsar();
+        assert.equal(await t.titulo(), "Dentro");
+        assert.deepEqual(t.registro().map(f => f[4]), ["Entra", "Anulada", "Entra"]);
+      } else {
+        assert.equal(await t.p.locator("#lectorFichaDatos strong").count(), 0);
+      }
+      limpio(t.p);
+    });
+  }
 };

@@ -6208,6 +6208,7 @@
     }
     const codigoRepetido = { titulo: "Código repetido", detalle: "Hay varias personas con ese código. Revisa la hoja." };
     const codigoRetirado = { titulo: "Ya no está en la lista", detalle: "Alguien ha cambiado su grupo hace un momento." };
+    const accesoCambiado = { titulo: "El acceso ha cambiado", detalle: "Vuelve a leer la entrada." };
     function mostrarCodigoInvalido(este, aviso) {
       este.persona = {};
       este.resuelto = true;
@@ -6515,7 +6516,7 @@
         const actual = revisarAcceso(este, p);
         if (actual === codigoRepetido || actual === codigoRetirado) mostrarCodigoInvalido(este, actual);
         else if (!actual.ya || actual.ya.marca !== p.marca || cambioEnPuerta(p, actual.ya)) {
-          mostrarCodigoInvalido(este, { titulo: "El acceso ha cambiado", detalle: "Vuelve a leer la entrada." });
+          mostrarCodigoInvalido(este, accesoCambiado);
         } else mostrarDentro(este, actual.ya, "Nuevo acceso apuntado.");
         pintarLector();
       } catch (err) {
@@ -6552,7 +6553,7 @@
         await enTurnoLector(este, function () { return leerLector(este); });
         if (este !== lector) return;
         const ahora = buscarEnLector(este, p.clave);
-        if (anulacion && ahora && !ahora.dentro) anulacionConfirmada(este, ahora);
+        if (anulacion && !ahora?.dentro) anulacionConfirmada(este, p);
         else mostrarFichaActual(este, p);
         ponerEstadosPendientes(este);
         pintarLector();
@@ -6561,8 +6562,13 @@
       } finally { este.ocupado = false; }
     }
     function anulacionConfirmada(este, p) {
+      // El botón de volver a entrar corresponde a la persona cuya entrada se anuló.
+      const actual = revisarAcceso(este, p);
+      if (actual === codigoRepetido || actual === codigoRetirado) return mostrarCodigoInvalido(este, actual);
+      const ahora = actual.ahora || actual.revisar;
+      if (!ahora || ahora.name !== p.name || ahora.dni !== p.dni) return mostrarCodigoInvalido(este, accesoCambiado);
       este.resuelto = true;
-      const ahora = buscarEnLector(este, p.clave) || p, debe = deudaDe(ahora);
+      const debe = deudaDe(ahora);
       fichaLector("Acceso anulado", "nota", debe ? debe.titulo + (debe.corto ? ", " + debe.corto + " en total" : "") : "", ahora, {
         si: este.canEdit ? "Dejar entrar" : "", alSi: function () { dejarEntrar(ahora); },
         no: document.getElementById("puertaView").classList.contains("con-camara") ? "Volver al escáner" : "Volver a la lista"
