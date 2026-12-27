@@ -489,4 +489,34 @@ module.exports = prueba => {
       });
     }
   }
+
+  prueba("una segunda pasada que llega tarde no cambia la ficha de otra puerta", async e => {
+    const t = await puerta(e);
+    await t.ficha();
+    await t.pulsar();
+    await t.pulsar("Seguir");
+    await t.ficha();
+    const primera = t.registro()[0];
+    t.corte({ despues: () => {
+      // La otra puerta anula el primer acceso y vuelve a admitir a la persona
+      // antes de que llegue a la hoja la repetición enviada desde esta puerta.
+      const filas = t.d.google.filas(t.d.hoja.id, "Registro de entradas");
+      const tardia = filas.pop();
+      filas.push(
+        [primera[0], "12:04", primera[2], "Otra puerta", "Anulada", "segunda anula " + primera[5]],
+        [primera[0], "12:06", primera[2], "Otra puerta", "Entra", "tercera"],
+        tardia
+      );
+      t.d.google.tocar(t.d.hoja.id);
+    } });
+    await t.pulsar("OtraVez");
+    assert.notEqual(await t.titulo(), "Dentro");
+    assert.equal(t.peticiones().length, 2);
+    assert.deepEqual(t.registro().map(f => f[4]), ["Entra", "Anulada", "Entra", "Entra otra vez"]);
+    const actual = await t.p.evaluate(c => buscarEnLector(lector, c), t.a.code);
+    assert.equal(actual.marca, "tercera");
+    assert.equal(actual.hora, "12:06");
+    assert.equal(actual.otra, "");
+    limpio(t.p);
+  });
 };

@@ -143,11 +143,13 @@
   const OTRA_VEZ = "Entra otra vez";
   const ENVIADA = "Enviada ";
   const ANULA_A = " anula ";
-  // Sin añadir columnas: cada marca sigue siendo única. Una anulación hace
-  // referencia al acceso exacto, aunque otra puerta ya haya admitido a la persona.
+  const REPITE = " repite ";
+  // Sin añadir columnas, tanto una anulación como un nuevo paso apuntan al
+  // acceso exacto que se revisó en la puerta.
   function marcaRegistro(que, persona) {
     const id = codigoNuevo().slice(4);
     if (que === ANULADA) return id + ANULA_A + (persona.marca || "manual");
+    if (que === OTRA_VEZ) return id + REPITE + (persona.marca || "manual");
     return persona.enviada ? ENVIADA + id : id;
   }
   function leerRegistro(filas, codigo) {
@@ -158,17 +160,19 @@
       if (limpiarCodigo(fila && fila[0]) !== buscado) return;
       const que = texto(fila[4]).trim();
       const marca = texto(fila[5]);
-      if (que === ANULADA) {
-        const separador = marca.indexOf(ANULA_A);
-        // Las anulaciones antiguas no contienen una referencia.
-        if (separador >= 0 && marca.slice(separador + ANULA_A.length) !== (vigente?.marca || "manual")) return;
+      if (que === ANULADA || que === OTRA_VEZ) {
+        const nexo = que === ANULADA ? ANULA_A : REPITE;
+        const separador = marca.indexOf(nexo);
+        // Los registros anteriores no contienen una referencia.
+        if (separador >= 0 && marca.slice(separador + nexo.length) !== (vigente?.marca || "manual")) return;
+        if (que === OTRA_VEZ) { otra = texto(fila[1]); return; }
         vigente = null;
+        otra = "";
       } else if (que === ENTRA && !vigente) {
         enviada = marca.startsWith(ENVIADA);
         vigente = { codigo: buscado, hora: texto(fila[1]), persona: texto(fila[2]), por: texto(fila[3]), marca };
         otra = "";
-      } else if (que === OTRA_VEZ) otra = texto(fila[1]);
-      if (que === ANULADA) otra = "";
+      }
     });
     return { vigente, enviada, otra };
   }

@@ -67,4 +67,28 @@ module.exports = prueba => {
     assert.deepEqual(await marcas(), ["seis", false, "manual", false]);
     limpio(p);
   });
+
+  prueba("una segunda pasada que llega tarde no se atribuye al acceso siguiente", async () => {
+    const n = require("../../paellas-nucleo");
+    const codigo = "PAE-PRUEBA";
+    const fila = (que, hora, marca) => [codigo, hora, "", "", que, marca];
+    for (const manual of [true, false]) {
+      const primera = manual ? undefined : n.marcaRegistro(n.ENTRA, { enviada: true });
+      const filas = manual ? [] : [fila(n.ENTRA, "10:00", primera)];
+      const vuelta = n.marcaRegistro(n.OTRA_VEZ, { marca: primera });
+      filas.push(fila(n.OTRA_VEZ, "10:05", "anterior"));
+      assert.equal(n.leerRegistro(filas, codigo).otra, "10:05");
+      filas.push(fila(n.OTRA_VEZ, "10:10", n.marcaRegistro(n.OTRA_VEZ, { marca: primera })));
+      assert.equal(n.leerRegistro(filas, codigo).otra, "10:10");
+      filas.push(fila(n.ANULADA, "10:15", n.marcaRegistro(n.ANULADA, { marca: primera })));
+      const segunda = n.marcaRegistro(n.ENTRA, {});
+      filas.push(fila(n.ENTRA, "10:20", segunda), fila(n.OTRA_VEZ, "10:12", vuelta));
+      const actual = n.leerRegistro(filas, codigo);
+      assert.equal(actual.vigente.marca, segunda);
+      assert.equal(actual.otra, "");
+      filas.push(fila(n.OTRA_VEZ, "10:25", n.marcaRegistro(n.OTRA_VEZ, { marca: segunda })));
+      filas.push(fila(n.OTRA_VEZ, "10:13", n.marcaRegistro(n.OTRA_VEZ, { marca: primera })));
+      assert.equal(n.leerRegistro(filas, codigo).otra, "10:25");
+    }
+  });
 };
