@@ -153,4 +153,24 @@ module.exports = prueba => {
     assert.ok(t.pdfs().every(f => f.parents.includes(t.carpeta().id)));
     limpio(t.p);
   });
+
+  prueba("una hoja de grupos guardada en una subcarpeta envía sus entradas y las deja junto a ella", async e => {
+    const d = crearDelegacion({ latencia: 4 });
+    const p = await e.persona(d.google, "ana", { ancho: 390, alto: 844 });
+    const sub = d.google.crearArchivo("ana", { name: "Segundo turno", mimeType: "application/vnd.google-apps.folder", parents: [d.primavera.id] });
+    const copia = d.google.crearHoja("ana", "Turno de tarde", sub.id, { [d.PESTANA]: d.google.filas(d.hoja.id, d.PESTANA).map(f => f.slice()) });
+    await abrirGrupos(p, d);
+    await p.evaluate(h => openSpreadsheet({ id: h.id, name: h.name }), { id: copia.id, name: copia.name });
+    await p.waitForFunction(id => state.spreadsheetId === id && !state.hojaSuelta && document.querySelector(".grupo-fila"), copia.id);
+    await irA(p, "entries");
+    await p.click("#entradasEnviarBtn");
+    await p.click("#envioTodas");
+    await p.locator("#envioLista li input").first().check();
+    await p.click("#envioConfirmarBtn");
+    await p.waitForFunction(() => envio && !envio.enviando, null, { timeout: 25000 });
+    assert.match(await p.textContent("#envioEstado"), /1 entrada enviada/);
+    const destino = [...d.google.archivos.values()].filter(f => f.name === "Archivos Entradas");
+    assert.deepEqual(destino.map(f => f.parents[0]), [sub.id]);
+    limpio(p);
+  });
 };
