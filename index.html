@@ -5044,6 +5044,8 @@
       refrescarLector();
     }
     function retirarLista() {
+      camaraAlVolver = false;
+      descartarLectura();
       apagarCamara();
       cerrarFichaLector();
       quitarAviso("puerta");
@@ -5373,6 +5375,7 @@
     async function entrarDesdeFila(p) {
       const este = lector;
       if (!este || este.marcando.has(p.clave)) return;
+      descartarLectura();
       if (p.repetido || p.dentro || !este.canEdit || deudaDe(p)) { if (!este.ocupado) abrirFichaLector(p); return; }
       este.marcando.add(p.clave);
       haptic("tap");
@@ -5442,6 +5445,7 @@
     function horaCorta(texto) { const m = /(\d{1,2}:\d{2})/.exec(texto || ""); return m ? m[1] : texto || ""; }
     /* The person that has been scanned or picked. tono: "bien" | "mal" | "aviso". */
     function fichaLector(titulo, tono, detalle, persona, botones) {
+      descartarLectura();
       const ficha = lec("Ficha");
       ficha.dataset.tono = tono;
       ponerTexto(lec("FichaTitulo"), titulo);
@@ -5966,11 +5970,22 @@
       })().catch(function (err) { console.warn(err); detector = null; return null; });
       return detector;
     }
+    const leyendoFoto = "Leyendo la foto…";
+    // Elegir una persona invalida el fotograma o la foto que ya se estaba leyendo,
+    // aunque la respuesta llegue después de cerrar su ficha.
+    function descartarLectura() {
+      if (camara) camara.lectura = null;
+      if (lector?.foto) {
+        lector.foto = null;
+        if (lec("Estado").textContent === leyendoFoto) estadoLector("");
+      }
+    }
     async function escanear(mia, leer) {
       if (mia !== camara) return;
       const este = lector;
       const video = lec("Video");
       if (video.readyState >= 2 && !este.persona && !este.ocupado && !este.foto) {
+        const lectura = mia.lectura = {};
         let texto = "";
         try { texto = await leer(video, video.videoWidth, video.videoHeight); }
         catch (err) {
@@ -5981,6 +5996,7 @@
           }
         }
         if (mia !== camara) return;
+        if (lectura !== mia.lectura) texto = "";
         const ahora = Date.now();
         // The same ticket still in front of the camera does not count again, and a code
         // read while the sheet was being changed belongs to the other one.
@@ -5992,10 +6008,11 @@
     async function leerFoto(archivo) {
       const este = lector;
       if (!archivo || !este) return;
+      if (camara) camara.lectura = null;
       const turno = este.foto = {};
       const vigente = function () { return este === lector && este.foto === turno; };
       let imagen;
-      estadoLector("Leyendo la foto…");
+      estadoLector(leyendoFoto);
       try {
         const leer = await detectorQr();
         if (!vigente()) return;
@@ -6019,7 +6036,7 @@
     let camaraAlVolver = false;
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) { camaraAlVolver = !!camara; if (camara) apagarCamara(); }
-      else if (camaraAlVolver && lector) encenderCamara();
+      else if (camaraAlVolver && lector) { camaraAlVolver = false; encenderCamara(); }
     });
     window.addEventListener("pagehide", function () { if (camara) apagarCamara(); });
     lec("SeguirBtn").addEventListener("click", function () { if (!lector || !lector.ocupado) { cerrarFichaLector(); } });
