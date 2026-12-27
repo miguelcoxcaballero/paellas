@@ -4387,9 +4387,18 @@
           svg.setAttribute("role", "img");
           svg.setAttribute("aria-label", ["Vista previa", config.eventName, subtitleOverride, footerText].filter(Boolean).join(". "));
         }
+        // Una sola lectura de cada logo por PDF, incluso si se repite en dos huecos.
+        const imagenes = new Map();
         function picture(url, x, y, width, height) {
-          if (svg) shape("image", { href: url, x, y, width, height });
-          else doc.addImage(url, url.startsWith("data:image/jpeg") ? "JPEG" : "PNG", x, y, width, height, undefined, "FAST");
+          if (svg) return shape("image", { href: url, x, y, width, height });
+          if (!imagenes.has(url)) {
+            const base = /^data:image\/[^,]+;base64,/i.exec(url);
+            const datos = base ? url.slice(base[0].length) : "";
+            const bytes = datos ? Uint8Array.fromBase64?.(datos) ?? Uint8Array.from(atob(datos), c => c.charCodeAt(0)) : url;
+            imagenes.set(url, { bytes, alias: "logo" + imagenes.size });
+          }
+          const { bytes, alias } = imagenes.get(url);
+          doc.addImage(bytes, url.startsWith("data:image/jpeg") ? "JPEG" : "PNG", x, y, width, height, alias, "FAST");
         }
         // Un solo relleno vectorial por código, sin crear ni volver a comprimir cientos de PNG.
         function dibujarQr(texto, x, y, tamano) {

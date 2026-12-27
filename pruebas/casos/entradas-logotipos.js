@@ -31,6 +31,53 @@ async function logo(p, color) {
 }
 
 module.exports = prueba => {
+  for (const compatibilidad of [false, true]) {
+    prueba("un lote reutiliza cada logo sin intercambiar sus huecos" + (compatibilidad ? " sin fromBase64" : ""), async e => {
+      const { p } = await abrir(e);
+      const r = await p.evaluate(async compatibilidad => {
+        await loadTicketLibraries();
+        const c = document.createElement("canvas");
+        c.width = 120;
+        c.height = 70;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "green";
+        ctx.fillRect(0, 0, c.width, c.height);
+        const png = c.toDataURL();
+        ctx.fillStyle = "red";
+        ctx.fillRect(0, 0, c.width, c.height);
+        const jpg = c.toDataURL("image/jpeg");
+        const personas = Array.from({ length: 10 }, (_, i) => ({ code: "PAE-PRUEBA" + i }));
+        const original = window.jspdf.jsPDF, nativo = Uint8Array.fromBase64;
+        const datos = new Set(), llamadas = [];
+        if (compatibilidad) Uint8Array.fromBase64 = undefined;
+        window.jspdf.jsPDF = function (...args) {
+          const doc = new original(...args), poner = doc.addImage.bind(doc);
+          doc.addImage = (...a) => {
+            datos.add(a[0]);
+            llamadas.push([a[1], a[6]]);
+            return poner(...a);
+          };
+          return doc;
+        };
+        try {
+          await dibujarEntradas(personas, { logos: [png, jpg, png] });
+          return { imagenes: [...datos].map(bytes => bytes instanceof Uint8Array ? bytes[0] : null), llamadas };
+        } finally {
+          window.jspdf.jsPDF = original;
+          if (compatibilidad) Uint8Array.fromBase64 = nativo;
+        }
+      }, compatibilidad);
+      assert.deepEqual(r.imagenes, [137, 255]);
+      assert.equal(r.llamadas.length, 30);
+      assert.equal(new Set(r.llamadas.map(a => a[1])).size, 2);
+      for (const [i, llamada] of r.llamadas.entries()) {
+        assert.deepEqual(llamada, r.llamadas[i % 3 === 1 ? 1 : 0]);
+        assert.equal(llamada[0], i % 3 === 1 ? "JPEG" : "PNG");
+      }
+      limpio(p);
+    });
+  }
+
   prueba("los tres logotipos se pueden elegir, ver y quitar desde el diseñador de Entradas", async e => {
     const { p, d } = await abrir(e);
     for (const i of [0, 1, 2]) {
