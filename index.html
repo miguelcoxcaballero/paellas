@@ -3701,16 +3701,21 @@
         });
       });
     }
-    function findDriveFileInFolder(folderId, fileName) {
-      const query = encodeURIComponent(
-        "'" + folderId + "' in parents and trashed=false and name='" + fileName.replace(/'/g, "\\'") + "'"
-      );
-      return fetchJson(
-        "https://www.googleapis.com/drive/v3/files?q=" + query + "&orderBy=createdTime&fields=incompleteSearch,files(id,name,headRevisionId,version)&supportsAllDrives=true&includeItemsFromAllDrives=true"
-      ).then(function (data) {
-        if (!data || data.incompleteSearch) throw cambioDeCarpetaEntrada();
-        return data.files?.[0] || null;
-      });
+    function conflictoDiseno() {
+      return errorGoogle("Hay varios diseños en Drive. Revisa la carpeta de entradas.", { conflictoDiseno: true });
+    }
+    async function archivosDiseno(carpeta) {
+      const q = encodeURIComponent("'" + carpeta + "' in parents and trashed=false and name='" + ENTRADAS_CONFIG_FILENAME + "'");
+      const datos = await fetchJson("https://www.googleapis.com/drive/v3/files?q=" + q +
+        "&fields=nextPageToken,incompleteSearch,files(id,createdTime,headRevisionId,version)&supportsAllDrives=true&includeItemsFromAllDrives=true");
+      if (!Array.isArray(datos?.files) || datos.incompleteSearch || datos.nextPageToken ||
+          datos.files.some(f => !f.id || !Number.isFinite(Date.parse(f.createdTime)))) throw cambioDeCarpetaEntrada();
+      return datos.files.sort(ordenDeCreacion);
+    }
+    async function archivoDiseno(carpeta) {
+      const archivos = await archivosDiseno(carpeta);
+      if (archivos.length > 1) throw conflictoDiseno();
+      return archivos[0] || null;
     }
     function uploadDriveJsonFileMultipart(parentFolderId, fileName, jsonContent) {
       const boundary = "paellas_mp_" + Date.now().toString(36);
@@ -3719,7 +3724,7 @@
         meta + "\r\n--" + boundary + "\r\nContent-Type: application/json\r\n\r\n" +
         jsonContent + "\r\n--" + boundary + "--";
       return authFetch(
-        "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name&supportsAllDrives=true",
+        "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,headRevisionId,version&supportsAllDrives=true",
         { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + boundary }, body: body }
       ).then(function (res) { return res.json(); });
     }
@@ -3768,7 +3773,7 @@
       }
       const carpeta = (await findDriveSubfolder(sesion.padre, ENTRADAS_FOLDER_NAME))?.id;
       if (!carpeta) return {};
-      const archivo = await findDriveFileInFolder(carpeta, ENTRADAS_CONFIG_FILENAME);
+      const archivo = await archivoDiseno(carpeta);
       if (!archivo) return { carpeta };
       const texto = await downloadDriveFileText(archivo.id);
       let datos;
@@ -3782,22 +3787,54 @@
       }
       return { carpeta, archivo, design: normalizeTicketDesignFromObj(datos) };
     }
+    // Si dos cuentas crean el primer diseño a la vez, se usa el más antiguo. La otra
+    // solo puede retirar su propia copia recién creada, intacta y sin permisos nuevos.
+    async function confirmarDisenoNuevo(sesion, carpeta, creado) {
+      let lista = await archivosDiseno(carpeta);
+      if (!lista.some(f => f.id === creado.id)) {
+        await esperar(350);
+        lista = await archivosDiseno(carpeta);
+      }
+      const mio = lista.find(f => f.id === creado.id);
+      if (!mio || revisionDiseno(mio) !== revisionDiseno(creado)) throw cambioDeCarpetaEntrada();
+      if (lista.length > 2) throw conflictoDiseno();
+      if (mio === lista[0]) return;
+      const { propios } = await permisosPropiosEntrada(mio.id, carpeta);
+      if (propios.length) throw conflictoDiseno();
+      const [f, vigentes] = await Promise.all([
+        consultarDestinoEntrada(mio.id, "id,name,parents,trashed,ownedByMe,capabilities(canTrash),headRevisionId,version"),
+        archivosDiseno(carpeta),
+        comprobarCarpetaDiseno(sesion, carpeta)
+      ]);
+      if (vigentes.length !== 2 || vigentes[0].id !== lista[0].id || vigentes[1].id !== mio.id) throw cambioDeCarpetaEntrada();
+      if (!f.ownedByMe || !f.capabilities?.canTrash || f.trashed || f.parents?.[0] !== carpeta ||
+          f.name !== ENTRADAS_CONFIG_FILENAME || revisionDiseno(f) !== revisionDiseno(creado)) throw conflictoDiseno();
+      const retirado = await fetchJson("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(mio.id) +
+        "?supportsAllDrives=true&fields=id,trashed", {
+          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true })
+        });
+      if (retirado.id !== mio.id || !retirado.trashed) throw conflictoDiseno();
+      return { carpeta, id: lista[0].id };
+    }
+    async function comprobarCarpetaDiseno(sesion, carpeta) {
+      const [ubicacion] = await Promise.all([
+        consultarDestinoEntrada(carpeta, "id,name,parents,trashed"),
+        hojaDeEnvio(sesion.hoja, sesion.padre)
+      ]);
+      if (ubicacion.id !== carpeta || ubicacion.trashed || ubicacion.parents?.[0] !== sesion.padre || ubicacion.name !== ENTRADAS_FOLDER_NAME) {
+        throw cambioDeCarpetaEntrada();
+      }
+    }
     async function writeTicketDesignToDrive(sesion, design, { carpeta, archivo }) {
       if (!sesion.padre) throw cambioDeCarpetaEntrada();
       if (!carpeta) {
         await hojaDeEnvio(sesion.hoja, sesion.padre);
         carpeta = (await findOrCreateDriveSubfolder(sesion.padre, ENTRADAS_FOLDER_NAME)).id;
       }
-      const campos = "id,name,parents,trashed";
-      const [, ubicacion, actual] = await Promise.all([
-        hojaDeEnvio(sesion.hoja, sesion.padre),
-        consultarDestinoEntrada(carpeta, campos),
-        archivo ? consultarDestinoEntrada(archivo.id, campos + ",headRevisionId,version")
-          : findDriveFileInFolder(carpeta, ENTRADAS_CONFIG_FILENAME)
+      const [actual] = await Promise.all([
+        archivo ? consultarDestinoEntrada(archivo.id, "id,name,parents,trashed,headRevisionId,version") : archivoDiseno(carpeta),
+        comprobarCarpetaDiseno(sesion, carpeta)
       ]);
-      if (ubicacion.id !== carpeta || ubicacion.trashed || ubicacion.parents?.[0] !== sesion.padre || ubicacion.name !== ENTRADAS_FOLDER_NAME) {
-        throw cambioDeCarpetaEntrada();
-      }
       if (archivo && (actual.trashed || actual.parents?.[0] !== carpeta || actual.name !== ENTRADAS_CONFIG_FILENAME)) {
         throw cambioDeCarpetaEntrada();
       }
@@ -3810,6 +3847,7 @@
       if (!guardado?.id || (archivo && guardado.id !== archivo.id)) {
         throw new Error("No se ha podido confirmar el guardado.");
       }
+      if (!archivo) return confirmarDisenoNuevo(sesion, carpeta, guardado);
     }
     // Cada posición del logo se modifica por separado, igual que el título o el pie.
     function mergeTicketDesign(base, ...patches) {
@@ -3866,8 +3904,14 @@
           sesion.enviando = sesion.cambios;
           sesion.cambios = {};
           const lectura = await readTicketDesignFromDrive(sesion, sustituir);
-          const design = normalizeTicketDesignFromObj(mergeTicketDesign(lectura.design || sesion.local, sesion.enviando));
-          await writeTicketDesignToDrive(sesion, design, lectura);
+          let design = normalizeTicketDesignFromObj(mergeTicketDesign(lectura.design || sesion.local, sesion.enviando));
+          const otro = await writeTicketDesignToDrive(sesion, design, lectura);
+          if (otro) {
+            const anterior = await readTicketDesignFromDrive(sesion);
+            if (anterior.carpeta !== otro.carpeta || anterior.archivo?.id !== otro.id) throw cambioDeCarpetaEntrada();
+            design = normalizeTicketDesignFromObj(mergeTicketDesign(anterior.design, sesion.enviando));
+            await writeTicketDesignToDrive(sesion, design, anterior);
+          }
           sesion.enviando = null;
           showTicketDesign(sesion, design);
         }
@@ -4058,7 +4102,7 @@
       }).catch(function (err) {
         console.warn("No se ha podido leer el diseño:", err);
         if (!isTicketDesignSessionOpen(sesion) || sesion.guardado) return;
-        showEntriesDesignSaveStatus(err.danado ? err.message : "No se ha podido leer el diseño de Drive; se ve la copia de este dispositivo.", "error", { texto: "Reintentar", fn: renderEntriesDesignerView });
+        showEntriesDesignSaveStatus(err.danado || err.conflictoDiseno ? err.message : "No se ha podido leer el diseño de Drive. Se muestra la copia de este dispositivo.", "error", { texto: "Reintentar", fn: renderEntriesDesignerView });
       });
     }
     function bindEntriesDesignerHandlers() {
@@ -4501,25 +4545,29 @@
       const vistas = new Set();
       let pagina;
       do {
-        if (vistas.has(pagina)) throw errorGoogle("No se han podido comprobar todos los permisos del PDF.", {});
+        if (vistas.has(pagina)) throw errorGoogle("No se han podido comprobar todos los permisos del archivo.", {});
         vistas.add(pagina);
         const url = rutaPermisosEntrada(id) + "?supportsAllDrives=true&pageSize=100&fields=nextPageToken,permissions(id,type,role,emailAddress,deleted,permissionDetails(inherited))";
         const datos = await fetchJson(url + (pagina ? "&pageToken=" + encodeURIComponent(pagina) : ""));
-        if (!Array.isArray(datos.permissions) || datos.permissions.some(p => !p.id)) throw errorGoogle("No se han podido comprobar los permisos del PDF.", {});
+        if (!Array.isArray(datos.permissions) || datos.permissions.some(p => !p.id)) throw errorGoogle("No se han podido comprobar los permisos del archivo.", {});
         todos.push(...datos.permissions.filter(p => !p.deleted));
         pagina = datos.nextPageToken;
       } while (pagina);
       return todos;
     }
-    /** Who has this PDF, looked at before touching it: { suyo } or { anterior }. Exactly one other
-        reader means the address was corrected in the sheet; anything else was shared by hand. */
-    async function permisoAnteriorEntrada(archivo, carpeta, email) {
+    async function permisosPropiosEntrada(archivo, carpeta) {
       const [permisos, equipo] = await Promise.all([permisosEntrada(archivo), permisosEntrada(carpeta)]);
       const propios = permisos.filter(p => {
         if (p.role === "owner") return false;
         if (p.permissionDetails && p.permissionDetails.length) return p.permissionDetails.some(d => !d.inherited);
         return !equipo.some(h => h.id === p.id && h.role === p.role);
       });
+      return { propios, permisos };
+    }
+    /** Who has this PDF, looked at before touching it: { suyo } or { anterior }. Exactly one other
+        reader means the address was corrected in the sheet; anything else was shared by hand. */
+    async function permisoAnteriorEntrada(archivo, carpeta, email) {
+      const { propios, permisos } = await permisosPropiosEntrada(archivo, carpeta);
       const lector = function (p) { return (p.type || "user") === "user" && p.role === "reader"; };
       const suyos = propios.filter(function (p) { return lector(p) && String(p.emailAddress || "").toLowerCase() === email; });
       if (propios.length === 1 && !suyos.length && lector(propios[0])) return { anterior: propios[0], permisos };
@@ -4532,7 +4580,10 @@
       if (!Array.isArray(datos.files) || datos.incompleteSearch || datos.nextPageToken || datos.files.some(f => !f.id || f.mimeType !== "application/pdf" || !Number.isFinite(Date.parse(f.createdTime)))) {
         throw errorGoogle("No se ha podido buscar el PDF de esta entrada.", { revisarEntrada: true });
       }
-      return datos.files.sort((a, b) => Date.parse(a.createdTime) - Date.parse(b.createdTime) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      return datos.files.sort(ordenDeCreacion);
+    }
+    function ordenDeCreacion(a, b) {
+      return Date.parse(a.createdTime) - Date.parse(b.createdTime) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     }
     // Dos móviles pueden encontrar la carpeta vacía a la vez. Solo el primero avisa.
     async function comprobarPdfNuevo(archivo, carpeta, codigo, email) {
