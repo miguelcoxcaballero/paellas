@@ -2,7 +2,7 @@
 // La hoja se vuelve a leer sin cerrar la pantalla que estaba abierta.
 const assert = require("node:assert/strict");
 const { crearDelegacion } = require("../apoyo/datos");
-const { abrirGrupos, irA, hasta, limpio } = require("../apoyo/pasos");
+const { abrirGrupos, abrirFicha, aviso, irA, hasta, limpio } = require("../apoyo/pasos");
 
 async function preparar(e, ancho = 390) {
   const d = crearDelegacion({ latencia: 4 });
@@ -151,6 +151,51 @@ module.exports = prueba => {
     assert.ok(await p.isVisible("#entriesDesignResetBtn"));
     const otras = d.google.registro.slice(inicio).filter(r => /ticket-design|Archivos Entradas|upload\/drive/.test(decodeURIComponent(r.url)));
     assert.equal(otras.length, 0);
+    limpio(p);
+  });
+
+  // Sin pedir la hoja entera: lo descubre la comprobación periódica del archivo.
+  prueba("la sincronización aplica el permiso nuevo en Entradas y en Grupos", async e => {
+    const { p, editar } = await preparar(e);
+    const cambiar = async valor => {
+      await editar(valor, false);
+      await p.evaluate(() => { ultimaFicha = 0; });
+      await p.waitForFunction(v => state.canEdit === v, valor, { timeout: 12000 });
+    };
+    const mas = p.locator("#entradasLista .fila-mas").nth(1);
+    await mas.click();
+    await cambiar(false);
+    await aviso(p, "Ahora solo puedes ver esta hoja.");
+    assert.equal(await p.locator('[role="menu"]:visible').count(), 0);
+    assert.ok(await p.isHidden("#entradasEnviarBtn"));
+    // Desde una entrada se abre un grupo al que sí se le puede enviar.
+    await p.locator("#entradasLista .persona-fila").nth(1).click();
+    await p.waitForSelector("#grupoPanel [data-panel='enviar']");
+    assert.ok(await p.locator("#gruposNuevoBtn").evaluate(n => n.classList.contains("hidden")));
+    assert.ok(await p.locator("#grupoPanel [data-panel='enviar']").isDisabled());
+    await cambiar(true);
+    await aviso(p, "Ya puedes editar esta hoja.");
+    assert.ok(await p.locator("#grupoPanel [data-panel='enviar']").isEnabled());
+    assert.ok(await p.locator("#grupoPanel").evaluate(n => n.classList.contains("editando")));
+    limpio(p);
+  });
+
+  prueba("si se pierde la edición con algo sin guardar se dice qué no se ha guardado", async e => {
+    const { p, d, editar } = await preparar(e);
+    await irA(p, "groups");
+    await abrirFicha(p, "Lucía");
+    const antes = JSON.stringify(d.google.filas(d.hoja.id, d.PESTANA));
+    d.google.fallar({ si: /values/, metodo: "POST", estado: 503, veces: 50 });
+    d.google.fallar({ si: /values/, metodo: "PUT", estado: 503, veces: 50 });
+    const campoTexto = p.locator("#grupoPanel [data-campo]:is(input, textarea):visible").first();
+    await campoTexto.fill("Otro valor");
+    await campoTexto.press("Tab");
+    await p.waitForFunction(() => hasPendingChanges() && !guardadoEnCurso);
+    await editar(false, false);
+    await p.evaluate(() => { ultimaFicha = 0; });
+    await p.waitForFunction(() => !state.canEdit && !hasPendingChanges(), null, { timeout: 30000 });
+    await aviso(p, "No se ha guardado: «");
+    assert.equal(JSON.stringify(d.google.filas(d.hoja.id, d.PESTANA)), antes);
     limpio(p);
   });
 };

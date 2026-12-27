@@ -11681,6 +11681,16 @@
         programarSincronizacion();
       }
     }
+    /** Somebody has given or taken away editing while the sheet was open. */
+    function cambiarPermiso(edita) {
+      state.canEdit = edita;
+      closeItemActionMenu(true);
+      applyEditorMode();
+      if (superficieActual() === "settings") pintarAjustes();
+      // What was typed and not saved is discarded and named.
+      if (!edita && hasPendingChanges() && !guardadoEnCurso) { flushPendingChanges(); return; }
+      avisar(edita ? "Ya puedes editar esta hoja." : "Ahora solo puedes ver esta hoja.");
+    }
     async function sincronizarHoja() {
       const documento = state.spreadsheetId;
       const title = state.currentSheetTitle;
@@ -11697,6 +11707,7 @@
         }
         updateKnownDriveMeta(ficha);
         if (ficha.appProperties) updatePresenceFromProps(ficha.appProperties);
+        if (ficha.capabilities && !!ficha.capabilities.canEdit !== state.canEdit) cambiarPermiso(!!ficha.capabilities.canEdit);
         if (enPaella() && !esHojaDeGruposAbierta()) {
           // The tab with the answers may still be on its way.
           await reloadSpreadsheetTabs();
