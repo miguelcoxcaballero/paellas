@@ -5782,7 +5782,7 @@
     /** The door is one more section of the paella. The camera waits to be asked for. */
     function abrirPuerta() {
       if (lector && lector.id === state.spreadsheetId) { pintarLector(); return; }
-      lector = { id: state.spreadsheetId, title: pestanaDeGrupos.title, pestanas: null, gente: [], registro: [], leido: 0, fallos: 0, turno: Promise.resolve(), porEscribir: new Map(), porConfirmar: new Map(), marcando: new Set(), persona: null };
+      lector = { vigente: hojaDeEntradas().vigente, id: state.spreadsheetId, title: pestanaDeGrupos.title, pestanas: null, gente: [], registro: [], leido: 0, fallos: 0, turno: Promise.resolve(), porEscribir: new Map(), porConfirmar: new Map(), marcando: new Set(), persona: null };
       lec("Buscar").value = "";
       lec("Lista").innerHTML = "";
       cerrarFichaLector();
@@ -5822,9 +5822,12 @@
       return err.status === 404 || (err.status === 403 && !/quota|limit|cuota|límite/i.test(err.message));
     }
     async function leerLector(este, opciones, comprobandoRegistro = false) {
+      // Una petición en cola puede completarse después de salir de la paella.
+      este.vigente();
       let movimientos;
       try {
         movimientos = await cargarListaDePuerta(este, opciones);
+        este.vigente();
       } catch (err) {
         // Solo una denegación de lectura retira la lista. Un fallo de red o cuota puede ser temporal.
         if (este === lector && accesoDenegadoEnPuerta(err)) {
@@ -6001,6 +6004,7 @@
     async function escribirLector(este, celdas) {
       const datos = celdas.filter(function (c) { return Number.isInteger(c.col) && c.col >= 0; });
       if (!datos.length) return;
+      este.vigente?.();
       await fetchJson(urlHoja(este.id, "/values:batchUpdate"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -6008,6 +6012,7 @@
       });
     }
     function lotesLector(este, requests) {
+      este.vigente();
       return fetchJson(urlHoja(este.id, ":batchUpdate"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requests: requests }) });
     }
     /* Before the first entry: the log tab exists, the sheet has the ticket columns, and codes
@@ -6425,6 +6430,7 @@
           } else if (!revisarAccesoPrevio(este, p, que).dentro) return;
         }
         try {
+          este.vigente();
           await fetchJson(urlHoja(este.id, "/values/" + encodeURIComponent(quoteSheetTitle(HOJA_REGISTRO) + "!A1:F1") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
