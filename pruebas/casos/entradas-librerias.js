@@ -1,4 +1,7 @@
 "use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+const camara = fs.readFileSync(path.join(__dirname, "../apoyo/camara.js"), "utf8");
 const assert = require("node:assert/strict");
 const { crearDelegacion } = require("../apoyo/datos");
 const { abrirGrupos, irA, hasta, limpio } = require("../apoyo/pasos");
@@ -36,7 +39,71 @@ async function preparar(e, correo) {
   return { p, d, intentar, intacto, reintentar };
 }
 
+// El primer recurso queda a medias incluso mientras se reintenta la misma operación.
+async function atascar(p, fichero, probar) {
+  let continuar;
+  const pausa = new Promise(fin => { continuar = fin; });
+  let intentos = 0;
+  const ruta = "**/lib/" + fichero + "*";
+  await p.clock.install();
+  await p.route(ruta, async route => {
+    if (++intentos > 1) return route.fallback();
+    await pausa;
+    await route.fulfill({ contentType: "application/javascript", body: "/* llegó tarde */" }).catch(() => {});
+  });
+  const peticion = p.waitForRequest(ruta);
+  try {
+    await probar(async () => {
+      await peticion;
+      await p.clock.fastForward(20000);
+    });
+    assert.equal(intentos, 2);
+  } finally { continuar(); }
+}
+
 module.exports = prueba => {
+  for (const correo of [false, true]) {
+    prueba("si no llega el generador se puede volver a " + (correo ? "enviar" : "descargar") + " sin emitir antes de tiempo", async e => {
+      const { p, intacto, reintentar } = await preparar(e, correo);
+      await atascar(p, correo ? "qrcode.js" : "jspdf.umd.min.js", async avanzar => {
+        await p.click(correo ? "#envioConfirmarBtn" : "#entradasPdfBtn");
+        await avanzar();
+        await p.waitForFunction(enviar => enviar ? envio && !envio.enviando :
+          !document.querySelector("#entradasPdfBtn").classList.contains("esperando"), correo);
+        assert.match(await p.innerText(correo ? "#envioEstado" : "#avisos"), /revisa la conexión/i);
+        intacto();
+        await reintentar();
+      });
+    });
+  }
+
+  prueba("si el código del lector no termina de llegar, se apaga la cámara y se puede reintentar", async e => {
+    const d = crearDelegacion();
+    const p = await e.persona(d.google, "ana", { guion: camara + "\nwindow.BarcodeDetector = undefined;" });
+    await abrirGrupos(p, d);
+    await irA(p, "door");
+    await p.waitForSelector("#lectorLista .fila-persona");
+    const nombre = await p.evaluate(async () => {
+      await loadTicketLibraries();
+      const persona = document.querySelector("#lectorLista .fila-persona").persona;
+      await camaraFalsa.ensenar(createQrDataUrl(persona.code));
+      return persona.name;
+    });
+    await atascar(p, "jsQR.js", async avanzar => {
+      await p.click("#lectorCamaraBtn");
+      await avanzar();
+      await p.waitForFunction(() => !camaraFalsa.vivas() && document.getElementById("lectorCamaraTexto").textContent);
+      assert.equal(await p.isVisible("#lectorFicha"), false);
+      await p.click("#lectorCamaraBtn");
+      await p.waitForSelector("#lectorFicha:not(.hidden) strong");
+      assert.equal(await p.textContent("#lectorFichaDatos strong"), nombre);
+      await p.click("#lectorSeguirBtn");
+      await irA(p, "groups");
+      assert.equal(await p.evaluate(() => camaraFalsa.vivas()), 0);
+      limpio(p);
+    });
+  });
+
   prueba("el PDF espera el título cambiado mientras se carga el generador por primera vez", async e => {
     const { p, d } = await preparar(e, false);
     let liberar, guardar, escribiendo = false;

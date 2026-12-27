@@ -3555,18 +3555,31 @@
     }
     // jsPDF, the QR generator and the QR decoder are only needed around tickets,
     // so they load on first use from this same site (lib/LEEME.md).
-    const localLibraries = {};
+    const localLibraries = {}, reintentosDeCarga = {};
     function loadLocalLibrary(file, globalName) {
       if (window[globalName]) return Promise.resolve(window[globalName]);
       if (localLibraries[file]) return localLibraries[file];
       localLibraries[file] = new Promise(function (resolve, reject) {
         const script = document.createElement("script");
-        script.src = "lib/" + file;
+        const intento = reintentosDeCarga[file] || 0;
+        script.src = "lib/" + file + (intento ? "?reintento=" + intento : "");
+        // Si una descarga no termina, el siguiente intento no debe esperar a esa misma petición.
+        const plazo = setTimeout(function () {
+          reintentosDeCarga[file] = intento + 1;
+          fallo();
+        }, 15000);
+        function fallo(mensaje) {
+          clearTimeout(plazo);
+          script.onload = script.onerror = null;
+          script.remove();
+          reject(new Error(mensaje || "No se ha podido preparar esta función. Revisa la conexión y vuelve a intentarlo."));
+        }
         script.onload = function () {
+          clearTimeout(plazo);
           if (window[globalName]) resolve(window[globalName]);
-          else reject(new Error("No se ha podido cargar " + file + "."));
+          else fallo("No se ha podido cargar " + file + ".");
         };
-        script.onerror = function () { reject(new Error("No se ha podido preparar esta función. Revisa la conexión y vuelve a intentarlo.")); };
+        script.onerror = function () { fallo(); };
         document.head.appendChild(script);
       }).catch(function (err) {
         delete localLibraries[file];
