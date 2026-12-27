@@ -1,0 +1,98 @@
+"use strict";
+const assert = require("node:assert/strict");
+const { crearDelegacion } = require("../apoyo/datos");
+const { abrirGrupos, irA, limpio, hasta } = require("../apoyo/pasos");
+
+async function preparar(e) {
+  const d = crearDelegacion({ latencia: 4 });
+  const carpeta = d.google.crearArchivo("ana", { name: "Archivos Entradas", parents: [d.primavera.id], mimeType: "application/vnd.google-apps.folder" });
+  const archivo = d.google.crearArchivo("ana", { name: "ticket-design.json", parents: [carpeta.id], mimeType: "application/json",
+    contenido: JSON.stringify({ eventName: "Turno de tarde", subtitle: "Puerta norte" }) });
+  const p = await e.persona(d.google, "ana", { ancho: 390, alto: 844 });
+  await abrirGrupos(p, d);
+  await irA(p, "entries");
+  await p.evaluate(() => {
+    const dibujar = dibujarEntradas;
+    window.titulos = [];
+    dibujarEntradas = (gente, design) => {
+      titulos.push(design.eventName);
+      return dibujar(gente, design);
+    };
+  });
+  const descargados = [];
+  p.on("download", a => descargados.push(a.suggestedFilename()));
+  const abrir = async () => {
+    await p.click("#entradasDisenoBtn");
+    await p.waitForFunction(() => !document.querySelector("#entriesDesignSaveStatus").textContent.startsWith("Abriendo"));
+  };
+  return { d, p, carpeta, archivo, descargados, abrir };
+}
+
+module.exports = prueba => {
+  for (const enviar of [false, true]) {
+    for (const causa of ["sin permiso", "dañado"]) {
+      prueba((enviar ? "un envío" : "la impresión") + " espera a poder leer el primer diseño (" + causa + ")", async e => {
+        const { p, d, archivo, descargados } = await preparar(e);
+        const guardado = archivo.contenido;
+        if (causa === "sin permiso") d.google.fallar({ si: /alt=media/, estado: 403, veces: 1 });
+        else archivo.contenido = "{";
+        if (enviar) {
+          await p.click("#entradasEnviarBtn");
+          await p.click("#envioTodas");
+          await p.locator("#envioLista li input").first().check();
+        }
+        const intentar = async () => {
+          await p.click(enviar ? "#envioConfirmarBtn" : "#entradasPdfBtn");
+          await p.waitForFunction(env => env ? envio && !envio.enviando :
+            !document.querySelector("#entradasPdfBtn").classList.contains("esperando"), enviar, { timeout: 24000 });
+        };
+        await intentar();
+        assert.deepEqual(await p.evaluate(() => titulos), []);
+        assert.equal(descargados.length + d.google.avisos.length, 0);
+        assert.ok(![...d.google.archivos.values()].some(f => f.mimeType === "application/pdf"));
+        assert.match(await p.innerText(enviar ? "#envioEstado" : "#avisos"), /diseño/i);
+        archivo.contenido = guardado;
+        if (enviar) {
+          await intentar();
+          assert.equal(d.google.avisos.length, 1);
+        } else await Promise.all([p.waitForEvent("download"), intentar()]);
+        assert.deepEqual(await p.evaluate(() => titulos), ["Turno de tarde"]);
+        limpio(p);
+      });
+    }
+  }
+
+  for (const quitar of ["archivo", "carpeta"]) {
+    prueba("el título retirado de Drive no reaparece en el editor ni al imprimir (" + quitar + ")", async e => {
+      const { p, d, archivo, carpeta, abrir } = await preparar(e);
+      await abrir();
+      assert.equal(await p.inputValue("#entriesDesignEventName"), "Turno de tarde");
+      await irA(p, "groups");
+      await irA(p, "entries");
+      (quitar === "archivo" ? archivo : carpeta).trashed = true;
+      await Promise.all([p.waitForEvent("download"), p.click("#entradasPdfBtn")]);
+      assert.deepEqual(await p.evaluate(() => titulos), [""]);
+      await abrir();
+      assert.equal(await p.inputValue("#entriesDesignEventName"), "");
+      assert.equal(await p.inputValue("#entriesDesignSubtitle"), "");
+      assert.equal(d.google.avisos.length, 0);
+      limpio(p);
+    });
+  }
+
+  prueba("dos impresiones en curso reciben el diseño compartido desde la primera lectura", async e => {
+    const { p, d } = await preparar(e);
+    let tomada = false, soltar;
+    const espera = new Promise(ok => { soltar = ok; });
+    d.google.fallar({ si: /alt=media/, veces: 1, despues: () => { tomada = true; return espera; } });
+    try {
+      await p.evaluate(() => { window.uno = disenoParaEntradas(); });
+      await hasta(() => tomada, "primer diseño en lectura");
+      await p.evaluate(() => { window.dos = disenoParaEntradas(); });
+    } finally { soltar(); }
+    const titulos = await p.evaluate(async () => (await Promise.all([uno, dos])).map(d => d.eventName));
+    assert.deepEqual(titulos, ["Turno de tarde", "Turno de tarde"]);
+    assert.equal(d.google.registro.filter(r => /alt=media/.test(r.url)).length, 1);
+    limpio(p);
+  });
+};

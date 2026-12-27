@@ -3995,7 +3995,8 @@
         const { design = null, archivo } = await readTicketDesignFromDrive(sesion);
         if (sesion.lectura !== turno || !isTicketDesignSessionOpen(sesion)) return;
         if (!sesion.enviando && !Object.keys(sesion.cambios).length) sesion.compartido = design || DEFAULT_TICKET_DESIGN;
-        if (design) showTicketDesign(sesion, design, archivo);
+        // Si se ha retirado el archivo, la siguiente apertura también parte del diseño inicial.
+        if (design || sesion.local) showTicketDesign(sesion, design || DEFAULT_TICKET_DESIGN, archivo);
         return design;
       } catch (error) {
         if (sesion.lectura !== turno || !isTicketDesignSessionOpen(sesion)) return;
@@ -4669,16 +4670,23 @@
       if (sesion.errorGuardado?.revisar) throw errorGoogle("Elige la versión en Diseño de la entrada.");
       if (sesion.errorGuardado || Object.keys(sesion.cambios).length) throw errorGoogle("Guarda el diseño de la entrada y vuelve a intentarlo.");
     }
-    // Una sola lectura por lote. Otra persona puede haber cambiado el diseño desde que lo abrimos.
+    // Dos impresiones en curso comparten la lectura. El siguiente lote vuelve a consultar Drive.
     async function disenoParaEntradas() {
+      const sesion = ticketDesignSession();
       await esperarEdicionDeEntrada();
-      try { await loadTicketDesign(); } catch (err) {
-        // Con dos diseños guardados no se sabe cuál vale, y una entrada enviada ya no se puede cambiar.
-        if (err.conflictoDiseno) throw err;
+      if (!sesion.impresion) sesion.impresion = loadTicketDesign().finally(() => { sesion.impresion = null; });
+      let design;
+      try { design = await sesion.impresion; } catch (err) {
+        if (err.conflictoDiseno || err.danado || err.cambioCarpeta) throw err;
+        if (!sesion.compartido || sesion.compartido === DEFAULT_TICKET_DESIGN) {
+          throw errorGoogle("No se ha podido leer el diseño de Drive. Vuelve a intentarlo.");
+        }
         console.warn("No se ha podido leer el diseño:", err);
-        avisar("No se ha podido leer el diseño de Drive. Las entradas llevan el último que vio este dispositivo.", { tono: "error" });
+        avisar("No se ha podido leer el diseño de Drive. Se usará el último que viste.", { tono: "error" });
+        return sesion.compartido;
       }
-      return currentTicketDesign();
+      if (design === undefined) throw errorGoogle("El diseño ha cambiado. Vuelve a intentarlo.");
+      return design || DEFAULT_TICKET_DESIGN;
     }
     function dibujarEntradas(gente, design) {
       const { vigente, id, title } = hojaDeEntradas();
