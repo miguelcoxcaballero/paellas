@@ -18,8 +18,19 @@ PACKAGE = 'com.inhouse.paellas'
 OUT = Path('android-evidence')
 
 
+# Commands that only look at the device: safe to repeat.
+READ_ONLY = ('screencap', 'uiautomator', 'dumpsys', 'pidof')
+
+
 def adb(*args, check=True):
-    return subprocess.run(['adb', *args], check=check, capture_output=True, text=True)
+    """Run adb. On a stuck emulator a command may never return: say which one and stop."""
+    again = args[0] == 'pull' or (args[0] == 'shell' and args[1] in READ_ONLY)
+    for attempt in range(2 if again else 1):
+        try:
+            return subprocess.run(['adb', *args], check=check, capture_output=True, text=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            print('no answer in 120 s: adb', ' '.join(args), flush=True)
+    raise SystemExit('The emulator does not answer to adb ' + ' '.join(args[:3]))
 
 
 def screen(name, retries=3):
@@ -120,6 +131,10 @@ def alive():
 def main(apk):
     OUT.mkdir(exist_ok=True)
     adb('logcat', '-c', check=False)
+    # On a slow runner the emulator's own Pixel Launcher stops responding again and
+    # again, and its dialog swallows our taps. Hide system error dialogs; this app's
+    # own ANRs are looked up at the end, so they still fail the test.
+    adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
     adb('install', '-r', apk)
     wait_for_network()
     adb('shell', 'am', 'start', '-W', '-n', f'{PACKAGE}/.MainActivity')
@@ -186,6 +201,10 @@ def main(apk):
                and any(f'Process: {PACKAGE}' in after for after in lines[k + 1:k + 3])]
     if crashes:
         raise SystemExit('The app crashed: ' + ' | '.join(crashes[:5]))
+    anrs = adb('shell', 'dumpsys', 'dropbox', '--print', 'data_app_anr').stdout
+    (OUT / 'app-anr.txt').write_text(anrs, encoding='utf-8')
+    if f'Process: {PACKAGE}' in anrs:
+        raise SystemExit('The app stopped responding: ' + ' '.join(anrs.split())[:600])
     if not alive():
         raise SystemExit('The app is no longer running')
     print('Android smoke test passed')

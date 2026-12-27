@@ -4824,6 +4824,15 @@
       if (elegidas.some(p => p.code && !esCodigoDeEntrada(p.code))) throw errorGoogle("Hay un código de entrada que no se puede leer. Revísalo en la hoja.", {});
       return { elegidas, antiguas, usados: new Set(indice.keys()) };
     }
+    /** Para Puerta: la misma paella y la misma cuenta. La pestaña puede cambiar de nombre o dejar de estar a la vista. */
+    function paellaAbierta() {
+      const apertura = aperturaDocumento, id = state.spreadsheetId, cuenta = state.currentUser?.emailAddress;
+      return function () {
+        if (apertura !== aperturaDocumento || id !== state.spreadsheetId || (cuenta && cuenta !== state.currentUser?.emailAddress)) {
+          throw errorGoogle("La hoja ya no está abierta.", { otraHoja: true });
+        }
+      };
+    }
     function hojaDeEntradas() {
       const apertura = aperturaDocumento, id = state.spreadsheetId, title = state.currentSheetTitle, cuenta = state.currentUser?.emailAddress;
       const vigente = function () {
@@ -5795,7 +5804,7 @@
     /** The door is one more section of the paella. The camera waits to be asked for. */
     function abrirPuerta() {
       if (lector && lector.id === state.spreadsheetId) { pintarLector(); return; }
-      lector = { vigente: hojaDeEntradas().vigente, id: state.spreadsheetId, title: pestanaDeGrupos.title, pestanas: null, gente: [], registro: [], leido: 0, fallos: 0, turno: Promise.resolve(), porEscribir: new Map(), porConfirmar: new Map(), marcando: new Set(), persona: null };
+      lector = { vigente: paellaAbierta(), id: state.spreadsheetId, title: pestanaDeGrupos.title, pestanas: null, gente: [], registro: [], leido: 0, fallos: 0, turno: Promise.resolve(), porEscribir: new Map(), porConfirmar: new Map(), marcando: new Set(), persona: null };
       lec("Buscar").value = "";
       lec("Lista").innerHTML = "";
       cerrarFichaLector();
@@ -6017,16 +6026,15 @@
     async function escribirLector(este, celdas) {
       const datos = celdas.filter(function (c) { return Number.isInteger(c.col) && c.col >= 0; });
       if (!datos.length) return;
-      este.vigente?.();
       await fetchJson(urlHoja(este.id, "/values:batchUpdate"), {
+        comprobarDestino: este.vigente,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ valueInputOption: "USER_ENTERED", data: datos.map(function (c) { return { range: quoteSheetTitle(este.title) + "!" + columnLabel(c.col) + (c.row + 1), values: [[PaellasNucleo.comoTexto(c.value)]] }; }) })
       });
     }
     function lotesLector(este, requests) {
-      este.vigente();
-      return fetchJson(urlHoja(este.id, ":batchUpdate"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requests: requests }) });
+      return fetchJson(urlHoja(este.id, ":batchUpdate"), { comprobarDestino: este.vigente, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requests: requests }) });
     }
     /* Before the first entry: the log tab exists, the sheet has the ticket columns, and codes
        printed by older versions (worked out from the row) are written down. */
@@ -6449,8 +6457,8 @@
           } else if (!revisarAccesoPrevio(este, p, que).dentro) return;
         }
         try {
-          este.vigente();
           await fetchJson(urlHoja(este.id, "/values/" + encodeURIComponent(quoteSheetTitle(HOJA_REGISTRO) + "!A1:F1") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS"), {
+            comprobarDestino: este.vigente,
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ majorDimension: "ROWS", values: [fila] }),
@@ -8976,12 +8984,15 @@
         if (navigator.onLine === false) throw errorGoogle("Sin conexión", { sinRed: true });
         throw errorGoogle("La sesión de Google ha caducado", { sesion: true, causa: err });
       }
+      // Entre la orden y el envío puede haber esperas: quien escribe puede haber salido ya de su hoja.
+      const { comprobarDestino, ...opciones } = init;
+      if (comprobarDestino) comprobarDestino();
       const corte = new AbortController();
       const reloj = setTimeout(function () { corte.abort(); }, limite);
       try {
-        const res = await fetch(url, Object.assign({}, init, {
+        const res = await fetch(url, Object.assign({}, opciones, {
           signal: corte.signal,
-          headers: Object.assign({}, init.headers || {}, { Authorization: "Bearer " + state.accessToken })
+          headers: Object.assign({}, opciones.headers || {}, { Authorization: "Bearer " + state.accessToken })
         }));
         if (res.ok) return res;
         const text = await res.text().catch(function () { return ""; });

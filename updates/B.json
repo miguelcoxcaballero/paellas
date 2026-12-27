@@ -2,15 +2,24 @@
   "schemaVersion": 1,
   "channel": "B",
   "latest": {
-    "version": "1.0.3",
-    "versionCode": 4,
-    "apkUrl": "https://github.com/miguelcoxcaballero/paellas/releases/download/android-v1.0.3/paellas-1.0.3.apk",
-    "apkSha256": "eeedff7fe3207d9b58011f22ac27d021d35c5f26970c85f7f11bf2a3049cd04e",
-    "apkSizeBytes": 214564,
-    "changelog": "New design, sharing and screen awake at the door",
-    "releasedAt": "2026-12-27T19:49:50+00:00"
+    "version": "1.0.4",
+    "versionCode": 5,
+    "apkUrl": "https://github.com/miguelcoxcaballero/paellas/releases/download/android-v1.0.4/paellas-1.0.4.apk",
+    "apkSha256": "05dd2c5d639832d7a687e18f66a386fc0ce54a8f302f001b21bd79a3267f4896",
+    "apkSizeBytes": 308944,
+    "changelog": "New app icon matching the website",
+    "releasedAt": "2026-12-27T20:53:33+00:00"
   },
   "releases": [
+    {
+      "version": "1.0.4",
+      "versionCode": 5,
+      "apkUrl": "https://github.com/miguelcoxcaballero/paellas/releases/download/android-v1.0.4/paellas-1.0.4.apk",
+      "apkSha256": "05dd2c5d639832d7a687e18f66a386fc0ce54a8f302f001b21bd79a3267f4896",
+      "apkSizeBytes": 308944,
+      "changelog": "New app icon matching the website",
+      "releasedAt": "2026-12-27T20:53:33+00:00"
+    },
     {
       "version": "1.0.3",
       "versionCode": 4,
