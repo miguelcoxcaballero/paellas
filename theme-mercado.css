@@ -1301,6 +1301,7 @@ html.keyboard-open #lectorLista .persona-fila { min-height: 50px; padding-block:
   .lector-ficha-botones .btn { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  #entradasEnviarBtn { transition: none !important; }
   .cobro-barra i, .fila.es-paella::after, .principal, .icono.cobro .ic, .anillo-hecho, .lector-ficha-icono .ic, .view-tab::after, .barra-abajo, .lector-ficha-dentro { transition: none; animation: none; }
 }
 

@@ -278,4 +278,23 @@ module.exports = prueba => {
     }
     limpio(p);
   });
+
+  prueba("Enviar todas se aparta sin animación al pedir menos movimiento", async e => {
+    const p = await preparar(e);
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    const lista = p.locator("#sheetEntriesView");
+    const boton = p.locator("#entradasEnviarBtn");
+    for (const [desplazamiento, visible] of [[220, false], [0, true]]) {
+      await lista.evaluate((zona, y) => { zona.scrollTop = y; }, desplazamiento);
+      await p.waitForFunction(ver => document.body.classList.contains("bajando") !== ver, visible);
+      const estado = await boton.evaluate(b => {
+        const estilo = getComputedStyle(b);
+        return { visible: estilo.opacity === "1", movimiento: estilo.transitionDuration.split(",").some(v => parseFloat(v) > 0) };
+      });
+      assert.deepEqual(estado, { visible, movimiento: false });
+    }
+    await boton.click();
+    await p.waitForSelector("#envioModal.visible");
+    limpio(p);
+  });
 };
