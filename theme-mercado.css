@@ -1345,7 +1345,8 @@ body:has(.profile-menu:not(.hidden)) .principal { visibility: hidden; }
 .diseno-respuesta .enlace { min-height: 44px; }
 @media (max-width: 760px) { .diseno-respuesta:has(+ #disenoView:not(.hidden-panel)) { margin-inline: 16px; } }
 #appDialogCard:has(.ediciones-entrada) { display: flex; flex-direction: column; }
-#appDialogCard:has(.ediciones-entrada) > :not(.modal-form) { flex: none; }
+/* Acotar el selector evita recalcular las listas completas al marcar una entrada. */
+#appDialogCard:has(.ediciones-entrada) > :is(.head, .modal-actions) { flex: none; }
 #appDialogCard:has(.ediciones-entrada) .modal-form { display: block; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 #appDialogCard:has(.ediciones-entrada) .status:empty { display: none; }
 #appDialogCard:has(.ediciones-entrada) .modal-actions, .ediciones-entrada { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
