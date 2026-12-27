@@ -54,4 +54,29 @@ module.exports = prueba => {
     assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector(".es-pago .elegida .ic")).color), "rgb(46, 154, 76)");
     limpio(p);
   });
+
+  prueba("al cerrar Compartir vuelve el foco y no quedan correos ni nombres en la página", async e => {
+    const d = crearDelegacion();
+    const p = await e.persona(d.google, "ana", { ancho: 390, alto: 844 });
+    await abrirGrupos(p, d);
+    await p.evaluate(() => location.hash = location.hash.replace(/ver=\w+/, "ver=ajustes"));
+    const boton = p.locator(".ajuste:has-text('Compartir')");
+    if (!await boton.isVisible()) await irA(p, "settings");
+    await boton.click();
+    await p.waitForSelector("#sharePeopleList .acceso");
+    await p.fill("#shareEmailInput", "alguien@example.org");
+    await p.keyboard.press("Escape");
+    await p.waitForFunction(() => !document.getElementById("sharePeopleList").childElementCount);
+    assert.deepEqual(await p.evaluate(() => [document.getElementById("shareEmailInput").value, document.getElementById("shareModalTitle").textContent]), ["", "Compartir"]);
+    assert.ok(await boton.evaluate(b => b === document.activeElement || b.contains(document.activeElement)));
+    // Abrirlo de nuevo enseguida no se queda en blanco.
+    await boton.click();
+    await p.waitForSelector("#sharePeopleList .acceso");
+    await p.evaluate(() => { closeShareModal(); openShareModal(); });
+    await p.waitForSelector("#sharePeopleList .acceso");
+    await p.waitForTimeout(400);
+    assert.ok(await p.locator("#sharePeopleList .acceso").count() > 1);
+    assert.match(await p.textContent("#shareModalTitle"), /«/);
+    limpio(p);
+  });
 };

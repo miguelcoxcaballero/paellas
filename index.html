@@ -6273,7 +6273,7 @@
       este.resuelto = false;
       if (accesoSinConfirmar(este, p)) {
         playScanBeep("error");
-        return fichaLector("Sin confirmar", "aviso", "La entrada ha cambiado. Revisa el registro.", p, { no: "Seguir" });
+        return fichaLector("Sin confirmar", "aviso", "La entrada ha cambiado. Revisa el registro.", p, { no: "Cerrar" });
       }
       if (p.dentro) {
         playScanBeep("error");
@@ -10338,7 +10338,7 @@
     function openShareModal(item) {
       const objetivo = item && item.id ? item : (currentDriveFileId() ? { id: currentDriveFileId(), name: currentTitle(), mimeType: isFormDocumentActive() ? DRIVE_FORM_MIME : DRIVE_SPREADSHEET_MIME } : null);
       if (!objetivo) return;
-      compartiendo = { item: objetivo, enviando: false, permisos: [] };
+      compartiendo = { item: objetivo, enviando: false, permisos: [], vuelta: document.activeElement };
       els.shareModalTitle.textContent = "Compartir «" + (objetivo.name || "Sin nombre") + "»";
       els.shareEmailInput.value = "";
       els.shareRoleSelect.value = "writer";
@@ -10350,9 +10350,18 @@
     }
     function closeShareModal() {
       if (compartiendo && compartiendo.enviando) return;
+      const vuelta = compartiendo && compartiendo.vuelta;
       compartiendo = null;
       els.shareModal.classList.remove("visible");
       setShareStatus("", "");
+      if (vuelta && vuelta.isConnected && !vuelta.disabled && vuelta.getClientRects().length) vuelta.focus({ preventScroll: true });
+      // Al acabar el fundido, los correos y los nombres no se quedan guardados en la página.
+      Promise.allSettled((els.shareModal.getAnimations ? els.shareModal.getAnimations() : []).map(function (a) { return a.finished; })).then(function () {
+        if (compartiendo) return;
+        els.shareModalTitle.textContent = "Compartir";
+        els.shareEmailInput.value = "";
+        els.sharePeopleList.replaceChildren();
+      });
     }
     async function loadSharePermissions() {
       const c = compartiendo;
