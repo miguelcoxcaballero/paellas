@@ -996,10 +996,27 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
 .sheet-entries-preview-wrap { position: sticky; top: 0; display: grid; justify-items: center; padding: 0; }
 .sheet-entries-preview { width: min(100%, clamp(200px, 60vh, 360px)); }
 .ticket-preview { display: block; width: 100%; aspect-ratio: 105 / 148; background: #fff; font-family: Helvetica, Arial, sans-serif; }
-.diseno.solo-lectura .diseno-campos > :not(.diseno-acciones), .diseno.solo-lectura #entriesDesignResetBtn { display: none; }
-.diseno.solo-lectura .sheet-entries-layout { grid-template-columns: minmax(0, 1fr); }
-.diseno.solo-lectura .sheet-entries-preview-wrap { position: static; order: -1; }
+/* En lectura hay una sola acción. Reservar su altura antes de escalar la muestra A6. */
+.diseno.solo-lectura { container: muestra / size; padding-bottom: 16px; }
+.diseno.solo-lectura .diseno-campos > :not(.diseno-acciones), .diseno.solo-lectura #entriesDesignResetBtn, .diseno.solo-lectura .diseno-estado:empty { display: none; }
+.diseno.solo-lectura .sheet-entries-layout { display: flex; flex-direction: column; gap: 16px; height: 100cqh; align-items: stretch; }
+.diseno.solo-lectura .sheet-entries-preview-wrap { position: static; order: -1; container-type: size; height: calc(min(100cqw, 480px) * 148 / 105); min-height: min(282px, 100cqh - 100px); }
+.diseno.solo-lectura .sheet-entries-preview { width: min(100%, 100cqh * 105 / 148); }
+.diseno.solo-lectura .diseno-campos { flex: none; }
 .diseno.solo-lectura .diseno-acciones { justify-content: center; }
+.diseno.solo-lectura .diseno-estado { flex-basis: 100%; order: -1; text-align: center; }
+@media (max-width: 760px) {
+  html:not(.native-nav, .keyboard-open) body.has-bottom-bar .diseno.solo-lectura { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}
+@container muestra (max-height: 344px) {
+  .diseno.solo-lectura .sheet-entries-layout { height: auto; }
+  .diseno.solo-lectura .sheet-entries-preview-wrap { order: 0; height: 282px; }
+}
+@container muestra (max-height: 344px) and (min-width: 410px) {
+  .diseno.solo-lectura .sheet-entries-layout { display: grid; grid-template-columns: clamp(200px, 100cqh * 105 / 148, 250px) minmax(0, 266px); justify-content: center; }
+  .diseno.solo-lectura .sheet-entries-preview-wrap { order: -1; height: max(282px, 100cqh); }
+  .diseno.solo-lectura .diseno-campos { position: sticky; top: 0; align-self: start; min-height: 100cqh; align-content: center; }
+}
 
 /* tabla y formulario */
 .sheet-bar { flex: none; display: flex; align-items: center; gap: 16px; padding: 14px var(--m-col) 10px; }

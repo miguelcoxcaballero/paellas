@@ -240,4 +240,42 @@ module.exports = prueba => {
     await seVe("createPaellaBtn");
     limpio(p);
   });
+
+  prueba("en lectura se puede probar la entrada sin buscar el botón tras girar el móvil", async e => {
+    const d = crearDelegacion({ latencia: 4 });
+    const carpeta = d.google.crearArchivo("ana", { name: "Archivos Entradas", parents: [d.primavera.id], mimeType: "application/vnd.google-apps.folder" });
+    d.google.crearArchivo("ana", { name: "ticket-design.json", parents: [carpeta.id], mimeType: "application/json",
+      contenido: JSON.stringify({ eventName: "Tarde" }) });
+    const p = await e.persona(d.google, "carles", { ancho: 375, alto: 667 });
+    await abrirGrupos(p, d);
+    await irA(p, "entries");
+    d.google.fallar({ si: /alt=media/, estado: 403, veces: 1 });
+    await p.click("#entradasDisenoBtn");
+    await p.waitForSelector("#disenoView.solo-lectura #entriesDesignRetryBtn:visible");
+    await p.evaluate(() => document.fonts.ready);
+    for (const [w, h] of [[375, 667], [568, 320]]) {
+      await cambiar(p, w, h);
+      assert.ok(await p.locator("#entriesDesignRetryBtn").evaluate(b => {
+        const r = b.getBoundingClientRect();
+        return [r.top + 2, r.bottom - 2].every(y => b.contains(document.elementFromPoint(r.x + r.width / 2, y)));
+      }), "Reintentar a " + w);
+    }
+    await p.click("#entriesDesignRetryBtn");
+    await p.waitForFunction(() => !document.getElementById("entriesDesignSaveStatus").textContent);
+    assert.ok(await p.isHidden("#entriesDesignRetryBtn"));
+    for (const [w, h] of [[320, 568], [568, 320], [375, 667], [844, 390], [390, 844], [1366, 768], [1920, 1080], [2560, 1440], [3840, 2160]]) {
+      await cambiar(p, w, h);
+      const vista = await p.evaluate(() => {
+        const panel = document.getElementById("disenoView");
+        const boton = document.getElementById("entriesDesignTestBtn"), r = boton.getBoundingClientRect();
+        const centro = r.x + r.width / 2;
+        return { visible: [r.top + 2, r.bottom - 2].every(y => boton.contains(document.elementFromPoint(centro, y))),
+          tactil: r.height >= 43.99 && r.width >= 43.99, cabe: panel.scrollWidth <= panel.clientWidth + 1,
+          entera: panel.scrollHeight <= panel.clientHeight + 1 };
+      });
+      assert.ok(vista.visible && vista.tactil && vista.cabe, [w, h, JSON.stringify(vista)].join(" "));
+      if (h >= 568) assert.ok(vista.entera, String(w));
+    }
+    limpio(p);
+  });
 };
