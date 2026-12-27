@@ -514,6 +514,14 @@ html.restoring-session #loginView {
   #envioModal, #envioModal #envioCard { transition: none !important; }
 }
 .envio-cabecera { display: grid; gap: 6px; }
+#envioCancelBtn[aria-disabled=true] { cursor: wait; opacity: .65; }
+/* Una segunda pulsación en Parar no debe caer sobre Enviar al terminar. */
+.envio .formulario-acciones { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.envio .formulario-acciones .btn { padding-inline: 8px !important; min-width: 0; }
+@media (min-width: 761px) {
+  .envio .formulario-acciones .btn { min-height: 44px; }
+  .envio .formulario-acciones { width: min(100%, 310px); align-self: end; justify-self: end; }
+}
 .envio-cabecera h2 { outline: none; }
 .envio .personas { flex: 0 1 auto; min-height: 62px; max-height: min(45dvh, 400px); overflow-y: auto; overscroll-behavior: contain; border-block: 1px solid var(--m-line); }
 .envio .personas li + li { border-top: 1px solid var(--m-line); }
@@ -528,7 +536,6 @@ html.restoring-session #loginView {
   #envioModal #envioCard { gap: 8px; padding: 18px 16px calc(14px + env(safe-area-inset-bottom, 0px)) !important; }
   .envio-cabecera .formulario-titulo { font-size: 21px; }
   .envio .formulario-acciones { margin-top: 0; }
-  .envio .formulario-acciones .btn { padding-inline: 12px; }
 }
 @container envio (max-height: 460px) {
   .envio-cabecera { display: flex; align-items: center; justify-content: space-between; }
@@ -550,7 +557,7 @@ html.restoring-session #loginView {
   .envio .es-texto { grid-area: 1 / 2 / 4; align-items: stretch; }
   .envio .status { grid-area: 4 / 2; }
   .envio .formulario-acciones { grid-area: 5 / 2; }
-  .envio .formulario-acciones .btn { font-size: 14px; padding-inline: 10px; }
+  .envio .formulario-acciones .btn { font-size: 14px; padding-inline: 4px !important; }
   .envio textarea { height: 100%; }
 }
 @media (max-width: 760px) {

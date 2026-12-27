@@ -4691,7 +4691,7 @@
         const permitirEscritura = function () {
           vigente();
           // Parar conserva lo ya confirmado en Sheets y evita iniciar la siguiente escritura.
-          if (envioActual && (envioActual.parar || !envioVigente(envioActual))) throw errorGoogle("Envío detenido.");
+          if (envioActual && (envioActual.parar || !envioVigente(envioActual))) throw errorGoogle("Envío detenido.", { envioDetenido: true });
           if (!state.canEdit) throw errorGoogle("Necesitas permiso de edición para emitir entradas.", {});
         };
         const leer = async function () {
@@ -5036,9 +5036,11 @@
       const filas = filasEnvio();
       const marcadas = filas.filter(function (f) { return f.querySelector("input").checked; }).length;
       const boton = document.getElementById("envioConfirmarBtn");
-      boton.textContent = envio.enviando ? "Enviando…" : (marcadas ? "Enviar " + cuantos(marcadas, "entrada", "entradas") : "Enviar");
+      boton.textContent = !envio.enviando && marcadas ? "Enviar " + cuantos(marcadas, "entrada", "entradas") : "Enviar";
       boton.disabled = envio.enviando || envio.sinEdicion || envio.cambioCarpeta || !marcadas;
-      document.getElementById("envioCancelBtn").textContent = envio.enviando ? "Parar" : (envio.hecho ? "Cerrar" : "Cancelar");
+      const cancelar = document.getElementById("envioCancelBtn");
+      cancelar.removeAttribute("aria-disabled");
+      cancelar.textContent = envio.enviando ? "Parar" : (envio.hecho ? "Cerrar" : "Cancelar");
       document.getElementById("envioMensaje").disabled = envio.enviando;
       const libres = filas.filter(function (f) { return envio.enviando ? !f.casilla : !f.querySelector("input").disabled; });
       const todas = document.getElementById("envioTodas");
@@ -5051,7 +5053,17 @@
     }
     function cerrarEnvio() {
       if (!envio) return;
-      if (envio.enviando) { envio.parar = true; return; }
+      if (envio.enviando) {
+        if (envio.parar) return;
+        envio.parar = true;
+        if (envio.detenerLectura) { envio.detenerLectura(); return; }
+        // Una escritura en curso puede haberse completado ya. Conservar el foco hasta saberlo.
+        const cancelar = document.getElementById("envioCancelBtn");
+        cancelar.textContent = "Parando…";
+        cancelar.setAttribute("aria-disabled", "true");
+        setStatusOnElement(document.getElementById("envioEstado"), "Esperando a Drive…", "");
+        return;
+      }
       const vuelta = envio.vuelta;
       envio = null;
       document.getElementById("envioModal").classList.remove("visible");
@@ -5165,11 +5177,19 @@
       try {
         if (!envioVigente(actual)) throw errorGoogle("Vuelve a abrir la lista de entradas.", {});
         const esperada = carpetaEsperadaDeEntradas(actual.hoja);
-        const padre = (await hojaDeEnvio(actual.hoja, esperada)).parents[0];
+        // Aquí solo se lee. Al parar se puede volver al mensaje sin esperar a la red.
+        const parada = new Promise((_, no) => {
+          actual.detenerLectura = () => no(errorGoogle("Envío detenido.", { envioDetenido: true }));
+        });
+        let padre, lote;
+        try {
+          padre = (await Promise.race([hojaDeEnvio(actual.hoja, esperada), parada])).parents[0];
+          if (actual.parar || !envioVigente(actual)) throw errorGoogle("Envío detenido.");
+          state.entradasParentFolderId = padre;
+          lote = await Promise.race([prepararLoteDeEntradas(), parada]);
+        } finally { actual.detenerLectura = null; }
         if (actual.parar || !envioVigente(actual)) throw errorGoogle("Envío detenido.");
-        state.entradasParentFolderId = padre;
-        const { design, carpeta: origen } = await prepararLoteDeEntradas();
-        if (actual.parar || !envioVigente(actual)) throw errorGoogle("Envío detenido.");
+        const { design, carpeta: origen } = lote;
         // Comprobar a quién se marcó antes de escribir en la hoja. La plaza puede tener nuevo titular.
         const marcadas = indiceEntradas(filas.map(f => f.persona), "key");
         const grupos = Array.from(new Set(filas.map(f => f.persona.groupId)));
@@ -5244,9 +5264,13 @@
         else if (actual.sinEdicion) resumen.push("Necesitas permiso de edición para enviar.");
         else if (quedan) resumen.push(cuantos(quedan, "queda", "quedan") + " por enviar.");
         if (sinAnotar) resumen.push("Revisa el estado en la hoja. No se pudo confirmar.");
-        setStatusOnElement(estado, resumen.join(" "), mal || cambios || quedan || sinAnotar ? "error" : "good");
+        setStatusOnElement(estado, resumen.join(" "), mal || cambios || sinAnotar || (quedan && !actual.parar) ? "error" : (quedan ? "" : "good"));
         actual.hecho = true;
       } catch (err) {
+        if (actual.parar && err.envioDetenido) {
+          setStatusOnElement(estado, "Envío detenido.", "");
+          return;
+        }
         console.warn(err);
         if (err.cambioCarpeta) actual.cambioCarpeta = err.message;
         if (err.sinEdicion) actual.sinEdicion = true;
@@ -5453,9 +5477,9 @@
       pintarEnvio();
     });
     document.addEventListener("keydown", function (event) {
-      if (event.key !== "Escape" || !envio || envio.enviando) return;
+      if (event.key !== "Escape" || !envio || event.defaultPrevented) return;
       event.stopPropagation();
-      cerrarEnvio();
+      if (!event.repeat) cerrarEnvio();
     }, true);
     /* ─── TICKET READER ────────────────────────────────────────────────────
        Google Sheets cannot "write only if nobody has", but it does queue appended rows.
