@@ -4995,32 +4995,33 @@
     function mensajeEntrada(evento) {
       return "Aquí tienes tu entrada para " + evento + ". Enséñala en la puerta desde el móvil o impresa.";
     }
-    function filasEnvio() { return Array.prototype.slice.call(document.querySelectorAll("#envioLista li")); }
     function abrirEnvioEntradas(groups, filtro) {
       if (envio && envio.enviando) return;
       const gente = [];
       groups.forEach(function (g) {
         if (canEmitTicketsForPaymentStatus(g.payment.status)) buildTicketPeopleFromGroup(g).forEach(function (p) { if (!filtro || filtro(p)) gente.push(p); });
       });
-      envio = { hoja: state.spreadsheetId, title: state.currentSheetTitle, enviando: false, vuelta: document.activeElement };
+      envio = { hoja: state.spreadsheetId, title: state.currentSheetTitle, enviando: false, vuelta: document.activeElement, filas: [] };
       const evento = effectiveTicketEventName(currentTicketDesign());
       const sinCorreo = gente.filter(function (p) { return !looksLikeEmailValue(p.email); });
       const lista = document.getElementById("envioLista");
-      lista.innerHTML = "";
+      const fragmento = document.createDocumentFragment(), modelo = document.createElement("li");
+      modelo.innerHTML = "<label><input type='checkbox'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span></span><span class='envio-estado' aria-live='polite'></span></label>";
       gente.forEach(function (p) {
         const puede = looksLikeEmailValue(p.email);
         const ya = p.status === "Enviada" || p.status === "HA ENTRADO";
-        const fila = document.createElement("li");
-        fila.innerHTML = "<label><input type='checkbox'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span></span><span class='envio-estado' aria-live='polite'></span></label>";
+        const fila = modelo.cloneNode(true);
         fila.persona = p;
-        const casilla = fila.querySelector("input");
-        casilla.disabled = !puede;
-        casilla.checked = puede && (!ya || gente.length === 1);
+        fila.casilla = fila.querySelector("input");
+        fila.casilla.disabled = !puede;
+        fila.casilla.checked = puede && (!ya || gente.length === 1);
         fila.querySelector(".persona-nombre").textContent = p.name;
         fila.querySelector(".persona-detalle").textContent = p.email || "Sin correo";
         fila.querySelector(".envio-estado").textContent = p.status === "HA ENTRADO" ? "Ya ha entrado" : (ya ? "Enviada" : (p.email && !puede ? "Correo incorrecto" : ""));
-        lista.appendChild(fila);
+        envio.filas.push(fila);
+        fragmento.appendChild(fila);
       });
+      lista.replaceChildren(fragmento);
       const avisoEnvio = document.getElementById("envioTexto");
       avisoEnvio.classList.toggle("hidden", !sinCorreo.length);
       avisoEnvio.innerHTML = sinCorreo.length ? trazo("unsubscribe") + "<span>" + cuantos(sinCorreo.length, "persona", "personas") +
@@ -5036,22 +5037,26 @@
       enfocar(document.getElementById("envioTitulo"));
     }
     function pintarEnvio() {
-      const filas = filasEnvio();
-      const marcadas = filas.filter(function (f) { return f.querySelector("input").checked; }).length;
+      if (!envio) return;
+      const filas = envio.filas;
+      let marcadas = 0, libres = 0;
+      for (const fila of filas) {
+        if (envio.enviando ? fila.bloqueada : fila.casilla.disabled) continue;
+        libres++;
+        if (fila.casilla.checked) marcadas++;
+      }
       const boton = document.getElementById("envioConfirmarBtn");
       boton.textContent = !envio.enviando && marcadas ? "Enviar " + cuantos(marcadas, "entrada", "entradas") : "Enviar";
       boton.disabled = envio.enviando || envio.sinEdicion || envio.cambioCarpeta || !marcadas;
       const cancelar = document.getElementById("envioCancelBtn");
       cancelar.removeAttribute("aria-disabled");
-      cancelar.textContent = envio.enviando ? "Parar" : (envio.hecho ? "Cerrar" : "Cancelar");
+      ponerTexto(cancelar, envio.enviando ? "Parar" : (envio.hecho ? "Cerrar" : "Cancelar"));
       document.getElementById("envioMensaje").disabled = envio.enviando;
-      const libres = filas.filter(function (f) { return envio.enviando ? !f.casilla : !f.querySelector("input").disabled; });
       const todas = document.getElementById("envioTodas");
       document.getElementById("envioTodasFila").classList.toggle("hidden", filas.length < 2);
-      todas.disabled = envio.enviando || !libres.length;
-      todas.checked = !!marcadas && marcadas === libres.length;
-      todas.indeterminate = !!marcadas && marcadas < libres.length;
-      if (!envio.enviando) todas.checked = todas.checked || (!!libres.length && libres.every(function (f) { return f.querySelector("input").checked; }));
+      todas.disabled = envio.enviando || !libres;
+      todas.checked = !!marcadas && marcadas === libres;
+      todas.indeterminate = !!marcadas && marcadas < libres;
       ponerHtml(document.getElementById("envioCuantas"), dato("group", marcadas + "/" + filas.length, marcadas + " de " + cuantos(filas.length, "persona", "personas")));
     }
     function cerrarEnvio() {
@@ -5144,13 +5149,13 @@
       if (!envio || envio.enviando || envio.sinEdicion || envio.cambioCarpeta) return;
       const actual = envio;
       const estado = document.getElementById("envioEstado");
-      const filas = filasEnvio().filter(function (f) { return f.querySelector("input").checked; });
+      const filas = actual.filas.filter(f => f.casilla.checked && !f.casilla.disabled);
       if (!filas.length) return;
       const mensaje = document.getElementById("envioMensaje");
       let texto = mensaje.value.trim();
       actual.enviando = true;
       actual.parar = false;
-      filasEnvio().forEach(function (f) { f.casilla = f.querySelector("input").disabled; f.querySelector("input").disabled = true; });
+      actual.filas.forEach(function (f) { f.bloqueada = f.casilla.disabled; f.casilla.disabled = true; });
       setStatusOnElement(estado, "Preparando las entradas…", "");
       pintarEnvio();
       document.getElementById("envioCancelBtn").focus({ preventScroll: true });
@@ -5162,8 +5167,8 @@
       let bien = 0, mal = 0, omitidas = 0, cambios = 0, sinAnotar = false;
       const revisar = function (fila, mensaje = "Los datos han cambiado") {
         cambios += 1;
-        fila.casilla = true;
-        fila.querySelector("input").checked = false;
+        fila.bloqueada = true;
+        fila.casilla.checked = false;
         poner(fila, mensaje, "error");
       };
       const pendientes = [];
@@ -5216,7 +5221,7 @@
           if (tieneEntrada(persona) && persona.status !== anterior.status) {
             omitidas += 1;
             fila.persona = persona;
-            fila.querySelector("input").checked = false;
+            fila.casilla.checked = false;
             poner(fila, persona.status === "HA ENTRADO" ? "Ya ha entrado" : "Ya enviada", "good");
             continue;
           }
@@ -5241,7 +5246,7 @@
             if (!tieneEntrada(persona)) pendientes.push(persona);
             fila.persona = Object.assign({}, persona, { status: persona.status === "HA ENTRADO" ? persona.status : "Enviada" });
             poner(fila, ya ? "Ya enviada" : "Enviada", "good");
-            fila.querySelector("input").checked = false;
+            fila.casilla.checked = false;
             if (pendientes.length >= 8) await guardar();
           } catch (err) {
             if (err.envioDetenido) { poner(fila, etiqueta); break; }
@@ -5280,7 +5285,7 @@
         setStatusOnElement(estado, "No se ha enviado nada. " + messageFromError(err, ""), "error");
       } finally {
         actual.enviando = false;
-        filasEnvio().forEach(function (f) { f.querySelector("input").disabled = f.casilla; });
+        actual.filas.forEach(function (f) { f.casilla.disabled = f.bloqueada; });
         if (envio === actual) pintarEnvio();
         pintarEntradas();
         refreshGroupsScreen();
@@ -5482,9 +5487,8 @@
     document.getElementById("envioCancelBtn").addEventListener("click", cerrarEnvio);
     document.getElementById("envioLista").addEventListener("change", pintarEnvio);
     document.getElementById("envioTodas").addEventListener("click", function () {
-      const libres = filasEnvio().map(function (f) { return f.querySelector("input"); }).filter(function (c) { return !c.disabled; });
-      const marcar = !libres.every(function (c) { return c.checked; });
-      libres.forEach(function (c) { c.checked = marcar; });
+      if (!envio || envio.enviando) return;
+      for (const fila of envio.filas) if (!fila.casilla.disabled) fila.casilla.checked = this.checked;
       pintarEnvio();
     });
     document.addEventListener("keydown", function (event) {

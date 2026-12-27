@@ -116,6 +116,37 @@ module.exports = prueba => {
     limpio(p);
   });
 
+  prueba("cambiar la selección respeta los correos no disponibles sin buscar otra vez todas las casillas", async e => {
+    const { p } = await preparar(e, 568, 320, 2);
+    await abrir(p);
+    const resultado = await p.evaluate(() => {
+      const lista = document.getElementById("envioLista"), todas = document.getElementById("envioTodas");
+      const botones = [...lista.querySelectorAll("input")];
+      const marcada = botones.find(c => c.checked);
+      const buscar = Element.prototype.querySelector;
+      let consultas = 0;
+      const posiciones = [];
+      try {
+        Element.prototype.querySelector = function (selector) {
+          if (this.parentElement === lista && selector === "input") consultas++;
+          return buscar.call(this, selector);
+        };
+        for (const casilla of [marcada, todas, todas, marcada]) {
+          casilla.click();
+          posiciones.push([todas.checked, todas.indeterminate, botones.filter(c => c.checked).length]);
+        }
+      } finally { Element.prototype.querySelector = buscar; }
+      return { consultas, posiciones, total: botones.length, bloqueadas: botones.filter(c => c.disabled && !c.checked).length };
+    });
+    const habilitadas = resultado.total - 2;
+    assert.equal(resultado.bloqueadas, 2);
+    assert.deepEqual(resultado.posiciones, [
+      [false, true, habilitadas - 1], [true, false, habilitadas], [false, false, 0], [false, true, 1]
+    ]);
+    assert.ok(resultado.consultas < resultado.total, "Consultas de casillas al cambiar la selección: " + resultado.consultas);
+    limpio(p);
+  });
+
   prueba("el envío permite revisar la selección, el mensaje y las acciones en horizontal", async e => {
     const { p, d } = await preparar(e, 568, 320);
     await abrir(p);
