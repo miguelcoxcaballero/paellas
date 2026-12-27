@@ -117,4 +117,84 @@ module.exports = prueba => {
     assert.match(await p.textContent("#envioEstado"), /repetido/i);
     limpio(p);
   });
+
+  prueba("una clave incompleta en la hoja no se imprime ni se marca como emitida", async e => {
+    const { d, p, a, otra } = await preparar(e);
+    const fila = d.google.filas(d.hoja.id, d.PESTANA)[a.sheetRow];
+    const emitir = q => p.evaluate(async ({ key, groupId }) => {
+      try { return (await emitirEntradas([groupId], x => x.key === key))[0].code; }
+      catch (err) { return err.message; }
+    }, q);
+    const inicio = d.google.registro.length;
+    fila[a.statusCol] = "Pendiente";
+    for (const valor of ["Prueba", a.code + "-copia", a.code + "/" + otra.code]) {
+      fila[a.codeCol] = valor;
+      d.google.tocar(d.hoja.id);
+      assert.match(await emitir(a), /código.*hoja/i);
+      assert.equal(fila[a.statusCol], "Pendiente");
+      assert.equal(await emitir(otra), otra.code);
+    }
+    assert.ok(!d.google.registro.slice(inicio).some(r => r.metodo === "POST" && r.url.includes("spreadsheets/")));
+    fila[a.codeCol] = "  " + a.code.toLowerCase() + "  ";
+    d.google.tocar(d.hoja.id);
+    assert.equal(await emitir(a), a.code);
+    assert.equal(fila[a.statusCol], "Emitida");
+    limpio(p);
+  });
+
+  prueba("un código con sufijo no se envía como si fuera el de otra persona", async e => {
+    const { d, p, a, b } = await preparar(e);
+    d.google.filas(d.hoja.id, d.PESTANA)[b.sheetRow][b.codeCol] = a.code + "-copia";
+    d.google.tocar(d.hoja.id);
+    // La persona que envía las entradas ya abre el listado con la hoja corregida a mano.
+    await p.evaluate(() => returnToDrive());
+    await abrirGrupos(p, d);
+    await irA(p, "entries");
+    await p.click("#entradasEnviarBtn");
+    await p.click("#envioTodas");
+    await p.locator("#envioLista li").filter({ hasText: b.name }).first().locator("input").check();
+    assert.equal(await p.locator("#envioLista input:checked").count(), 1);
+    await p.click("#envioConfirmarBtn");
+    await p.waitForFunction(() => envio && !envio.enviando);
+    assert.equal(d.google.avisos.length, 0);
+    assert.equal([...d.google.archivos.values()].filter(f => f.mimeType === "application/pdf").length, 0);
+    assert.match(await p.textContent("#envioEstado"), /código.*hoja/i);
+    limpio(p);
+  });
+
+  prueba("Puerta distingue una clave completa de un fragmento en otro código", async e => {
+    const { p, a, b, abrirPuerta, registro } = await preparar(e);
+    await abrirPuerta();
+    for (const valor of [a.code + "-COPIA", a.code + "_2", "OTRO-" + a.code, a.code + "Ñ"]) {
+      await p.evaluate(c => alLeerQr(c), valor);
+      assert.equal(await p.textContent("#lectorFichaTitulo"), "No es una entrada");
+      assert.equal(await p.isVisible("#lectorConfirmarBtn"), false);
+      assert.equal(await p.locator("#lectorFichaDatos strong").count(), 0);
+      await p.click("#lectorSeguirBtn");
+    }
+    // El mismo QR, su enlace y dos entradas distintas se siguen distinguiendo.
+    const enlace = "https://example.com/?entrada=" + a.code.toLowerCase() + "&tipo=grupo";
+    await p.evaluate(c => alLeerQr(c), enlace);
+    assert.equal(await p.textContent("#lectorFichaDatos strong"), a.name);
+    await p.click("#lectorSeguirBtn");
+    await p.evaluate(c => alLeerQr(c), enlace + "&otra=" + b.code);
+    assert.equal(await p.textContent("#lectorFichaTitulo"), "Varios códigos");
+    assert.equal(registro().length, 0);
+    limpio(p);
+  });
+
+  prueba("una clave corta de las primeras entradas se puede volver a imprimir y leer entera", async e => {
+    const { d, p, a, abrirPuerta, registro } = await preparar(e);
+    const clave = "PAE-X3";
+    d.google.filas(d.hoja.id, d.PESTANA)[a.sheetRow][a.codeCol] = clave;
+    d.google.tocar(d.hoja.id);
+    assert.equal(await p.evaluate(async ({ key, groupId }) =>
+      (await emitirEntradas([groupId], x => x.key === key))[0].code, a), clave);
+    await abrirPuerta();
+    await p.evaluate(c => alLeerQr(c), clave);
+    assert.equal(await p.textContent("#lectorFichaDatos strong"), a.name);
+    assert.equal(await p.isVisible("#lectorConfirmarBtn"), true);
+    assert.equal(registro().length, 0);
+    limpio(p);
+  });
 };

@@ -4820,6 +4820,8 @@
       }
       const indice = indiceEntradas(todas, "code");
       if (elegidas.some(p => indice.get(p.code) === null)) throw errorGoogle("Hay un código repetido. Revisa las entradas en la hoja.", {});
+      // Lo impreso debe devolver exactamente la misma clave al leer el QR.
+      if (elegidas.some(p => p.code && !esCodigoDeEntrada(p.code))) throw errorGoogle("Hay un código de entrada que no se puede leer. Revísalo en la hoja.", {});
       return { elegidas, antiguas, usados: new Set(indice.keys()) };
     }
     function hojaDeEntradas() {
@@ -6319,6 +6321,9 @@
       (zona.contains(origen) && origen.getClientRects().length && !origen.disabled ? origen : lec("CamaraBtn")).focus({ preventScroll: true });
     }
     const variosQr = { titulo: "Varios códigos", detalle: "Enseña una sola entrada." };
+    function esCodigoDeEntrada(codigo) {
+      return /^(?:PAE|SIN)-[A-Z0-9]+$/.test(codigo);
+    }
     function lecturaUnica(textos, soloEntradas = false) {
       // Un mismo código impreso y dentro de un enlace sigue siendo una sola entrada.
       let entrada = "", otro = "";
@@ -6326,7 +6331,10 @@
         if (valor === variosQr) return variosQr;
         const texto = PaellasNucleo.limpiarCodigo(valor);
         if (!otro) otro = texto;
-        for (const codigo of texto.match(/(?:PAE|SIN)-[A-Z0-9]{4,}/g) || []) {
+        // Admitir enlaces y etiquetas, sin tomar un fragmento de un identificador más largo.
+        for (const codigo of texto.split(/[^\p{L}\p{N}\p{M}_-]+/u)) {
+          // Las claves antiguas no tenían longitud fija. Las cortas solo valen por sí solas.
+          if (!esCodigoDeEntrada(codigo) || (codigo !== texto && codigo.length < 8)) continue;
           if (entrada && codigo !== entrada) return variosQr;
           entrada = codigo;
         }
