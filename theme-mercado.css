@@ -1053,7 +1053,6 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
   .lector-ficha #lectorAnularBtn { grid-row: 6; }
   .anillo { width: 168px; height: 168px; }
   .puerta-centro { gap: 18px; }
-  html.keyboard-open .puerta:not(.con-camara) .puerta-centro { display: none; }
   .con-camara > .lector-camara { border-radius: 16px; }
   .inscripcion { flex-direction: column; align-items: center; gap: 18px; text-align: center; }
   .inscripcion-botones { justify-content: center; }
@@ -1130,6 +1129,26 @@ html.keyboard-open #sheetEntriesView { padding-block: 8px 20px; scroll-padding-b
   .lector-ficha-datos strong { font-size: 22px; }
   .lector-ficha-botones { grid-area: botones; margin-top: 18px; }
   .lector-ficha #lectorAnularBtn { grid-area: anular; margin-top: 4px; }
+}
+/* Al buscar, la cámara y su botón siguen a la vista sin ocupar la primera coincidencia. */
+html.keyboard-open #puertaView { padding-block: 8px 20px; scroll-padding-block: 8px; }
+html.keyboard-open .puerta:not(.con-camara) .puerta-centro { display: none; }
+html.keyboard-open #puertaView > .barra { margin-top: 0; }
+html.keyboard-open #lectorLista > .grupos-seccion:first-child { margin-top: 4px; }
+html.keyboard-open .con-camara { --alto: clamp(64px, calc(var(--app-height) - 248px), 168px); row-gap: 8px; }
+html.keyboard-open .con-camara .puerta-centro { padding: 4px 10px; gap: 6px; }
+html.keyboard-open .con-camara .anillo { width: 56px; height: 56px; }
+html.keyboard-open #lectorLista .es-grupo > header { min-height: 36px; gap: 8px; }
+html.keyboard-open #lectorLista .es-grupo .avatar { width: 26px; height: 26px; font-size: 13px; }
+html.keyboard-open #lectorLista .personas { padding-left: 34px; }
+html.keyboard-open #lectorLista .persona-fila { min-height: 50px; padding-block: 3px; }
+@media (min-width: 900px), (min-aspect-ratio: 1) and (max-height: 520px) {
+  html.keyboard-open .con-camara { --alto: clamp(100px, calc(var(--app-height) - 124px), 360px); gap: 0 16px; }
+  html.keyboard-open .con-camara .puerta-centro { padding: 8px; }
+}
+@media (min-aspect-ratio: 1) and (max-height: 520px) {
+  html.keyboard-open #lectorLista .es-grupo > header { min-height: 30px; }
+  html.keyboard-open #lectorLista .personas { padding-left: 12px; }
 }
 /* En horizontal el aviso y la persona se leen a la vez. */
 @media (min-width: 460px) and (max-height: 520px) {

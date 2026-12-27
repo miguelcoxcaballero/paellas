@@ -60,6 +60,48 @@ module.exports = prueba => {
     limpio(p);
   });
 
+  for (const activa of [true, false]) {
+    prueba("el teclado superpuesto deja buscar y elegir a la persona con la cámara " + (activa ? "activa" : "apagada"), async e => {
+      const p = await abrir(e);
+      if (!activa) await p.tap("#lectorCamaraBtn");
+      const campo = p.locator("#lectorBuscar"), fila = p.locator("#lectorLista .persona-fila").first();
+      const nombre = await fila.locator(".persona-nombre").innerText();
+      // Aquí solo cambia la parte visible de la página, como al escribir en el móvil.
+      for (const [w, h, alto] of [[320,568,280], [390,844,396], [568,320,196], [844,390,232], [1024,768,400]]) {
+        await tamano(p, w, h);
+        await campo.focus();
+        await p.evaluate(altura => {
+          Object.defineProperty(visualViewport, "height", { get: () => altura, configurable: true });
+          visualViewport.dispatchEvent(new Event("resize"));
+        }, alto);
+        await p.waitForFunction(() => document.documentElement.classList.contains("keyboard-open"));
+        await campo.fill(nombre);
+        for (const control of [campo, fila, p.locator("#lectorLista .cobro").first(), ...(activa ? [p.locator("#lectorCamaraBtn")] : [])]) {
+          const sitio = await control.evaluate(el => {
+            const r = el.getBoundingClientRect();
+            const centro = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return { alto: r.height, abajo: r.bottom, libre: el.contains(centro) && r.top >= 0 };
+          });
+          assert.ok(sitio.libre && sitio.alto >= 44 && sitio.abajo <= alto + 1, w + "×" + alto + " " + control + " " + JSON.stringify(sitio));
+        }
+        assert.equal(await p.evaluate(() => camaraFalsa.vivas()), Number(activa));
+        await fila.tap();
+        await p.waitForSelector("#lectorFicha");
+        assert.ok((await p.textContent("#lectorFichaDatos")).includes(nombre));
+        await p.evaluate(() => {
+          delete visualViewport.height;
+          visualViewport.dispatchEvent(new Event("resize"));
+        });
+        await p.waitForFunction(() => !document.documentElement.classList.contains("keyboard-open"));
+        await p.keyboard.press("Escape");
+        await p.waitForSelector("#lectorFicha", { state: "hidden" });
+        await campo.fill("");
+        await campo.blur();
+      }
+      limpio(p);
+    });
+  }
+
   prueba("apagar la cámara deja sitio para la lista y encenderla recupera la vista", async e => {
     const p = await abrir(e);
     await p.tap("#lectorCamaraBtn");
