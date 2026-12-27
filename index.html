@@ -3740,7 +3740,7 @@
     function ticketDesignSession() {
       const hoja = state.spreadsheetId || "";
       if (!state.ticketDesignSession || state.ticketDesignSession.hoja !== hoja) {
-        state.ticketDesignSession = { hoja: hoja, carpeta: "", archivo: "", cambios: {}, enviando: null, guardado: null };
+        state.ticketDesignSession = { hoja: hoja, carpeta: "", archivo: "", cambios: {}, enviando: null, guardado: null, lecturasLogo: [] };
       }
       return state.ticketDesignSession;
     }
@@ -3835,6 +3835,7 @@
       if (state.canEdit === false) return Promise.resolve(false);
       // La escritura relee la última versión de Drive y sustituye la lectura de apertura.
       sesion.lectura = null;
+      sesion.abriendo = null;
       sesion.errorGuardado = null;
       showEntriesDesignSaveStatus("Guardando…");
       sesion.guardado = (async function () {
@@ -3866,7 +3867,8 @@
     }
     function hasPendingTicketDesign() {
       const sesion = state.ticketDesignSession;
-      return !!(sesion && isTicketDesignSessionOpen(sesion) && (sesion.guardado || Object.keys(sesion.cambios).length));
+      return !!(sesion && isTicketDesignSessionOpen(sesion) &&
+        (sesion.guardado || sesion.lecturasLogo.some(Boolean) || Object.keys(sesion.cambios).length));
     }
     // La muestra del editor y el PDF de prueba usan los mismos datos, medidas y saltos de línea.
     function sampleTicket(design, preview) {
@@ -3929,6 +3931,10 @@
     function showEntriesDesignSaveStatus(text, variant, accion) {
       const nodo = els.entriesDesignSaveStatus;
       if (!nodo) return;
+      if (variant !== "error" && state.ticketDesignSession?.lecturasLogo.some(Boolean)) {
+        text = "Preparando imagen…";
+        variant = "";
+      }
       nodo.textContent = text || "";
       nodo.classList.toggle("is-good", variant === "good");
       nodo.classList.toggle("is-error", variant === "error");
@@ -3968,35 +3974,53 @@
         img.src = dataUrl;
       });
     }
+    // Cada hueco libera a quien espera su imagen aunque se quite o se elija otra.
+    async function esperarLogos(sesion) {
+      while (isTicketDesignSessionOpen(sesion) && sesion.lecturasLogo.some(Boolean)) {
+        const resultados = await Promise.all(sesion.lecturasLogo.filter(Boolean).map(t => t.fin));
+        if (resultados.includes(false)) throw errorGoogle("No se ha podido preparar el logo. Revisa la imagen.");
+      }
+    }
     function handleEntriesLogoFile(file, slotIndex) {
       if (!file || !state.canEdit) return;
       const sesion = ticketDesignSession();
       const reader = new FileReader();
       // Una foto puede terminar de procesarse tras cambiar de paella, quitarla o elegir otra.
-      const pendientes = sesion.lecturasLogo || (sesion.lecturasLogo = []);
-      const turno = Symbol();
-      pendientes[slotIndex] = turno;
-      const vigente = () => isTicketDesignSessionOpen(sesion) && state.canEdit &&
-        sesion.lecturasLogo[slotIndex] === turno;
-      reader.onload = function () {
-        const raw = reader.result;
-        if (!vigente() || typeof raw !== "string") return;
-        resizeLogoImage(raw, 400).then(function (resized) {
-          if (!vigente()) return;
-          commitTicketDesignField({ logos: { [slotIndex]: resized } });
-        }).catch(function (err) {
-          if (vigente()) showEntriesDesignSaveStatus("No se pudo cargar la imagen");
-        }).finally(function () { if (vigente()) pendientes[slotIndex] = null; });
-      };
-      reader.onerror = function () {
-        if (!vigente()) return;
-        pendientes[slotIndex] = null;
-        showEntriesDesignSaveStatus("No se pudo leer el archivo");
-      };
-      reader.readAsDataURL(file);
+      const pendientes = sesion.lecturasLogo;
+      pendientes[slotIndex]?.cancelar();
+      const turno = pendientes[slotIndex] = {};
+      const vigente = () => isTicketDesignSessionOpen(sesion) && state.canEdit && pendientes[slotIndex] === turno;
+      turno.fin = new Promise(function (resolver) {
+        function terminar(error) {
+          if (pendientes[slotIndex] !== turno) return;
+          pendientes[slotIndex] = null;
+          if (error && isTicketDesignSessionOpen(sesion)) showEntriesDesignSaveStatus(error, "error");
+          resolver(!error);
+        }
+        turno.cancelar = function () { terminar(); reader.abort(); };
+        reader.onload = async function () {
+          if (!vigente()) return terminar("Necesitas permiso de edición para cambiar el logo.");
+          try {
+            const resized = await resizeLogoImage(reader.result, 400);
+            if (!vigente()) return terminar("Necesitas permiso de edición para cambiar el logo.");
+            terminar();
+            commitTicketDesignField({ logos: { [slotIndex]: resized } });
+          } catch { terminar("No se pudo cargar la imagen"); }
+        };
+        reader.onerror = reader.onabort = function () { terminar("No se pudo leer la imagen"); };
+        showEntriesDesignSaveStatus("");
+        try { reader.readAsDataURL(file); } catch { reader.onerror(); }
+      });
+    }
+    function actualizarPrueba(sesion) {
+      if (!isTicketDesignSessionOpen(sesion)) return;
+      const boton = document.getElementById("entriesDesignTestBtn");
+      boton.disabled = !!sesion.probando;
+      boton.lastElementChild.textContent = sesion.probando ? "Preparando…" : "Probar";
     }
     function renderEntriesDesignerView() {
       const sesion = ticketDesignSession();
+      actualizarPrueba(sesion);
       if (els.entriesDesignerView) {
         els.entriesDesignerView.querySelectorAll("input, .diseno-logo button, #entriesDesignResetBtn")
           .forEach(function (control) { control.disabled = !state.canEdit; });
@@ -4008,7 +4032,7 @@
       if (sesion.guardado) return;
       if (sesion.errorGuardado) return showTicketSaveError(sesion);
       showEntriesDesignSaveStatus("Abriendo el diseño guardado…");
-      loadTicketDesign().then(function (design) {
+      sesion.abriendo = loadTicketDesign().then(function (design) {
         if (design !== undefined && isTicketDesignSessionOpen(sesion) && !sesion.guardado) showEntriesDesignSaveStatus("");
       }).catch(function (err) {
         console.warn("No se ha podido leer el diseño:", err);
@@ -4057,7 +4081,7 @@
         if (clearBtn) {
           clearBtn.addEventListener("click", function () {
             const sesion = ticketDesignSession();
-            if (sesion.lecturasLogo) sesion.lecturasLogo[i] = null;
+            sesion.lecturasLogo[i]?.cancelar();
             commitTicketDesignField({ logos: { [i]: "" } });
             dropZone.focus();
           });
@@ -4067,7 +4091,7 @@
         els.entriesDesignResetBtn.addEventListener("click", function () {
           const antes = JSON.parse(JSON.stringify(currentTicketDesign()));
           const sesion = ticketDesignSession();
-          sesion.lecturasLogo = [];
+          sesion.lecturasLogo.forEach(t => t?.cancelar());
           commitTicketDesignField(Object.assign({}, DEFAULT_TICKET_DESIGN, { logos: ["", "", ""] }));
           fillEntriesDesignInputs();
           avisar("El diseño vuelve al original.", { clave: "diseno", accion: { texto: "Deshacer", fn: function () {
@@ -4079,18 +4103,23 @@
       }
       const testBtn = document.getElementById("entriesDesignTestBtn");
       if (testBtn) {
-        testBtn.addEventListener("click", function () {
-          testBtn.disabled = true;
-          const nombre = testBtn.lastElementChild;
-          nombre.textContent = "Preparando…";
-          sampleTicket(Object.assign({}, currentTicketDesign()), false).then(function (blob) {
-            downloadBlob(blob, "entrada-prueba.pdf");
-          }).catch(function (err) {
-            showEntriesDesignSaveStatus(messageFromError(err, "Error al generar la entrada"));
-          }).finally(function () {
-            testBtn.disabled = false;
-            nombre.textContent = "Probar";
-          });
+        testBtn.addEventListener("click", async function () {
+          const sesion = ticketDesignSession();
+          const vigente = () => isTicketDesignSessionOpen(sesion) && state.spreadsheetViewMode === "design";
+          sesion.probando = true;
+          actualizarPrueba(sesion);
+          try {
+            await sesion.abriendo;
+            await esperarLogos(sesion);
+            if (!vigente()) return;
+            const blob = await sampleTicket(Object.assign({}, currentTicketDesign()), false);
+            if (vigente()) downloadBlob(blob, "entrada-prueba.pdf");
+          } catch (err) {
+            if (vigente()) showEntriesDesignSaveStatus(messageFromError(err, "Error al generar la entrada"), "error");
+          } finally {
+            sesion.probando = false;
+            actualizarPrueba(sesion);
+          }
         });
       }
     }
@@ -4397,6 +4426,7 @@
     // Una sola lectura por lote. Otra persona puede haber cambiado el diseño desde que lo abrimos.
     async function disenoParaEntradas() {
       const sesion = ticketDesignSession();
+      await esperarLogos(sesion);
       if (sesion.guardado) await sesion.guardado;
       if (!isTicketDesignSessionOpen(sesion)) throw errorGoogle("La hoja ya no está abierta.", { otraHoja: true });
       try { await loadTicketDesign(); } catch (err) {
