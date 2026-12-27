@@ -5737,10 +5737,14 @@
         if (ultimo && ultimo.id === p.groupId) ultimo.gente.push(p); else grupos.push({ id: p.groupId, title: p.groupTitle, gente: [p] });
       });
       conciliar(lec("Lista"), grupos, function (g) { return g.id; }, crearSeccionDeGrupo, function (nodo, g) {
-        const pasados = g.gente.filter(function (p) { return p.dentro; }).length;
-        const debe = deudaDe(g.gente[0]);
-        pintarSeccionDeGrupo(nodo, g.title, dato("group", pasados ? pasados + "/" + g.gente.length : String(g.gente.length), cuantos(g.gente.length, "persona", "personas") + (pasados ? ", dentro " + pasados : "")) + (debe ? dato("payments", debe.corto, debe.titulo, "es-aviso") : ""));
-        conciliar(nodo.lastElementChild, g.gente, function (p) { return p.key + "/" + p.name; }, crearFilaPuerta, function (fila, p) { pintarFilaPuerta(este, fila, p); });
+        const pasados = g.gente.filter(p => p.dentro).length, total = g.gente.length;
+        const { status, amount } = g.gente[0].pago, antes = nodo.resumenPuerta;
+        if (!antes || antes.titulo !== g.title || antes.total !== total || antes.pasados !== pasados || antes.status !== status || antes.amount !== amount) {
+          const debe = deudaDe(g.gente[0]);
+          pintarSeccionDeGrupo(nodo, g.title, dato("group", pasados ? pasados + "/" + total : String(total), cuantos(total, "persona", "personas") + (pasados ? ", dentro " + pasados : "")) + (debe ? dato("payments", debe.corto, debe.titulo, "es-aviso") : ""));
+          nodo.resumenPuerta = { titulo: g.title, total, pasados, status, amount, deuda: !!debe };
+        }
+        conciliar(nodo.lastElementChild, g.gente, p => p.key + "/" + p.name, crearFilaPuerta, (fila, p) => pintarFilaPuerta(este, fila, p, nodo.resumenPuerta.deuda));
       });
       ponerTexto(lec("Nada"), este.leido && consulta && !lista.length ? "Nadie coincide con «" + lec("Buscar").value.trim() + "»." : "");
       if (este.persona && !este.ocupado && !este.resuelto) {
@@ -5769,10 +5773,17 @@
       fila.innerHTML = "<button type='button' class='persona-fila'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span></span><span class='persona-estado'></span></button><button type='button' class='icono cobro'></button>";
       return fila;
     }
-    function pintarFilaPuerta(este, fila, p) {
+    function pintarFilaPuerta(este, fila, p, deuda) {
       const ahora = este.marcando.has(p.clave);
       const dentro = p.dentro && !ahora; // Until our own line is confirmed it is not said.
+      // Al confirmar una entrada no se reescriben los controles de toda la puerta.
+      // Los datos de la ficha sí se renuevan aunque su aspecto sea el mismo.
+      const antes = fila.vistaPuerta;
       fila.persona = p;
+      if (antes && antes.nombre === p.name && antes.dni === p.dni && antes.hora === p.hora &&
+          antes.dentro === p.dentro && antes.repetido === p.repetido && antes.deuda === deuda &&
+          antes.ahora === ahora && antes.edita === este.canEdit) return;
+      fila.vistaPuerta = { nombre: p.name, dni: p.dni, hora: p.hora, dentro: p.dentro, repetido: p.repetido, deuda, ahora, edita: este.canEdit };
       ponerTexto(fila.querySelector(".persona-nombre"), p.name);
       ponerTexto(fila.querySelector(".persona-detalle"), p.dni || "Sin DNI");
       ponerTexto(fila.querySelector(".persona-estado"), dentro ? horaCorta(p.hora) : "");
@@ -5780,7 +5791,7 @@
       const dicho = p.repetido ? "Código repetido" : dentro ? "Ha entrado" : (este.canEdit ? "Dejar entrar" : "Sin entrar");
       boton.classList.toggle("recien", !!boton.dataset.html && dentro && !boton.classList.contains("es-hecho"));
       boton.classList.toggle("es-hecho", dentro);
-      boton.classList.toggle("es-parcial", !p.repetido && !p.dentro && !!deudaDe(p));
+      boton.classList.toggle("es-parcial", !p.repetido && !p.dentro && deuda);
       boton.classList.toggle("es-repetido", p.repetido);
       boton.classList.toggle("en-marcha", ahora);
       ponerHtml(boton, trazo(p.repetido ? "warning-fill" : ahora ? "sync" : (dentro ? "check_circle-fill" : "check_circle")));
