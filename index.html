@@ -5929,10 +5929,12 @@
       const vigente = registro?.vigente;
       const enviada = p.status === "Enviada" || (p.status === "HA ENTRADO" && !!registro?.enviada);
       const otra = registro?.otra || "";
-      if (vigente) return { dentro: true, hora: vigente.hora, por: vigente.por, marca: vigente.marca, enviada, otra };
+      // Dos puestos pueden anotar una reentrada en el mismo segundo.
+      const ultimaMarca = filas?.at(-1)?.[5];
+      if (vigente) return { dentro: true, hora: vigente.hora, por: vigente.por, marca: vigente.marca, enviada, otra, ultimaMarca };
       // Marked by hand in the sheet (or by an older version), with nothing else in the log.
       const aMano = !filas || filas.every(function (f) { return f[4] === PaellasNucleo.OTRA_VEZ; });
-      return { dentro: p.status === "HA ENTRADO" && aMano, hora: p.scannedAt, por: "", marca: undefined, enviada, otra };
+      return { dentro: p.status === "HA ENTRADO" && aMano, hora: p.scannedAt, por: "", marca: undefined, enviada, otra, ultimaMarca };
     }
     function enTurnoLector(este, tarea) {
       const turno = este.turno.then(tarea, tarea).catch(async function (err) {
@@ -6341,12 +6343,14 @@
       if (!este.canEdit || cambioEnPuerta(p, ahora)) return { revisar: ahora };
       return { ahora };
     }
-    function revisarAnulacion(este, p) {
+    function revisarAccesoPrevio(este, p, que) {
       const ahora = buscarEnLector(este, p.clave);
-      // Deshacer se refiere a esa persona y a ese acceso, también al reintentar.
+      // Tanto al anular como al repetir se comprueba la misma persona y el mismo acceso.
       if (!este.canEdit) throw errorGoogle("Ya no puedes cambiar las entradas.", { cambiado: true });
-      if (!ahora || ahora.marca !== p.marca || ahora.name !== p.name || ahora.dni !== p.dni)
+      if (!ahora || ahora.marca !== p.marca || ahora.name !== p.name || ahora.dni !== p.dni ||
+          (que === PaellasNucleo.OTRA_VEZ && (ahora.ultimaMarca !== p.ultimaMarca || ahora.otra !== p.otra || cambioEnPuerta(p, ahora)))) {
         throw errorGoogle("El acceso ha cambiado. Revisa la ficha.", { cambiado: true });
+      }
       return ahora;
     }
     // Si cambió la entrada durante el envío, no se ha mostrado «Dentro».
@@ -6399,7 +6403,7 @@
           } else if (correccion) {
             if (PaellasNucleo.entradaVigente(este.registro, p.clave)?.marca !== p.marca) return;
             if (!este.canEdit) throw fallo;
-          } else if (!revisarAnulacion(este, p).dentro) return;
+          } else if (!revisarAccesoPrevio(este, p, que).dentro) return;
         }
         try {
           await fetchJson(urlHoja(este.id, "/values/" + encodeURIComponent(quoteSheetTitle(HOJA_REGISTRO) + "!A1:F1") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS"), {
@@ -6448,7 +6452,7 @@
       return enTurnoLector(este, async function () {
         await leerLector(este);
         await prepararUnaVez(este);
-        const ahora = revisarAnulacion(este, p);
+        const ahora = revisarAccesoPrevio(este, p, PaellasNucleo.ANULADA);
         if (!ahora.dentro) return;
         await apuntarEnRegistro(este, ahora, PaellasNucleo.ANULADA);
         if (PaellasNucleo.entradaVigente(este.registro, p.clave)) throw errorGoogle("Hay un acceso posterior.", { cambiado: true });
@@ -6493,7 +6497,7 @@
         const linea = await enTurnoLector(este, async function () {
           await leerLector(este);
           await prepararUnaVez(este);
-          const ahora = revisarAnulacion(este, p);
+          const ahora = revisarAccesoPrevio(este, p, PaellasNucleo.OTRA_VEZ);
           return ahora.dentro ? apuntarEnRegistro(este, ahora, PaellasNucleo.OTRA_VEZ) : null;
         });
         if (este !== lector) return;

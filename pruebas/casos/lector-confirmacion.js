@@ -457,4 +457,36 @@ module.exports = prueba => {
       limpio(t.p);
     });
   }
+
+  for (const fallo of [false, true]) {
+    for (const cambio of ["otra puerta", "mismo segundo", "pago"]) {
+      prueba("no se repite el paso sin revisar el cambio: " + cambio + (fallo ? " tras un corte" : ""), async e => {
+        const t = await puerta(e);
+        const otroPase = marca => {
+          t.d.google.filas(t.d.hoja.id, "Registro de entradas").push(
+            [t.a.code, "12:02:13", t.a.name, "Otra puerta", "Entra otra vez", marca]);
+          t.d.google.tocar(t.d.hoja.id);
+        };
+        await t.ficha();
+        await t.pulsar();
+        await t.pulsar("Seguir");
+        if (cambio === "mismo segundo") {
+          otroPase("anterior");
+          await t.p.evaluate(() => enTurnoLector(lector, () => leerLector(lector)));
+        }
+        await t.ficha();
+        if (cambio === "mismo segundo") assert.equal(await t.p.evaluate(() => lector.persona.otra), "12:02:13");
+        assert.equal(await t.titulo(), "Ya ha entrado");
+        const cambiar = () => cambio === "pago" ? t.cambiar("pago") : otroPase("nuevo");
+        if (fallo) t.corte({ antes: cambiar, estado: 503 });
+        else cambiar();
+        await t.pulsar("OtraVez");
+        assert.notEqual(await t.titulo(), "Dentro");
+        assert.equal(t.peticiones().length, fallo ? 2 : 1);
+        assert.equal(t.registro().filter(f => f[4] === "Entra otra vez").length,
+          cambio === "pago" ? 0 : cambio === "mismo segundo" ? 2 : 1);
+        limpio(t.p);
+      });
+    }
+  }
 };
