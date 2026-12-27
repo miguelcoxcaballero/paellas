@@ -5391,7 +5391,7 @@
         } else if (resultado.revisar) {
           if (!este.ocupado && !este.persona) abrirFichaLector(resultado.revisar);
           else avisar(p.name + ": revisa los datos antes de darle acceso.", { tono: "error", clave: "puerta" });
-        } else if (resultado.ya && !este.ocupado) abrirFichaLector(Object.assign({}, resultado.ya, { dentro: true }));
+        } else if (resultado.ya && !este.ocupado && !este.persona) abrirFichaLector(Object.assign({}, resultado.ya, { dentro: true }));
         else avisar(p.name + ": " + (resultado.ya ? "ya había entrado." : resultado.titulo.toLowerCase() + ". " + resultado.detalle), { tono: "error", clave: "puerta" });
       } catch (err) {
         console.warn("No se ha podido validar:", err);
@@ -5443,6 +5443,15 @@
       fichaLector(aviso.titulo, "mal", aviso.detalle, null, { no: "Seguir" });
     }
     function horaCorta(texto) { const m = /(\d{1,2}:\d{2})/.exec(texto || ""); return m ? m[1] : texto || ""; }
+    // Al cambiar los datos de la ficha, soltar el botón anterior no debe aceptar la nueva acción.
+    function accionFicha(id) {
+      const boton = lec(id);
+      if (!boton.onclick) return boton;
+      const nuevo = boton.cloneNode(true);
+      boton.onclick = null;
+      boton.replaceWith(nuevo);
+      return nuevo;
+    }
     /* The person that has been scanned or picked. tono: "bien" | "mal" | "aviso". */
     function fichaLector(titulo, tono, detalle, persona, botones) {
       descartarLectura();
@@ -5458,7 +5467,7 @@
         : "";
       const config = botones || {};
       ponerHtml(lec("FichaIcono"), trazo(config.icono || { bien: "check_circle", hecho: "check_circle-fill", mal: "cancel-fill", aviso: "warning-fill" }[tono] || "sync"));
-      const si = lec("ConfirmarBtn"), no = lec("SeguirBtn"), anular = lec("AnularBtn");
+      const si = accionFicha("ConfirmarBtn"), no = lec("SeguirBtn"), anular = accionFicha("AnularBtn");
       si.classList.toggle("hidden", !config.si);
       if (config.si) { si.textContent = config.si; si.onclick = config.alSi; si.disabled = !!config.espera; }
       no.textContent = config.no || "Cancelar";
@@ -6074,7 +6083,13 @@
       else if (!marcar.disabled && !marcar.hasAttribute("aria-disabled")) entrarDesdeFila(fila.persona);
     });
     document.addEventListener("keydown", function (event) {
-      if (event.key !== "Escape" || !lector || lec("Ficha").classList.contains("hidden")) return;
+      if (!lector) return;
+      // Una sola pulsación de Intro abre la ficha aunque la tecla se repita al cambiar el foco.
+      if (event.repeat && event.key === "Enter" && event.target.closest?.("#lectorFicha, #lectorLista")) {
+        event.preventDefault();
+        return;
+      }
+      if (event.key !== "Escape" || lec("Ficha").classList.contains("hidden")) return;
       event.stopPropagation();
       if (!lector.ocupado) cerrarFichaLector();
     }, true);
