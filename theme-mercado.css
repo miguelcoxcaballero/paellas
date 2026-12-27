@@ -966,6 +966,8 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
 .puerta:not(.con-camara) .lector-camara:has(p:not(:empty)) { display: block; height: auto; background: none; border-radius: 0; }
 .puerta:not(.con-camara) .lector-camara p { padding: 0; max-width: none; text-align: left; color: var(--m-bad); }
 .lector-camara p:empty { display: none; }
+/* El texto de espera queda sobre el recuento y el botón de parar. */
+.con-camara .lector-camara p { padding: 0 6px; margin-bottom: 88px; }
 
 /* el resultado ocupa la pantalla: se entiende a un metro */
 .lector-ficha { position: fixed; inset: 0; z-index: 1500; display: grid; outline: none; background: var(--fondo, #FFFBEF); color: var(--letra, var(--m-ink)); transition: background .15s ease; }
@@ -1163,7 +1165,10 @@ html.keyboard-open #sheetEntriesView { padding-block: 8px 20px; scroll-padding-b
   .puerta:not(.con-camara) .anillo p { font-size: 24px; }
   #lectorLista > .grupos-seccion:first-child { margin-top: 10px; }
 }
-@media (max-width: 419px) and (max-height: 520px) { .con-camara { --alto: 112px; } }
+@media (max-width: 419px) and (max-height: 520px), (max-height: 296px) {
+  .con-camara { --alto: 112px; }
+  .con-camara > .puerta-centro { padding-bottom: 4px; }
+}
 @media (max-height: 520px) {
   .topbar { min-height: 48px; padding-block: 2px; }
   .vista { padding-top: 10px; }
@@ -1213,6 +1218,7 @@ html.keyboard-open #puertaView > .barra { margin-top: 0; }
 html.keyboard-open #lectorLista > .grupos-seccion:first-child { margin-top: 4px; }
 html.keyboard-open .con-camara { --alto: clamp(68px, calc(var(--app-height) - 248px), 168px); row-gap: 6px; }
 html.keyboard-open .con-camara .puerta-centro { padding: 2px 10px; gap: 6px; }
+html.keyboard-open .con-camara .lector-camara p { margin: 0 120px 0 78px; padding: 0; font-size: 14px; }
 html.keyboard-open .con-camara .anillo { width: 64px; height: 64px; }
 html.keyboard-open .con-camara .anillo svg { inset: 0; }
 html.keyboard-open .con-camara .anillo.cuenta-larga p { font-size: 13px; gap: 0; }
@@ -1224,6 +1230,7 @@ html.keyboard-open #lectorLista .persona-fila { min-height: 50px; padding-block:
 @media (min-width: 900px), (min-width: 420px) and (max-height: 520px) {
   html.keyboard-open .con-camara { --alto: clamp(100px, calc(var(--app-height) - 124px), 360px); gap: 0 16px; }
   html.keyboard-open .con-camara .puerta-centro { padding: 8px; }
+  html.keyboard-open .con-camara .lector-camara p { margin: 0 4px 72px; }
 }
 @media (min-width: 420px) and (max-width: 499px) and (max-height: 520px) {
   html.keyboard-open .con-camara { grid-template-columns: minmax(0, 1fr) 168px; column-gap: 8px; }

@@ -5928,26 +5928,34 @@
       const este = lector;
       if (!este || !este.id || este.refrescando || document.hidden) return;
       const primera = !este.leido;
+      const reabrir = camaraAlVolver;
       este.refrescando = true;
       try {
         await enTurnoLector(este, async function () {
-          if (este !== lector || (!primera && Date.now() - este.leido < 2500)) return;
+          if (este !== lector || (!primera && !reabrir && Date.now() - este.leido < 2500)) return;
           await leerLector(este, { reintentos: primera ? 2 : 0 });
         });
         if (este !== lector) return;
         este.fallos = 0;
         estadoLector(este.gente.length ? "" : "Todavía no hay nadie apuntado.");
         pintarLector();
+        if (reabrir && reabrir === camaraAlVolver && !document.hidden) encenderCamara();
         await ponerEstadosPendientes(este);
       } catch (err) {
         if (este !== lector) return;
+        if (reabrir && reabrir === camaraAlVolver) {
+          camaraAlVolver = false;
+          pintarCamara("No se ha podido actualizar la lista. Vuelve a escanear.");
+        }
         este.fallos += 1;
         console.warn("No se ha podido leer la lista:", err);
         if (primera || este.fallos > 1) estadoLector((este.leido ? "La lista es la de las " + new Date(este.leido).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) + ". " : "No se ha podido cargar la lista. ") + messageFromError(err, ""), "error");
         pintarLector();
       } finally {
         este.refrescando = false;
-        if (este === lector) relojLector = setTimeout(refrescarLector, este.fallos ? PaellasNucleo.esperaTrasFallo(este.fallos, 4000, 30000) : RITMO_LECTOR);
+        // Al volver puede estar terminando una consulta iniciada antes de salir.
+        if (este === lector && camaraAlVolver && !document.hidden) refrescarLector();
+        else if (este === lector) relojLector = setTimeout(refrescarLector, este.fallos ? PaellasNucleo.esperaTrasFallo(este.fallos, 4000, 30000) : RITMO_LECTOR);
       }
     }
     async function escribirLector(este, celdas) {
@@ -6547,8 +6555,9 @@
     function pintarCamara(texto) {
       const viva = !!(camara && camara.stream);
       lec("Camara").classList.toggle("encendida", viva);
-      document.getElementById("puertaView").classList.toggle("con-camara", !!camara);
-      ponerHtml(lec("CamaraBtn"), camara ? trazo("close") + "<span>Parar</span>" : trazo("qr_code_scanner") + "<span>Escanear</span>");
+      const activa = !!camara || (!!camaraAlVolver && !document.hidden);
+      document.getElementById("puertaView").classList.toggle("con-camara", activa);
+      ponerHtml(lec("CamaraBtn"), activa ? trazo("close") + "<span>Parar</span>" : trazo("qr_code_scanner") + "<span>Escanear</span>");
       if (texto !== undefined) ponerTexto(lec("CamaraTexto"), texto);
     }
     function soltarCamara(stream) { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); }
@@ -6587,7 +6596,8 @@
       throw new Error("La cámara no ha empezado a reproducir.");
     }
     async function encenderCamara() {
-      if (!lector || camara) return;
+      if (!lector || document.hidden || camara) return;
+      camaraAlVolver = false;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { pintarCamara("Este navegador no deja usar la cámara. Busca por nombre o usa una foto del código."); return; }
       const este = lector;
       // Whatever has to be written in the sheet before the first entry, while the camera opens.
@@ -6809,15 +6819,20 @@
         if (imagen) imagen.close();
       }
     }
-    // Out of sight the camera is off; it comes back with the page.
+    // Cada vuelta espera su propia lectura de la lista antes de pedir la cámara.
     let camaraAlVolver = false;
     document.addEventListener("visibilitychange", function () {
-      if (document.hidden) { camaraAlVolver = !!camara; if (camara) apagarCamara(); }
-      else if (camaraAlVolver && lector) { camaraAlVolver = false; encenderCamara(); }
+      if (document.hidden && (camara || camaraAlVolver)) {
+        camaraAlVolver = {};
+        apagarCamara();
+      } else if (!document.hidden && camaraAlVolver) pintarCamara("Actualizando la lista…");
     });
     window.addEventListener("pagehide", function () { if (camara) apagarCamara(); });
     lec("SeguirBtn").addEventListener("click", function () { if (!lector || !lector.ocupado) { cerrarFichaLector(); } });
-    lec("CamaraBtn").addEventListener("click", function () { if (camara) apagarCamara(); else encenderCamara(); });
+    lec("CamaraBtn").addEventListener("click", function () {
+      if (camara || camaraAlVolver) { camaraAlVolver = false; apagarCamara(); }
+      else encenderCamara();
+    });
     lec("Foto").addEventListener("change", function () { leerFoto(this.files[0]); this.value = ""; });
     lec("Buscar").addEventListener("input", pintarLector);
     lec("Buscar").addEventListener("keydown", function (event) {
