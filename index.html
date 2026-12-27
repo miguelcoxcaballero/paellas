@@ -6347,8 +6347,8 @@
       const ahora = buscarEnLector(este, p.clave);
       // Tanto al anular como al repetir se comprueba la misma persona y el mismo acceso.
       if (!este.canEdit) throw errorGoogle("Ya no puedes cambiar las entradas.", { cambiado: true });
-      if (!ahora || ahora.marca !== p.marca || ahora.name !== p.name || ahora.dni !== p.dni ||
-          (que === PaellasNucleo.OTRA_VEZ && (ahora.ultimaMarca !== p.ultimaMarca || ahora.otra !== p.otra || cambioEnPuerta(p, ahora)))) {
+      if (!ahora || ahora.marca !== p.marca || ahora.ultimaMarca !== p.ultimaMarca || ahora.otra !== p.otra ||
+          ahora.name !== p.name || ahora.dni !== p.dni || (que === PaellasNucleo.OTRA_VEZ && cambioEnPuerta(p, ahora))) {
         throw errorGoogle("El acceso ha cambiado. Revisa la ficha.", { cambiado: true });
       }
       return ahora;
@@ -6445,7 +6445,8 @@
           return cambio.ahora ? { revisar: cambio.ahora } : cambio;
         }
         este.porEscribir.add(p.clave);
-        return { bien: true, persona: Object.assign({}, ahora, { marca: linea.marca }) };
+        // Deshacer se refiere a este paso, no a una repetición de la otra puerta.
+        return { bien: true, persona: Object.assign({}, ahora, { marca: linea.marca, ultimaMarca: linea.marca, otra: "" }) };
       });
     }
     function quitarEntrada(este, p) {

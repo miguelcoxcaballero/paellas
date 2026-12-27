@@ -519,4 +519,45 @@ module.exports = prueba => {
     assert.equal(actual.otra, "");
     limpio(t.p);
   });
+
+  for (const accion of ["Anular", "Deshacer", "Reintentar"]) {
+    prueba("no se anula un acceso si hay un paso posterior sin revisar: " + accion, async e => {
+      const t = await puerta(e);
+      const otra = () => {
+        t.d.google.filas(t.d.hoja.id, "Registro de entradas").push(
+          [t.a.code, "12:02:13", t.a.name, "Otra puerta", "Entra otra vez", "otra"]);
+        t.d.google.tocar(t.d.hoja.id);
+      };
+      if (accion === "Deshacer") {
+        await t.p.locator("#lectorLista .cobro").first().click();
+        const deshacer = t.p.locator(".aviso-accion:has-text('Deshacer')");
+        await deshacer.waitFor();
+        otra();
+        await deshacer.click();
+        await t.p.evaluate(async () => { await lector.turno; });
+      } else {
+        await t.ficha();
+        await t.pulsar();
+        await t.pulsar("Seguir");
+        await t.ficha();
+        await t.pulsar("Anular");
+        if (accion === "Reintentar") t.corte({ antes: otra, estado: 503 });
+        else otra();
+        await t.pulsar();
+        assert.equal(await t.titulo(), "No se ha anulado");
+        await t.pulsar("Seguir");
+      }
+      assert.equal(t.peticiones().length, accion === "Reintentar" ? 2 : 1);
+      assert.deepEqual(t.registro().map(f => f[4]), ["Entra", "Entra otra vez"]);
+      // Se puede anular después de ver el último paso.
+      await t.ficha();
+      assert.equal(await t.titulo(), "Ya ha entrado");
+      assert.match(await t.p.textContent("#lectorFichaDetalle"), /otra vez a las/);
+      await t.pulsar("Anular");
+      await t.pulsar();
+      assert.equal(await t.titulo(), "Anulada");
+      assert.deepEqual(t.registro().map(f => f[4]), ["Entra", "Entra otra vez", "Anulada"]);
+      limpio(t.p);
+    });
+  }
 };
