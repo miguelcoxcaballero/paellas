@@ -79,10 +79,13 @@ module.exports = prueba => {
   prueba("si cambia el correo del segundo al invitar al primero se detiene solo esa entrada", async e => {
     const t = await preparar(e, 3);
     const segundo = t.lista[1];
-    t.d.google.fallar({ si: /\/permissions/, metodo: "POST", veces: 1, despues: () => {
-      t.cambiar("Asistente " + segundo.number + " - email UPV", "nueva@example.com", segundo.sheetRow);
+    const progreso = [];
+    t.d.google.fallar({ si: /\/permissions/, metodo: "POST", veces: 2, despues: async () => {
+      progreso.push(await t.p.textContent("#envioEstado"));
+      if (progreso.length === 1) t.cambiar("Asistente " + segundo.number + " - email UPV", "nueva@example.com", segundo.sheetRow);
     } });
     const resumen = await t.enviar();
+    assert.deepEqual(progreso, ["Enviando 1 de 3…", "Enviando 3 de 3…"]);
     assert.deepEqual(t.d.google.avisos.map(a => a.para), [t.lista[0].email, t.lista[2].email]);
     assert.match(resumen, /2 entradas enviadas/);
     assert.equal(await t.casilla(1).isDisabled(), true);

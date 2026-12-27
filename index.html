@@ -5419,7 +5419,7 @@
         }, { permitirVacio: true, envioActual: actual });
         const emitidas = indiceEntradas(gente, "key");
         let evento, carpeta, comprobar;
-        for (const fila of filas) {
+        for (const [posicion, fila] of filas.entries()) {
           if (actual.parar || !envioVigente(actual)) break;
           const anterior = fila.persona;
           const emitida = emitidas.get(anterior.key);
@@ -5447,7 +5447,7 @@
             if (actual.parar || !envioVigente(actual)) break;
             comprobar = comprobarDestinos(actual, padre, carpeta);
           }
-          setStatusOnElement(estado, "Enviando " + (bien + mal + omitidas + 1) + " de " + filas.length + "…", "");
+          setStatusOnElement(estado, "Enviando " + (posicion + 1) + " de " + filas.length + "…", "");
           const etiqueta = fila.querySelector(".envio-estado").textContent;
           poner(fila, "Enviando…");
           fila.removeAttribute("title");
