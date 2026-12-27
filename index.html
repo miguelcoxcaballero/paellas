@@ -958,8 +958,10 @@
               <div class="diseno-acciones">
                 <button id="entriesDesignTestBtn" class="enlace" type="button"><span data-ic="download"></span><span>Probar</span></button>
                 <button id="entriesDesignResetBtn" class="enlace" type="button"><span data-ic="restart_alt"></span>Restablecer</button>
-                <span id="entriesDesignSaveStatus" class="diseno-estado" aria-live="polite"></span>
-                <button id="entriesDesignRetryBtn" class="enlace hidden" type="button"></button>
+                <span class="diseno-respuesta">
+                  <span id="entriesDesignSaveStatus" class="diseno-estado" aria-live="polite"></span>
+                  <button id="entriesDesignRetryBtn" class="enlace hidden" type="button"></button>
+                </span>
               </div>
             </div>
             <div class="sheet-entries-preview-wrap">
@@ -3870,10 +3872,95 @@
       }
       return result;
     }
-    function mismoCampoEditado(base, actual, cambios) {
-      return Object.keys(cambios).some(campo => campo === "logos"
-        ? mismoCampoEditado(base.logos, actual.logos, cambios.logos)
-        : base[campo] !== actual[campo] && cambios[campo] !== actual[campo]);
+    function conflictosDelDiseno(base, actual, propios) {
+      if (!base || !actual) return [];
+      const conflictos = [];
+      function revisar(campo, indice) {
+        const valor = d => indice == null ? d[campo] : d.logos[indice];
+        if (valor(base) !== valor(actual) && valor(propios) !== valor(actual)) {
+          conflictos.push({ campo, indice, drive: valor(actual), mio: valor(propios) });
+        }
+      }
+      for (const campo of Object.keys(propios)) {
+        if (campo === "logos") Object.keys(propios.logos).forEach(i => revisar(campo, i));
+        else revisar(campo);
+      }
+      return conflictos;
+    }
+    function comprobarEdicion(sesion, lectura, respuesta) {
+      const conflictos = conflictosDelDiseno(sesion.compartido, lectura.design, sesion.enviando);
+      if (!conflictos.length) {
+        if (respuesta && (!lectura.archivo || respuesta.revision !== revisionDiseno(lectura.archivo))) {
+          throw new Error("El diseño ha cambiado. Vuelve a intentarlo.");
+        }
+        return;
+      }
+      if (respuesta?.revision !== revisionDiseno(lectura.archivo)) {
+        const error = new Error("Otra persona ha editado el mismo campo.");
+        error.revisar = lectura;
+        throw error;
+      }
+      // Escoger Drive descarta solo los campos en disputa, no el resto del borrador.
+      if (respuesta.drive) for (const { campo, indice } of conflictos) {
+        if (campo === "logos") {
+          delete sesion.enviando.logos[indice];
+          if (!Object.keys(sesion.enviando.logos).length) delete sesion.enviando.logos;
+        } else delete sesion.enviando[campo];
+      }
+    }
+    async function revisarEdicion(sesion, lectura) {
+      const propios = sesion.cambios;
+      const conflictos = conflictosDelDiseno(sesion.compartido, lectura.design, propios);
+      if (!conflictos.length) return saveTicketDesignChanges();
+      const nombres = { eventName: "Título", subtitle: "Subtítulo", footerText: "Pie de entrada", headerColor: "Fondo", headerTextColor: "Texto" };
+      const elegir = openAppDialog({ title: "Elegir versión", body: "Comparar cambios", showCancel: false, confirmText: "La mía", secondaryText: "La de Drive" });
+      const caja = document.createElement("span");
+      caja.className = "ediciones-entrada";
+      for (const cambio of conflictos) {
+        const etiqueta = document.createElement("span");
+        etiqueta.textContent = cambio.campo === "logos" ? "Logo " + (+cambio.indice + 1) : nombres[cambio.campo];
+        etiqueta.className = "campo";
+        caja.append(etiqueta);
+        for (const [origen, valor] of [["Drive", cambio.drive], ["Mi cambio", cambio.mio]]) {
+          const opcion = document.createElement("span");
+          if (cambio.campo === "logos" && valor) {
+            const img = document.createElement("img");
+            img.alt = etiqueta.textContent;
+            img.src = valor;
+            opcion.append(img);
+          } else {
+            opcion.textContent = valor || "Sin contenido";
+            if (cambio.campo.endsWith("Color")) {
+              opcion.className = "muestra";
+              opcion.style.setProperty("--color-entrada", valor);
+            }
+          }
+          const fuente = document.createElement("span");
+          fuente.className = "sr-only";
+          fuente.textContent = origen + ". ";
+          opcion.prepend(fuente);
+          caja.append(opcion);
+        }
+      }
+      els.appDialogBodyText.replaceChildren(caja);
+      const cerrar = e => {
+        if (e.key === "Escape" && caja.isConnected) { e.preventDefault(); closeAppDialog(); }
+      };
+      document.addEventListener("keydown", cerrar);
+      // Entrar en la comparación sin confirmar por mantener pulsado Intro.
+      caja.tabIndex = 0;
+      requestAnimationFrame(() => { if (caja.isConnected) caja.focus({ preventScroll: true }); });
+      const { action } = await elegir;
+      document.removeEventListener("keydown", cerrar);
+      if (!isTicketDesignSessionOpen(sesion) || propios !== sesion.cambios || !state.canEdit) return;
+      if (action === "cancel") return els.entriesDesignRetryBtn.focus();
+      const guardado = await saveTicketDesignChanges(null, { revision: revisionDiseno(lectura.archivo), drive: action === "secondary" });
+      if (!isTicketDesignSessionOpen(sesion) || state.spreadsheetViewMode !== "design" || state.appDialog) return;
+      if (document.activeElement !== document.body && !els.appDialogModal.contains(document.activeElement)) return;
+      if (!guardado) return els.entriesDesignRetryBtn.focus();
+      const { campo, indice } = conflictos[0];
+      const id = campo === "logos" ? "entriesLogoDrop" + indice : "entriesDesign" + campo[0].toUpperCase() + campo.slice(1);
+      document.getElementById(id)?.focus();
     }
     function showTicketDesign(sesion, design) {
       if (!isTicketDesignSessionOpen(sesion)) return;
@@ -3890,6 +3977,7 @@
       try {
         const { design = null } = await readTicketDesignFromDrive(sesion);
         if (sesion.lectura !== turno || !isTicketDesignSessionOpen(sesion)) return;
+        if (!sesion.enviando && !Object.keys(sesion.cambios).length) sesion.compartido = design || DEFAULT_TICKET_DESIGN;
         if (design) showTicketDesign(sesion, design);
         return design;
       } catch (error) {
@@ -3899,12 +3987,18 @@
     function showTicketSaveError(sesion) {
       const err = sesion.errorGuardado;
       if (!err || !isTicketDesignSessionOpen(sesion)) return;
-      showEntriesDesignSaveStatus(err.danado ? err.message : "Sin guardar en Drive. " + messageFromError(err, ""), "error", state.canEdit === false ? null : {
-        texto: err.danado ? "Sustituirlo por este" : "Reintentar",
-        fn: function () { if (isTicketDesignSessionOpen(sesion)) saveTicketDesignChanges(err.danado); }
+      const aviso = err.danado ? err.message : err.revisar ? "Sin guardar en Drive" : "Sin guardar en Drive. " + messageFromError(err, "");
+      showEntriesDesignSaveStatus(aviso, "error", state.canEdit === false ? null : {
+        revisar: !!err.revisar,
+        texto: err.revisar ? "Revisar" : err.danado ? "Sustituirlo por este" : "Reintentar",
+        fn: function () {
+          if (!isTicketDesignSessionOpen(sesion)) return;
+          if (err.revisar) return revisarEdicion(sesion, err.revisar);
+          saveTicketDesignChanges(err.danado);
+        }
       });
     }
-    function saveTicketDesignChanges(sustituir) {
+    function saveTicketDesignChanges(sustituir, respuesta) {
       const sesion = ticketDesignSession();
       if (sesion.guardado) return sesion.guardado;
       if (!Object.keys(sesion.cambios).length) return Promise.resolve(true);
@@ -3918,18 +4012,19 @@
         while (Object.keys(sesion.cambios).length) {
           sesion.enviando = sesion.cambios;
           sesion.cambios = {};
-          const lectura = await readTicketDesignFromDrive(sesion, sustituir);
-          let design = normalizeTicketDesignFromObj(mergeTicketDesign(lectura.design || sesion.local, sesion.enviando));
-          const otro = await writeTicketDesignToDrive(sesion, design, lectura);
-          if (otro) {
-            const anterior = await readTicketDesignFromDrive(sesion);
-            if (anterior.carpeta !== otro.carpeta || anterior.archivo?.id !== otro.id) throw cambioDeCarpetaEntrada();
-            if (mismoCampoEditado(sesion.local, anterior.design, sesion.enviando)) {
-              throw new Error("Otra persona ha editado el mismo campo.");
-            }
-            design = normalizeTicketDesignFromObj(mergeTicketDesign(anterior.design, sesion.enviando));
-            await writeTicketDesignToDrive(sesion, design, anterior);
+          let lectura = await readTicketDesignFromDrive(sesion, sustituir), design;
+          for (;;) {
+            comprobarEdicion(sesion, lectura, respuesta);
+            design = normalizeTicketDesignFromObj(mergeTicketDesign(lectura.design || sesion.local, sesion.enviando));
+            if (!Object.keys(sesion.enviando).length) break;
+            const otro = await writeTicketDesignToDrive(sesion, design, lectura);
+            if (!otro) break;
+            lectura = await readTicketDesignFromDrive(sesion);
+            if (lectura.carpeta !== otro.carpeta || lectura.archivo?.id !== otro.id) throw cambioDeCarpetaEntrada();
+            if (!sesion.compartido) sesion.compartido = sesion.local;
           }
+          sesion.compartido = design;
+          respuesta = null;
           sesion.enviando = null;
           showTicketDesign(sesion, design);
         }
@@ -4018,6 +4113,11 @@
         text = "Preparando imagen…";
         variant = "";
       }
+      // La comparación se ofrece junto al título, incluso con el teclado abierto.
+      const zona = nodo.parentElement, vista = els.entriesDesignerView;
+      if (accion?.revisar) {
+        if (zona.nextElementSibling !== vista) vista.before(zona);
+      } else if (!vista.contains(zona)) vista.querySelector(".diseno-acciones").append(zona);
       nodo.textContent = text || "";
       nodo.classList.toggle("is-good", variant === "good");
       nodo.classList.toggle("is-error", variant === "error");
@@ -4036,6 +4136,8 @@
       sesion.cambios = mergeTicketDesign(sesion.cambios, patch);
       saveTicketDesignToStorage(state.ticketDesign);
       updateEntriesDesignPreview();
+      const revisar = sesion.errorGuardado?.revisar;
+      if (revisar && conflictosDelDiseno(sesion.compartido, revisar.design, sesion.cambios).length) return showTicketSaveError(sesion);
       saveTicketDesignChanges();
     }
     function resizeLogoImage(dataUrl, maxSize) {
@@ -4077,7 +4179,10 @@
         function terminar(error) {
           if (pendientes[slotIndex] !== turno) return;
           pendientes[slotIndex] = null;
-          if (error && isTicketDesignSessionOpen(sesion)) showEntriesDesignSaveStatus(error, "error");
+          if (error && isTicketDesignSessionOpen(sesion)) {
+            if (sesion.errorGuardado?.revisar) avisar(error, { tono: "error" });
+            else showEntriesDesignSaveStatus(error, "error");
+          }
           resolver(!error);
         }
         turno.cancelar = function () { terminar(); reader.abort(); };
@@ -4091,7 +4196,7 @@
           } catch { terminar("No se pudo cargar la imagen"); }
         };
         reader.onerror = reader.onabort = function () { terminar("No se pudo leer la imagen"); };
-        showEntriesDesignSaveStatus("");
+        if (!sesion.errorGuardado?.revisar) showEntriesDesignSaveStatus("");
         try { reader.readAsDataURL(file); } catch { reader.onerror(); }
       });
     }
@@ -4439,6 +4544,9 @@
     }
     async function emitirEntradas(ids, filtro) {
       const hoja = hojaDeEntradas(), { title, vigente } = hoja;
+      // No emitir códigos si el título o los logos todavía están en disputa.
+      await esperarEdicionDeEntrada();
+      vigente();
       const reunir = function (model) {
         const gente = [];
         ids.forEach(function (id) {
@@ -4506,12 +4614,16 @@
         return revisar(elegidas.map(p => p.guardado ? p : Object.assign(p, { code: "" })));
       }).then(function (gente) { vigente(); refreshGroupsScreen(); return gente; });
     }
-    // Una sola lectura por lote. Otra persona puede haber cambiado el diseño desde que lo abrimos.
-    async function disenoParaEntradas() {
+    async function esperarEdicionDeEntrada() {
       const sesion = ticketDesignSession();
       await esperarLogos(sesion);
       if (sesion.guardado) await sesion.guardado;
       if (!isTicketDesignSessionOpen(sesion)) throw errorGoogle("La hoja ya no está abierta.", { otraHoja: true });
+      if (sesion.errorGuardado?.revisar) throw errorGoogle("Elige la versión en Diseño de la entrada.");
+    }
+    // Una sola lectura por lote. Otra persona puede haber cambiado el diseño desde que lo abrimos.
+    async function disenoParaEntradas() {
+      await esperarEdicionDeEntrada();
       try { await loadTicketDesign(); } catch (err) {
         console.warn("No se ha podido leer el diseño:", err);
         avisar("No se ha podido leer el diseño de Drive. Las entradas llevan el último que vio este dispositivo.", { tono: "error" });

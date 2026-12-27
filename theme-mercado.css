@@ -1205,6 +1205,26 @@ body:has(.profile-menu:not(.hidden)) .principal { visibility: hidden; }
 .diseno-estado { font-size: 14px; color: var(--m-muted); }
 .diseno-estado.is-good { color: var(--m-good); }
 .diseno-estado.is-error { color: var(--m-bad); }
+.diseno-acciones .diseno-respuesta { display: contents; }
+.diseno-respuesta:has(+ #disenoView.hidden-panel) { display: none; }
+.diseno-respuesta:has(+ #disenoView:not(.hidden-panel)) {
+  display: flex; flex: none; justify-content: space-between; gap: 12px; align-items: center;
+  margin-inline: var(--m-col); border-bottom: 1px solid var(--m-line);
+}
+.diseno-respuesta .enlace { min-height: 44px; }
+@media (max-width: 760px) { .diseno-respuesta:has(+ #disenoView:not(.hidden-panel)) { margin-inline: 16px; } }
+#appDialogCard:has(.ediciones-entrada) { display: flex; flex-direction: column; }
+#appDialogCard:has(.ediciones-entrada) > :not(.modal-form) { flex: none; }
+#appDialogCard:has(.ediciones-entrada) .modal-form { display: block; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#appDialogCard:has(.ediciones-entrada) .status:empty { display: none; }
+#appDialogCard:has(.ediciones-entrada) .modal-actions, .ediciones-entrada { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
+#appDialogCard:has(.ediciones-entrada) .modal-actions .btn { min-width: 0; min-height: 44px; }
+.ediciones-entrada { text-align: center; overflow-wrap: anywhere; color: var(--m-ink); }
+.ediciones-entrada:focus-visible { outline: 2px solid var(--m-link); outline-offset: -2px; }
+.ediciones-entrada .campo { grid-column: 1 / -1; color: var(--m-muted); font-size: 13px; }
+.ediciones-entrada .campo:not(:first-child) { padding-top: 10px; border-top: 1px solid var(--m-line); }
+.ediciones-entrada img { width: 100%; max-height: 84px; object-fit: contain; }
+.ediciones-entrada .muestra::before { content: ""; display: inline-block; vertical-align: middle; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--m-line); background: var(--color-entrada); margin-right: 6px; }
 /* envío */
 .envio-todas { display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 2px; font-weight: 600; cursor: pointer; }
 .envio-todas input { flex: none; width: 19px; height: 19px; margin: 0; accent-color: var(--m-ink); }
