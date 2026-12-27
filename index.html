@@ -4609,10 +4609,24 @@
       }
       return indice;
     }
-    function comprobarCodigos(model, elegidas) {
-      const indice = indiceEntradas(model.groups.flatMap(g => buildTicketPeopleFromGroup(g)), "code");
+    function reunirEntradas(model, ids, filtro) {
+      // Un único recorrido por lectura de la hoja. Los códigos de grupos sin aceptar
+      // también están ocupados, aunque sus entradas no se puedan entregar.
+      const grupos = new Map(), todas = [], antiguas = [];
+      for (const grupo of model.groups) {
+        const gente = buildTicketPeopleFromGroup(grupo);
+        todas.push(...gente);
+        if (!canEmitTicketsForPaymentStatus(grupo.payment.status)) continue;
+        if (!model.conCodigos) antiguas.push(...gente);
+        grupos.set(grupo.id, gente);
+      }
+      const elegidas = [];
+      for (const id of ids) {
+        for (const p of grupos.get(id) || []) if (!filtro || filtro(p)) elegidas.push(p);
+      }
+      const indice = indiceEntradas(todas, "code");
       if (elegidas.some(p => indice.get(p.code) === null)) throw errorGoogle("Hay un código repetido. Revisa las entradas en la hoja.", {});
-      return new Set(indice.keys());
+      return { elegidas, antiguas, usados: new Set(indice.keys()) };
     }
     function hojaDeEntradas() {
       const apertura = aperturaDocumento, id = state.spreadsheetId, title = state.currentSheetTitle, cuenta = state.currentUser?.emailAddress;
@@ -4652,25 +4666,14 @@
       // No emitir códigos si el título o los logos todavía están en disputa.
       await esperarEdicionDeEntrada();
       vigente();
-      const reunir = function (model) {
-        const gente = [];
-        ids.forEach(function (id) {
-          const group = findGroupByIdInModel(model, id);
-          if (!group || !canEmitTicketsForPaymentStatus(group.payment.status)) return;
-          buildTicketPeopleFromGroup(group).forEach(function (p) { if (!filtro || filtro(p)) gente.push(p); });
-        });
-        return gente;
-      };
+      const seleccion = new Set(ids);
+      const reunir = model => reunirEntradas(model, seleccion, filtro);
       const revisar = function (gente) {
         if (!gente.length && !permitirVacio) throw errorGoogle("No hay entradas que emitir: el grupo tiene que estar al menos pendiente de pago.", {});
         if (gente.some(function (p) { return !p.code; })) throw errorGoogle(state.canEdit ? "No se ha podido guardar el código de alguna entrada. Vuelve a intentarlo." : "Estas entradas todavía no tienen código. Tiene que emitirlas alguien que pueda editar la hoja.", {});
         return gente;
       };
-      if (!state.canEdit) {
-        const model = currentSheetGroupsModel(), elegidas = reunir(model);
-        comprobarCodigos(model, elegidas);
-        return revisar(elegidas);
-      }
+      if (!state.canEdit) return revisar(reunir(currentSheetGroupsModel()).elegidas);
       return enTurno(async function () {
         const permitirEscritura = function () {
           vigente();
@@ -4681,32 +4684,29 @@
           return rebuildCurrentSheetGroupsModel();
         };
         let model = await leer();
-        let elegidas = reunir(model);
-        let usados = comprobarCodigos(model, elegidas);
-        if (!elegidas.some(p => !p.guardado || p.status === "Pendiente")) return revisar(elegidas);
+        let lote = reunir(model);
+        if (!lote.elegidas.some(p => !p.guardado || p.status === "Pendiente")) return revisar(lote.elegidas);
         if (!model.isPaellaSheet || model.syntheticHeader) throw errorGoogle("Faltan las cabeceras del formulario.", {});
 
         // Al migrar los primeros códigos, los PDF anteriores siguen funcionando
         // aunque se hayan ordenado las filas mientras se añadían las columnas.
-        const admitidas = m => m.groups.filter(g => canEmitTicketsForPaymentStatus(g.payment.status)).flatMap(g => buildTicketPeopleFromGroup(g));
-        const antiguas = model.conCodigos ? null : new Map(admitidas(model).map(p => [p.key, p]));
+        const antiguas = model.conCodigos ? null : new Map(lote.antiguas.map(p => [p.key, p]));
         permitirEscritura();
         const info = findSpreadsheetSheetByTitle(title);
         if (await completarColumnasQR(hoja, model, info.sheetId, info.columnCount)) {
           model = await leer();
-          elegidas = reunir(model);
-          if (!elegidas.length) return revisar(elegidas);
-          usados = comprobarCodigos(model, elegidas);
+          lote = reunir(model);
+          if (!lote.elegidas.length) return revisar(lote.elegidas);
         }
         permitirEscritura();
-        const solicitadas = new Set(elegidas.map(p => p.key));
+        const solicitadas = new Set(lote.elegidas.map(p => p.key));
         const celdas = [];
-        for (const p of antiguas && !model.conCodigos ? admitidas(model) : elegidas) {
+        for (const p of antiguas && !model.conCodigos ? lote.antiguas : lote.elegidas) {
           const anterior = antiguas?.get(p.key);
           if (!p.guardado && (anterior || solicitadas.has(p.key))) {
             if (anterior && !mismoDestinatario(anterior, p)) throw errorGoogle("Los datos han cambiado. Revisa las entradas.", {});
-            const codigo = anterior ? anterior.code : PaellasNucleo.codigoNuevo(usados);
-            usados.add(codigo);
+            const codigo = anterior ? anterior.code : PaellasNucleo.codigoNuevo(lote.usados);
+            lote.usados.add(codigo);
             celdas.push({ row: p.sheetRow, col: p.codeCol, value: codigo });
           }
           if (solicitadas.has(p.key) && p.status === "Pendiente") celdas.push({ row: p.sheetRow, col: p.statusCol, value: "Emitida" });
@@ -4714,10 +4714,9 @@
         if (celdas.length) {
           await escribirLector(hoja, celdas);
           model = await leer();
-          elegidas = reunir(model);
-          comprobarCodigos(model, elegidas);
+          lote = reunir(model);
         }
-        return revisar(elegidas.map(p => p.guardado ? p : Object.assign(p, { code: "" })));
+        return revisar(lote.elegidas.map(p => p.guardado ? p : Object.assign(p, { code: "" })));
       }).then(function (gente) { vigente(); refreshGroupsScreen(); return gente; });
     }
     async function esperarEdicionDeEntrada() {
