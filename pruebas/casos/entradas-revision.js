@@ -146,6 +146,39 @@ module.exports = prueba => {
     return visto;
   };
   for (const tipo of ["personal", "compartida"]) {
+    for (const cambio of ["correo", "carpeta", "código"]) {
+      prueba("no se avisa si cambia el destino durante la espera de Drive (" + cambio + ", unidad " + tipo + ")", async e => {
+        const t = await preparar(e, tipo);
+        const visto = conRetraso(t, 600);
+        let lecturas = 0, modificado = false;
+        t.d.google.fallar({ si: /permissions\//, metodo: "DELETE", veces: 1, despues: () => {
+          const destino = [t.pdf.id, t.pdf.parents[0], t.d.hoja.id].join("|");
+          t.d.google.fallar({ si: new RegExp("/files/(" + destino + ")[?]"), metodo: "GET", antes: () => {
+            if (++lecturas !== 4) return; // Al empezar la segunda comprobación, después de la espera.
+            modificado = true;
+            if (cambio === "carpeta") {
+              const f = t.d.google.archivos.get(t.pdf.parents[0]);
+              f.parents = [t.d.bienvenida.id];
+              t.d.google.tocar(f.id);
+            } else {
+              const filas = t.d.google.filas(t.d.hoja.id, t.d.PESTANA);
+              const columna = filas[0].indexOf(cambio === "correo" ? "Responsable - email UPV" : "Responsable - entrada codigo");
+              assert.ok(columna >= 0);
+              filas[1][columna] = cambio === "correo" ? "otra@example.com" : "";
+              t.d.google.tocar(t.d.hoja.id);
+            }
+          } });
+        } });
+        const estado = await t.enviar();
+        assert.ok(modificado && visto.veces > 0);
+        assert.equal(t.d.google.avisos.length, 1);
+        assert.deepEqual(t.cambios().map(r => r.metodo), ["PATCH", "DELETE"]);
+        assert.match(estado, cambio === "carpeta" ? /vuelve a abrir la paella/i : /reabre la lista/i);
+        assert.equal(await t.p.isDisabled("#envioConfirmarBtn"), true);
+        limpio(t.p);
+      });
+    }
+
     for (const cambio of ["el nivel de acceso", "la dirección"]) {
       prueba("no se restaura un lector si cambia " + cambio + " aunque Drive mantenga el id (unidad " + tipo + ")", async e => {
         const t = await preparar(e, tipo);

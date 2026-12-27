@@ -4537,7 +4537,7 @@
       throw errorGoogle("Otro dispositivo está preparando esta entrada.", { otroEnvio: true });
     }
     // En un reenvío puede seguir llegando el mismo id aunque ya no sea el mismo PDF.
-    async function comprobarPdfExistente(archivo, carpeta, codigo, esperados, { unidad, retirado, restaurar, esperas = [300, 700, 1200] } = {}) {
+    async function comprobarPdfExistente(archivo, carpeta, codigo, esperados, { unidad, retirado, restaurar } = {}) {
       const ruta = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(archivo.id);
       // Mi unidad incluye los permisos en la misma respuesta. En una unidad compartida se piden aparte.
       const [f, lista] = await Promise.all([
@@ -4556,10 +4556,7 @@
           !f.capabilities?.canEdit || !f.capabilities?.canShare || !mismoAcceso) {
         throw errorGoogle("El PDF o su acceso han cambiado. Revisa la entrada en Drive.", { revisarEntrada: true, cambioPdf: true });
       }
-      if (permisos.length === todos.length || restaurar) return;
-      if (!esperas.length) throw errorGoogle("Drive no confirma el cambio de acceso. Vuelve a intentarlo.", {});
-      await esperar(esperas[0]);
-      return comprobarPdfExistente(archivo, carpeta, codigo, esperados, { unidad, retirado, esperas: esperas.slice(1) });
+      return permisos.length === todos.length || restaurar;
     }
     /** Shares one ticket with its owner; Google sends the e-mail with the link. */
     async function enviarEntrada(persona, design, carpeta, evento, texto, comprobar) {
@@ -4574,14 +4571,20 @@
       if (suyo && !tieneEntrada(persona)) return { yaEnviada: true };
       const sinLector = previo.permisos?.filter(p => p.id !== (suyo || previo.anterior)?.id);
       const comprobarAmbos = async (pdf, permisos, { retirado, restaurar = false } = {}) => {
-        // Mover la carpeta también puede cambiar los permisos heredados del PDF.
-        // Si suceden las dos cosas, se detiene la tanda entera.
-        const [destino, revision] = await Promise.allSettled([
-          comprobar(persona, { restaurar }), comprobarPdfExistente(pdf, carpeta, persona.code, permisos, { unidad: previa.driveId, retirado, restaurar })
-        ]);
-        if (destino.status === "rejected") throw destino.reason;
-        if (revision.status === "rejected") throw revision.reason;
-        destino.value();
+        // Durante la espera de Drive pueden cambiar tanto el destinatario como el archivo.
+        for (const pausa of [0, 300, 700, 1200]) {
+          if (pausa) await esperar(pausa);
+          const [destino, revision] = await Promise.allSettled([
+            comprobar(persona, { restaurar }),
+            comprobarPdfExistente(pdf, carpeta, persona.code, permisos, { unidad: previa.driveId, retirado, restaurar })
+          ]);
+          // Si también se movió la carpeta, se detiene la tanda entera.
+          if (destino.status === "rejected") throw destino.reason;
+          if (revision.status === "rejected") throw revision.reason;
+          destino.value();
+          if (revision.value) return;
+        }
+        throw errorGoogle("Drive no confirma el cambio de acceso. Vuelve a intentarlo.", {});
       };
       const blob = await dibujarEntradas([persona], design);
       if (previa) await comprobarAmbos(previa, previo.permisos);
