@@ -555,7 +555,7 @@ module.exports = prueba => {
       assert.match(await t.p.textContent("#lectorFichaDetalle"), /otra vez a las/);
       await t.pulsar("Anular");
       await t.pulsar();
-      assert.equal(await t.titulo(), "Anulada");
+      assert.equal(await t.titulo(), "Acceso anulado");
       assert.deepEqual(t.registro().map(f => f[4]), ["Entra", "Entra otra vez", "Anulada"]);
       limpio(t.p);
     });
