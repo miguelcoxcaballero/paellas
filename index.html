@@ -6097,7 +6097,10 @@
         if (este.porCodigo?.get(este.persona.clave) === null) return mostrarCodigoInvalido(este, codigoRepetido);
         const ahora = buscarEnLector(este, este.persona.clave);
         if (!ahora) return mostrarCodigoInvalido(este, codigoRetirado);
-        if (este.fichaEditable !== este.canEdit || ahora.dentro !== este.persona.dentro || ahora.marca !== este.persona.marca || ahora.otra !== este.persona.otra || cambioEnPuerta(este.persona, ahora)) abrirFichaLector(ahora);
+        if (este.fichaEditable !== este.canEdit || ahora.dentro !== este.persona.dentro || ahora.marca !== este.persona.marca || ahora.otra !== este.persona.otra || cambioEnPuerta(este.persona, ahora)) {
+          if (este.persona.anulada) return anulacionConfirmada(este, este.persona);
+          abrirFichaLector(ahora);
+        }
       }
     }
     /** What is missing in the payment of their group, or nothing. */
@@ -6193,7 +6196,8 @@
         ponerEstadosPendientes(este);
         if (este !== lector) return;
         pintarLector();
-        avisar(p.name + " puede volver a entrar.", { clave: "puerta" });
+        const actual = revisarAcceso(este, p).ahora;
+        avisar(actual && !deudaDe(actual) ? p.name + " puede volver a entrar." : "Acceso anulado.", { clave: "puerta" });
       } catch (err) {
         console.warn(err);
         if (este !== lector) return;
@@ -6571,9 +6575,13 @@
       // El botón de volver a entrar corresponde a la persona cuya entrada se anuló.
       const actual = revisarAcceso(este, p);
       if (actual === codigoRepetido || actual === codigoRetirado) return mostrarCodigoInvalido(este, actual);
-      const ahora = actual.ahora || actual.revisar;
+      const ahora = actual.ahora || actual.revisar || actual.ya;
       if (!mismoTitular(p, ahora)) return mostrarCodigoInvalido(este, accesoCambiado);
-      este.resuelto = true;
+      if (actual.ya) return abrirFichaLector(ahora);
+      // Mientras pueda dar paso, el recibo debe reflejar también los cambios de otras puertas.
+      este.persona = Object.assign({}, ahora, { anulada: true });
+      este.fichaEditable = este.canEdit;
+      este.resuelto = false;
       const debe = deudaDe(ahora);
       fichaLector("Acceso anulado", "nota", debe ? debe.titulo + (debe.corto ? ", " + debe.corto + " en total" : "") : "", ahora, {
         si: este.canEdit ? "Dejar entrar" : "", alSi: function () { dejarEntrar(ahora); },
