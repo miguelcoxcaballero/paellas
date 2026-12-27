@@ -3740,7 +3740,7 @@
     function ticketDesignSession() {
       const hoja = state.spreadsheetId || "";
       if (!state.ticketDesignSession || state.ticketDesignSession.hoja !== hoja) {
-        state.ticketDesignSession = { hoja: hoja, carpeta: "", archivo: "", leido: false, cambios: {}, enviando: null, guardado: null };
+        state.ticketDesignSession = { hoja: hoja, carpeta: "", archivo: "", cambios: {}, enviando: null, guardado: null };
       }
       return state.ticketDesignSession;
     }
@@ -3814,7 +3814,6 @@
       try {
         const design = await readTicketDesignFromDrive(sesion);
         if (sesion.lectura !== turno || !isTicketDesignSessionOpen(sesion)) return;
-        sesion.leido = true;
         if (design) showTicketDesign(sesion, design);
         return design;
       } catch (error) {
@@ -3845,7 +3844,6 @@
           let previo = null;
           try { previo = await readTicketDesignFromDrive(sesion); }
           catch (err) { if (!(sustituir && err.danado)) throw err; }
-          sesion.leido = true;
           const design = normalizeTicketDesignFromObj(mergeTicketDesign(previo || sesion.local, sesion.enviando));
           await writeTicketDesignToDrive(sesion, design);
           sesion.enviando = null;
@@ -4396,14 +4394,14 @@
         return revisar(elegidas.map(p => p.guardado ? p : Object.assign(p, { code: "" })));
       }).then(function (gente) { vigente(); refreshGroupsScreen(); return gente; });
     }
-    /** The design everybody shares; without it, the copy of this device and a notice. */
+    // Una sola lectura por lote. Otra persona puede haber cambiado el diseño desde que lo abrimos.
     async function disenoParaEntradas() {
       const sesion = ticketDesignSession();
-      if (!sesion.leido) {
-        try { await loadTicketDesign(); } catch (err) {
-          console.warn("No se ha podido leer el diseño:", err);
-          avisar("No se ha podido leer el diseño de Drive. Las entradas llevan el último que vio este dispositivo.", { tono: "error" });
-        }
+      if (sesion.guardado) await sesion.guardado;
+      if (!isTicketDesignSessionOpen(sesion)) throw errorGoogle("La hoja ya no está abierta.", { otraHoja: true });
+      try { await loadTicketDesign(); } catch (err) {
+        console.warn("No se ha podido leer el diseño:", err);
+        avisar("No se ha podido leer el diseño de Drive. Las entradas llevan el último que vio este dispositivo.", { tono: "error" });
       }
       return currentTicketDesign();
     }
@@ -4612,6 +4610,9 @@
       }
     }
     let envio = null;
+    function mensajeEntrada(evento) {
+      return "Aquí tienes tu entrada para " + evento + ". Enséñala en la puerta desde el móvil o impresa.";
+    }
     function filasEnvio() { return Array.prototype.slice.call(document.querySelectorAll("#envioLista li")); }
     function abrirEnvioEntradas(groups, filtro) {
       if (envio && envio.enviando) return;
@@ -4641,7 +4642,8 @@
       const avisoEnvio = document.getElementById("envioTexto");
       avisoEnvio.classList.toggle("hidden", !sinCorreo.length);
       avisoEnvio.innerHTML = trazo("unsubscribe") + "<span>" + cuantos(sinCorreo.length, "persona", "personas") + " sin correo válido. Descarga su entrada y dásela tú.</span>";
-      document.getElementById("envioMensaje").value = "Aquí tienes tu entrada para " + evento + ". Enséñala en la puerta desde el móvil o impresa.";
+      envio.sugerido = mensajeEntrada(evento);
+      document.getElementById("envioMensaje").value = envio.sugerido;
       setStatusOnElement(document.getElementById("envioEstado"), "", "");
       pintarEnvio();
       document.getElementById("envioModal").classList.add("visible");
@@ -4728,7 +4730,8 @@
       const estado = document.getElementById("envioEstado");
       const filas = filasEnvio().filter(function (f) { return f.querySelector("input").checked; });
       if (!filas.length) return;
-      const texto = document.getElementById("envioMensaje").value.trim();
+      const mensaje = document.getElementById("envioMensaje");
+      let texto = mensaje.value.trim();
       actual.enviando = true;
       actual.parar = false;
       filasEnvio().forEach(function (f) { f.casilla = f.querySelector("input").disabled; f.querySelector("input").disabled = true; });
@@ -4786,6 +4789,10 @@
             design = await disenoParaEntradas();
             if (actual.parar || !envioVigente(actual)) break;
             evento = effectiveTicketEventName(design);
+            if (mensaje.value === actual.sugerido) {
+              actual.sugerido = mensajeEntrada(evento);
+              texto = mensaje.value = actual.sugerido;
+            }
             const padre = await getEntradasParentFolderId();
             if (!padre) throw errorGoogle("No se encuentra la carpeta de la paella en Drive.", {});
             if (actual.parar || !envioVigente(actual)) break;
