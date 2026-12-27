@@ -4894,7 +4894,8 @@
       };
       try {
         if (!envioVigente(actual)) throw errorGoogle("Vuelve a abrir la lista de entradas.", {});
-        const esperada = enPaella() ? currentActivePaellaRoot().id : state.entradasParentFolderId;
+        // Una hoja de grupos también puede estar en una subcarpeta y abrirse desde Archivos.
+        const esperada = enPaella() && hojasDeGrupos().some(h => h.id === actual.hoja) ? currentActivePaellaRoot().id : state.entradasParentFolderId;
         const padre = (await hojaDeEnvio(actual.hoja, esperada)).parents[0];
         if (actual.parar || !envioVigente(actual)) throw errorGoogle("Envío detenido.");
         state.entradasParentFolderId = padre;
