@@ -4730,7 +4730,11 @@
     // Dos impresiones en curso comparten la lectura. El siguiente lote vuelve a consultar Drive.
     async function prepararLoteDeEntradas() {
       const sesion = ticketDesignSession();
-      await esperarEdicionDeEntrada();
+      // Si no se puede generar el PDF, tampoco se deben emitir códigos ni cambiar estados.
+      await Promise.all([esperarEdicionDeEntrada(), loadTicketLibraries()]);
+      if (!isTicketDesignSessionOpen(sesion)) throw errorGoogle("La hoja ya no está abierta.", { otraHoja: true });
+      // Durante la primera descarga se puede haber abierto y editado el diseño.
+      if (sesion.errorGuardado || hasPendingTicketDesign()) await esperarEdicionDeEntrada();
       if (!sesion.impresion) sesion.impresion = loadTicketDesign(true).finally(() => { sesion.impresion = null; });
       let lectura;
       try { lectura = await sesion.impresion; } catch (err) {
