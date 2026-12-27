@@ -186,4 +186,95 @@ module.exports = prueba => {
     assert.equal(t.pdfs().length, 1);
     limpio(t.p);
   });
+
+  // Simular el instante en que la sesión se renueva justo antes de mandar una escritura.
+  const pasos = {
+    columnas: "preparar columnas", codigos: "guardar los códigos", carpeta: "crear la carpeta",
+    subir: "subir el PDF", invitar: "compartir", retirar: "retirar el permiso", reinvitar: "reenviar", anotar: "anotar el envío"
+  };
+  for (const [momento, accion] of [
+    ["columnas", "parar"], ["codigos", "parar"], ["carpeta", "parar"],
+    ["subir", "parar"], ["invitar", "parar"], ["retirar", "parar"], ["reinvitar", "parar"],
+    ["invitar", "salir"], ["anotar", "salir"], ["anotar", "parar"], ["invitar", "seguir"]
+  ]) prueba("renovación en el envío al " + pasos[momento] + ": " + accion, async e => {
+    const t = await preparar(e);
+    const { p, d } = t;
+    const segundo = momento === "retirar" || momento === "reinvitar";
+    if (segundo) { await t.enviar(); await t.casilla(0).check(); }
+    const antes = d.google.avisos.length;
+    await p.evaluate(fase => {
+      const pedir = pedirUnaVez;
+      let invitada = false;
+      pedirUnaVez = async function (url, opciones, limite) {
+        const metodo = opciones.method;
+        const columnas = metodo === "POST" && url.includes("spreadsheets/") && url.includes(":batchUpdate") && !url.includes("values:batchUpdate");
+        const codigos = metodo === "POST" && !invitada && url.includes("values:batchUpdate");
+        const carpeta = metodo === "POST" && url.includes("/drive/v3/files?") && !url.includes("/upload/");
+        const subir = metodo === "POST" && url.includes("upload/drive/v3/files");
+        const invitar = metodo === "POST" && url.includes("sendNotificationEmail=true");
+        const retirar = metodo === "DELETE" && url.includes("/permissions/");
+        const anotar = invitada && metodo === "POST" && url.includes("values:batchUpdate");
+        if (invitar) invitada = true;
+        if ({ columnas, codigos, carpeta, subir, invitar, retirar, reinvitar: invitar, anotar }[fase]) {
+          pedirUnaVez = pedir;
+          const original = ensureAccessToken;
+          window.loteAnterior = envio;
+          ensureAccessToken = async (...args) => {
+            ensureAccessToken = original;
+            await new Promise(resolve => { window.seguirEnvio = resolve; });
+            return original(...args);
+          };
+        }
+        return pedir(url, opciones, limite);
+      };
+    }, momento);
+    await p.click("#envioConfirmarBtn");
+    await p.waitForFunction(() => !!window.seguirEnvio);
+    const inicio = d.google.registro.length;
+    if (accion === "parar") await p.click("#envioCancelBtn");
+    if (accion === "salir") await p.evaluate(() => returnToDrive());
+    await p.evaluate(() => window.seguirEnvio());
+    await p.waitForFunction(() => !window.loteAnterior.enviando, null, { timeout: 20000 });
+    const posteriores = d.google.registro.slice(inicio);
+    const enviado = momento === "anotar" || accion === "seguir";
+    assert.equal(d.google.avisos.length, antes + Number(enviado));
+    if (["columnas", "codigos", "carpeta", "subir"].includes(momento)) {
+      assert.deepEqual(posteriores.filter(r => r.metodo !== "GET").map(r => r.metodo), []);
+      assert.equal(t.pdfs().length, 0);
+    }
+    if (momento === "retirar") assert.equal(posteriores.filter(r => r.metodo === "DELETE").length, 0);
+    if (segundo) assert.ok(t.pdfs()[0].permisosPropios.some(v => v.email === t.lista[0].email && v.role === "reader"));
+    if (momento === "anotar") {
+      const cambios = posteriores.filter(r => r.metodo === "POST" && r.url.includes("values:batchUpdate"));
+      assert.equal(cambios.length, accion === "salir" ? 0 : 1);
+    }
+    if (accion === "parar" && !enviado) {
+      assert.equal(await t.casilla(0).isChecked(), true);
+      await t.enviar();
+      assert.equal(d.google.avisos.length, antes + 1);
+    }
+    limpio(p);
+  });
+
+  prueba("una cuota durante la subida no reanuda el envío detenido", async e => {
+    const t = await preparar(e);
+    t.d.google.fallar({ si: /upload\/drive\/v3\/files/, metodo: "POST", estado: 429, veces: 1 });
+    await t.p.evaluate(() => {
+      const original = esperar;
+      esperar = ms => ms < 1000 ? original(ms) : new Promise(resolve => {
+        window.seguirEnvio = () => { esperar = original; resolve(); };
+      });
+    });
+    await t.p.click("#envioConfirmarBtn");
+    await t.p.waitForFunction(() => !!window.seguirEnvio);
+    await t.p.click("#envioCancelBtn");
+    await t.p.evaluate(() => window.seguirEnvio());
+    await t.p.waitForFunction(() => !envio.enviando);
+    assert.equal(t.pdfs().length, 0);
+    assert.equal(t.d.google.avisos.length, 0);
+    assert.equal(await t.casilla(0).isChecked(), true);
+    await t.enviar();
+    assert.equal(t.d.google.avisos.length, 1);
+    limpio(t.p);
+  });
 };
