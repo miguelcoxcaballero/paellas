@@ -432,15 +432,15 @@ html.restoring-session #loginView {
 }
 .opciones .ic, .accion .ic { width: 28px; height: 28px; }
 .opciones img { width: 34px; height: 28px; object-fit: contain; filter: grayscale(1); opacity: .45; transition: filter .2s ease, opacity .2s ease; }
-.opciones > :is(:has(:checked), [aria-pressed="true"]) { color: var(--m-ink); font-weight: 700; }
+.opciones > :is(.elegida, [aria-pressed="true"]) { color: var(--m-ink); font-weight: 700; }
 .opciones > [aria-pressed="true"] img { filter: none; opacity: 1; }
-.opciones > :has([value="Pagado"]:checked) .ic { color: #2E9A4C; }
+.opciones > .elegida > [value="Pagado"] + .ic { color: #2E9A4C; }
 [data-caja="fuego.concedido"] [aria-pressed="true"] .ic { color: #C2410C; }
 @media (hover: hover) { .opciones > :hover:not(:disabled), .accion:hover:enabled { background: rgba(38, 23, 10, .05); } }
 .opciones > :has(:focus-visible) { outline: 2.5px solid var(--m-ink); }
 .grupo-panel:not(.editando) .opciones > * { cursor: default; }
 .grupo-panel:not(.editando) .opciones input { display: none; }
-.grupo-panel:not(.editando) .opciones > :not(:has(:checked)):not([aria-pressed="true"]) { display: none; }
+.grupo-panel:not(.editando) .opciones > :not(.elegida, [aria-pressed="true"]) { display: none; }
 .accion { color: var(--m-ink); }
 .accion.es-peligro { color: var(--m-bad); }
 .accion:disabled { color: var(--m-faint); opacity: .5; cursor: default; }

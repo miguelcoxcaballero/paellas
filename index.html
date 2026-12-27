@@ -7212,6 +7212,7 @@
         radio.checked = radio.value === normalizePaymentStatus(group.payment.status);
         radio.disabled = !editando;
       });
+      marcarPago();
       ["pago.amount", "pago.payer", "fuego.pedido", "fuego.concedido", "fuego.otro", "concurso"].forEach(function (campo) {
         const dato = campoDeGrupo(group, campo);
         ponerControl(panelGrupo.querySelector("[data-caja='" + campo + "']"), dato.valor, campo === "pago.amount" && dato.valor ? euros(parseEuroAmount(dato.valor)) : undefined, group.sheetRow, dato.col, forzar);
@@ -7225,7 +7226,7 @@
       bloque("personas").querySelector("[data-panel='anadir']").classList.toggle("hidden", !editando);
       conciliar(bloque("personas").querySelector("ul"), personas, function (p) { return group.id + "/" + p.number; }, crearPersona, function (nodo, p) { pintarPersona(nodo, p, group, editando, forzar); });
       const puede = canEmitTicketsForPaymentStatus(group.payment.status);
-      const conCorreo = personas.filter(function (p) { return p.email; }).length;
+      const conCorreo = personas.some(function (p) { return looksLikeEmailValue(p.email); });
       ponerTexto(bloque("entradas").querySelector(".panel-nota"), !puede
         ? "Acepta el grupo para darle entradas."
         : "");
@@ -7276,14 +7277,19 @@
       ponerTexto(nodo.querySelector("[data-dato='entrada']"), [person.guardado ? "Código " + person.code + "." : "", dentro && person.scannedAt ? "Entró el " + person.scannedAt + "." : ""].filter(Boolean).join(" "));
       const puede = canEmitTicketsForPaymentStatus(group.payment.status);
       nodo.querySelector("[data-panel='pdf-persona']").disabled = !puede;
-      nodo.querySelector("[data-panel='enviar-persona']").disabled = !puede || !person.email || !state.canEdit;
+      nodo.querySelector("[data-panel='enviar-persona']").disabled = !puede || !looksLikeEmailValue(person.email) || !state.canEdit;
       Array.prototype.forEach.call(nodo.querySelectorAll("[data-panel='responsable'], [data-panel='quitar']"), function (b) { b.classList.toggle("hidden", !editando); });
+    }
+    // Una clase y no «:has(:checked)»: el navegador repasaba toda la página al tocar cualquier casilla.
+    function marcarPago() {
+      panelGrupo.querySelectorAll("[name='grupoPago']").forEach(function (radio) { radio.parentNode.classList.toggle("elegida", radio.checked); });
     }
     function alEditarPanel(event) {
       const control = event.target;
       const group = findSheetGroupById(state.grupoAbierto);
       if (!group || !estaEditandoGrupos()) return;
       if (control.name === "grupoPago") {
+        marcarPago();
         if (event.type === "change") cambiarPago(group.id, control.value);
         return;
       }
@@ -10903,6 +10909,12 @@
       gruposPintados = null;
       pestanaDeGrupos = { id: "", title: "" };
       document.getElementById("entradasBuscar").value = "";
+      // Las vistas ocultas tampoco conservan a nadie de la hoja anterior.
+      document.getElementById("entradasLista").replaceChildren();
+      panelGrupo.replaceChildren();
+      panelGrupo.classList.add("hidden");
+      document.body.classList.remove("group-panel-open");
+      panelPintado = "";
       filtroEntradas = "";
       personaAbierta = "";
       olvidarHojas();
