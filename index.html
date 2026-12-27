@@ -4574,13 +4574,18 @@
       if (suyo && !tieneEntrada(persona)) return { yaEnviada: true };
       const sinLector = previo.permisos?.filter(p => p.id !== (suyo || previo.anterior)?.id);
       const comprobarAmbos = async (pdf, permisos, { retirado, restaurar = false } = {}) => {
-        const [vigente] = await Promise.all([
+        // Mover la carpeta también puede cambiar los permisos heredados del PDF.
+        // Si suceden las dos cosas, se detiene la tanda entera.
+        const [destino, revision] = await Promise.allSettled([
           comprobar(persona, { restaurar }), comprobarPdfExistente(pdf, carpeta, persona.code, permisos, { unidad: previa.driveId, retirado, restaurar })
         ]);
-        vigente();
+        if (destino.status === "rejected") throw destino.reason;
+        if (revision.status === "rejected") throw revision.reason;
+        destino.value();
       };
       const blob = await dibujarEntradas([persona], design);
       if (previa) await comprobarAmbos(previa, previo.permisos);
+      else await comprobar(persona);
       // Si se corrigió el correo, comprobar que el permiso anterior ya no está antes de subir nada.
       if (previo.anterior) {
         await authFetch(rutaPermisosEntrada(previa.id) + "/" + encodeURIComponent(previo.anterior.id) + "?supportsAllDrives=true", { method: "DELETE" });
@@ -4635,7 +4640,7 @@
           });
           if (confirmado.suyo) return;
         }
-        if (suyo && !err.cambioEntrada && !err.sinEdicion && !err.revisarEntrada) await compartir(false);
+        if (suyo && !err.cambioEntrada && !err.sinEdicion && !err.cambioCarpeta && !err.revisarEntrada) await compartir(false);
         throw err;
       }
     }
@@ -4687,7 +4692,7 @@
       const marcadas = filas.filter(function (f) { return f.querySelector("input").checked; }).length;
       const boton = document.getElementById("envioConfirmarBtn");
       boton.textContent = envio.enviando ? "Enviando…" : (marcadas ? "Enviar " + cuantos(marcadas, "entrada", "entradas") : "Enviar");
-      boton.disabled = envio.enviando || envio.sinEdicion || !marcadas;
+      boton.disabled = envio.enviando || envio.sinEdicion || envio.cambioCarpeta || !marcadas;
       document.getElementById("envioCancelBtn").textContent = envio.enviando ? "Parar" : (envio.hecho ? "Cerrar" : "Cancelar");
       document.getElementById("envioMensaje").disabled = envio.enviando;
       const libres = filas.filter(function (f) { return envio.enviando ? !f.casilla : !f.querySelector("input").disabled; });
@@ -4727,7 +4732,27 @@
         }), "code");
       });
     }
-    function comprobarDestinos(actual) {
+    function cambioDeCarpetaEntrada() {
+      return errorGoogle("No se puede confirmar la carpeta de las entradas. Vuelve a abrir la paella.", { cambioCarpeta: true });
+    }
+    async function consultarDestinoEntrada(id, campos) {
+      try {
+        return await fetchJson("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id) +
+          "?supportsAllDrives=true&fields=" + campos);
+      } catch (err) {
+        if (err.status === 404) throw cambioDeCarpetaEntrada();
+        throw err;
+      }
+    }
+    async function hojaDeEnvio(hoja, padre) {
+      const meta = await consultarDestinoEntrada(hoja, "id,version,trashed,capabilities(canEdit),parents");
+      if (meta.id !== hoja || meta.trashed || !meta.capabilities?.canEdit) {
+        throw errorGoogle("Comprueba el acceso a la hoja de inscripciones.", { sinEdicion: true });
+      }
+      if (!meta.parents?.[0] || (padre && meta.parents[0] !== padre)) throw cambioDeCarpetaEntrada();
+      return meta;
+    }
+    function comprobarDestinos(actual, padre, carpeta) {
       // La tanda puede durar minutos. Comprobar la versión justo antes de compartir
       // y volver a leer Sheets solo si cambió o Drive no reconoce la versión.
       let version, indice;
@@ -4736,12 +4761,13 @@
           if ((actual.parar && !restaurar) || !envioVigente(actual)) throw errorGoogle("Envío detenido.", { envioDetenido: true });
         };
         vigente();
-        const meta = await fetchJson("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(actual.hoja) +
-          "?supportsAllDrives=true&fields=id,version,trashed,capabilities(canEdit)");
+        // El PDF puede seguir dentro de la misma carpeta aunque esta se haya movido a otro evento.
+        const [meta, destino] = await Promise.all([
+          hojaDeEnvio(actual.hoja, padre),
+          consultarDestinoEntrada(carpeta, "id,parents,trashed")
+        ]);
         vigente();
-        if (meta.id !== actual.hoja || meta.trashed || !meta.capabilities?.canEdit) {
-          throw errorGoogle("Comprueba el acceso a la hoja de inscripciones.", { sinEdicion: true });
-        }
+        if (destino.id !== carpeta || destino.trashed || destino.parents?.[0] !== padre) throw cambioDeCarpetaEntrada();
         if (!meta.version || meta.version !== version) {
           indice = await leerEntradasVigentes(actual.title, vigente);
           vigente();
@@ -4755,7 +4781,7 @@
       };
     }
     async function enviarMarcadas() {
-      if (!envio || envio.enviando || envio.sinEdicion) return;
+      if (!envio || envio.enviando || envio.sinEdicion || envio.cambioCarpeta) return;
       const actual = envio;
       const estado = document.getElementById("envioEstado");
       const filas = filasEnvio().filter(function (f) { return f.querySelector("input").checked; });
@@ -4793,10 +4819,13 @@
       };
       try {
         if (!envioVigente(actual)) throw errorGoogle("Vuelve a abrir la lista de entradas.", {});
+        const esperada = enPaella() ? currentActivePaellaRoot().id : state.entradasParentFolderId;
+        const padre = (await hojaDeEnvio(actual.hoja, esperada)).parents[0];
+        if (actual.parar || !envioVigente(actual)) throw errorGoogle("Envío detenido.");
+        state.entradasParentFolderId = padre;
         const claves = new Set(filas.map(function (f) { return f.persona.key; }));
         const gente = await emitirEntradas(Array.from(new Set(filas.map(function (f) { return f.persona.groupId; }))), function (p) { return claves.has(p.key); });
-        let design, evento, carpeta;
-        const comprobar = comprobarDestinos(actual);
+        let design, evento, carpeta, comprobar;
         for (const fila of filas) {
           if (actual.parar || !envioVigente(actual)) break;
           const anterior = fila.persona;
@@ -4823,11 +4852,9 @@
               actual.sugerido = mensajeEntrada(evento);
               texto = mensaje.value = actual.sugerido;
             }
-            const padre = await getEntradasParentFolderId();
-            if (!padre) throw errorGoogle("No se encuentra la carpeta de la paella en Drive.", {});
-            if (actual.parar || !envioVigente(actual)) break;
             carpeta = (await findOrCreateDriveSubfolder(padre, ENTRADAS_FOLDER_NAME)).id;
             if (actual.parar || !envioVigente(actual)) break;
+            comprobar = comprobarDestinos(actual, padre, carpeta);
           }
           setStatusOnElement(estado, "Enviando " + (bien + mal + omitidas + 1) + " de " + filas.length + "…", "");
           const etiqueta = fila.querySelector(".envio-estado").textContent;
@@ -4846,6 +4873,7 @@
             if (err.envioDetenido) { poner(fila, etiqueta); break; }
             if (err.cambioEntrada) { revisar(fila); continue; }
             if (err.cambioPdf) { revisar(fila, "Revisa el PDF en Drive"); fila.title = err.message; continue; }
+            if (err.cambioCarpeta) { actual.cambioCarpeta = err.message; poner(fila, etiqueta); break; }
             if (err.sinEdicion) { actual.sinEdicion = true; poner(fila, etiqueta); break; }
             console.warn("No se ha enviado una entrada:", err);
             mal += 1;
@@ -4861,13 +4889,16 @@
         if (omitidas) resumen.push(cuantos(omitidas, "ya tenía entrada", "ya tenían entrada") + ".");
         if (mal) resumen.push(cuantos(mal, "no ha salido", "no han salido") + ". Puedes volver a intentarlo.");
         if (cambios) resumen.push("Reabre la lista y revisa los datos.");
-        if (actual.sinEdicion) resumen.push("Necesitas permiso de edición para enviar.");
+        if (actual.cambioCarpeta) resumen.push(actual.cambioCarpeta);
+        else if (actual.sinEdicion) resumen.push("Necesitas permiso de edición para enviar.");
         else if (quedan) resumen.push(cuantos(quedan, "queda", "quedan") + " por enviar.");
         if (sinAnotar) resumen.push("Revisa el estado en la hoja. No se pudo confirmar.");
         setStatusOnElement(estado, resumen.join(" "), mal || cambios || quedan || sinAnotar ? "error" : "good");
         actual.hecho = true;
       } catch (err) {
         console.warn(err);
+        if (err.cambioCarpeta) actual.cambioCarpeta = err.message;
+        if (err.sinEdicion) actual.sinEdicion = true;
         setStatusOnElement(estado, "No se ha enviado nada. " + messageFromError(err, ""), "error");
       } finally {
         actual.enviando = false;
