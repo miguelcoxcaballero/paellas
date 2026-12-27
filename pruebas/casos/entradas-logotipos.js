@@ -143,8 +143,12 @@ module.exports = prueba => {
     assert.ok(datos.vista.lineas.length > 10);
     assert.deepEqual(datos.vista, datos.pdf);
     assert.equal(datos.ancho, 320);
-    for (const [width, height] of [[320, 568], [390, 844], [568, 320], [1280, 800]]) {
+    for (const [width, height] of [[320, 568], [360, 740], [390, 844], [568, 320], [701, 960], [1280, 800], [1920, 1080], [2560, 1440], [3840, 2160]]) {
       await p.setViewportSize({ width, height });
+      const muestras = await p.locator(".diseno-color input, .logo-hueco").evaluateAll(controles =>
+        controles.map(c => Math.round(c.getBoundingClientRect().top)));
+      assert.equal(muestras.length, 5);
+      assert.equal(new Set(muestras).size, 1, "Los dos colores y los tres logos van en una sola fila a " + width + " px");
       const fuera = await p.locator("#disenoView button:visible, #disenoView input[type=color]").evaluateAll(controles =>
         controles.filter(c => {
           const r = c.getBoundingClientRect();
