@@ -597,4 +597,46 @@ module.exports = prueba => {
       limpio(t.p);
     });
   }
+
+  for (const cambio of ["persona", "dni"]) for (const momento of ["anulación", "recibo", "reintento"]) {
+    prueba("un estado de Puerta no se escribe en la fila de otro titular: " + cambio + " durante " + momento, async e => {
+      const t = await puerta(e);
+      const escrituras = () => t.d.google.registro.filter(r => r.metodo === "POST" && /values:batchUpdate/.test(r.url)).length;
+      const reemplazar = () => {
+        t.cambiar(cambio);
+        t.fila(t.a)[t.a.statusCol] = "Emitida";
+        t.fila(t.a)[t.a.scannedAtCol] = "";
+      };
+      await t.ficha();
+      if (momento === "reintento") t.corte({ despues: () => {
+        t.d.google.fallar({ si: /values:batchUpdate/, metodo: "POST", veces: 1, estado: 503 });
+      } });
+      await t.pulsar();
+      assert.equal(await t.titulo(), "Dentro");
+      await t.pulsar("Seguir");
+      const antes = escrituras();
+      if (momento === "reintento") {
+        assert.equal(await t.p.evaluate(() => lector.porEscribir.size), 1);
+        reemplazar();
+        await t.p.evaluate(async () => { lector.leido = 0; await refrescarLector(); clearTimeout(relojLector); });
+      } else {
+        await t.ficha();
+        await t.pulsar("Anular");
+        t.corte({ despues: () => {
+          reemplazar();
+          if (momento === "recibo") t.d.google.fallar({ si: /values:batchGet/, metodo: "GET", veces: 1, cuerpo: { valueRanges: [] } });
+        } });
+        await t.pulsar();
+        if (momento === "recibo") {
+          assert.equal(await t.titulo(), "Sin confirmar");
+          await t.pulsar();
+        }
+      }
+      assert.equal(await t.p.evaluate(() => lector.porEscribir.size), 0);
+      assert.equal(escrituras(), antes);
+      assert.equal(t.fila(t.a)[t.a.statusCol], "Emitida");
+      assert.ok(!t.fila(t.a)[t.a.scannedAtCol]);
+      limpio(t.p);
+    });
+  }
 };

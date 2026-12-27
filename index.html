@@ -5782,7 +5782,7 @@
     /** The door is one more section of the paella. The camera waits to be asked for. */
     function abrirPuerta() {
       if (lector && lector.id === state.spreadsheetId) { pintarLector(); return; }
-      lector = { id: state.spreadsheetId, title: pestanaDeGrupos.title, pestanas: null, gente: [], registro: [], leido: 0, fallos: 0, turno: Promise.resolve(), porEscribir: new Set(), porConfirmar: new Map(), marcando: new Set(), persona: null };
+      lector = { id: state.spreadsheetId, title: pestanaDeGrupos.title, pestanas: null, gente: [], registro: [], leido: 0, fallos: 0, turno: Promise.resolve(), porEscribir: new Map(), porConfirmar: new Map(), marcando: new Set(), persona: null };
       lec("Buscar").value = "";
       lec("Lista").innerHTML = "";
       cerrarFichaLector();
@@ -6107,8 +6107,11 @@
       const importe = parseEuroAmount(p.pago.amount);
       return { titulo: pago === GROUP_PAYMENT_STATUS_REQUEST ? "Grupo sin aceptar" : (pago === GROUP_PAYMENT_STATUS_PARTIAL ? "Ha pagado una parte" : "No ha pagado"), corto: importe ? euros(importe) : "" };
     }
+    function mismoTitular(antes, ahora) {
+      return !!ahora && antes.name === ahora.name && antes.dni === ahora.dni;
+    }
     function cambioEnPuerta(antes, ahora) {
-      return antes.name !== ahora.name || antes.dni !== ahora.dni ||
+      return !mismoTitular(antes, ahora) ||
         antes.groupTitle !== ahora.groupTitle || antes.info !== ahora.info ||
         normalizePaymentStatus(antes.pago.status) !== normalizePaymentStatus(ahora.pago.status) ||
         (!!deudaDe(ahora) && antes.pago.amount !== ahora.pago.amount);
@@ -6356,8 +6359,8 @@
       const ahora = buscarEnLector(este, p.clave);
       // Tanto al anular como al repetir se comprueba la misma persona y el mismo acceso.
       if (!este.canEdit) throw errorGoogle("Ya no puedes cambiar las entradas.", { cambiado: true });
-      if (!ahora || ahora.marca !== p.marca || ahora.ultimaMarca !== p.ultimaMarca || ahora.otra !== p.otra ||
-          ahora.name !== p.name || ahora.dni !== p.dni || (que === PaellasNucleo.OTRA_VEZ && cambioEnPuerta(p, ahora))) {
+      if (!mismoTitular(p, ahora) || ahora.marca !== p.marca || ahora.ultimaMarca !== p.ultimaMarca || ahora.otra !== p.otra ||
+          (que === PaellasNucleo.OTRA_VEZ && cambioEnPuerta(p, ahora))) {
         throw errorGoogle("El acceso ha cambiado. Revisa la ficha.", { cambiado: true });
       }
       return ahora;
@@ -6387,7 +6390,8 @@
           if (vigente?.marca !== pendiente.marca) continue;
           if (await descartarAccesoCambiado(este, pendiente.entrada, pendiente.marca)) continue;
         }
-        este.porEscribir.add(clave);
+        const titular = pendiente.entrada || pendiente.anulacion;
+        if (titular) este.porEscribir.set(clave, titular);
       }
     }
     /** Comprueba cada intento con el registro antes de volver a escribir. */
@@ -6398,7 +6402,9 @@
       const esta = function () { return este.registro.some(function (f) { return f[5] === marca && PaellasNucleo.limpiarCodigo(f[0]) === p.clave; }); };
       const sinConfirmar = function (err) {
         err.pendiente = correccion ? p.marca : marca;
-        if (!correccion && este === lector && este.leido) este.porConfirmar.set(p.clave, { marca, entrada: que === PaellasNucleo.ENTRA ? p : null });
+        if (!correccion && este === lector && este.leido) este.porConfirmar.set(p.clave, {
+          marca, entrada: que === PaellasNucleo.ENTRA ? p : null, anulacion: que === PaellasNucleo.ANULADA ? p : null
+        });
         return err;
       };
       let fallo = null;
@@ -6453,7 +6459,7 @@
           const cambio = revisarAcceso(este, ahora);
           return cambio.ahora ? { revisar: cambio.ahora } : cambio;
         }
-        este.porEscribir.add(p.clave);
+        este.porEscribir.set(p.clave, ahora);
         // Deshacer se refiere a este paso, no a una repetición de la otra puerta.
         return { bien: true, persona: Object.assign({}, ahora, { marca: linea.marca, ultimaMarca: linea.marca, otra: "" }) };
       });
@@ -6466,7 +6472,7 @@
         if (!ahora.dentro) return;
         await apuntarEnRegistro(este, ahora, PaellasNucleo.ANULADA);
         if (PaellasNucleo.entradaVigente(este.registro, p.clave)) throw errorGoogle("Hay un acceso posterior.", { cambiado: true });
-        este.porEscribir.add(p.clave);
+        este.porEscribir.set(p.clave, ahora);
       });
     }
     async function dejarEntrar(p) {
@@ -6566,7 +6572,7 @@
       const actual = revisarAcceso(este, p);
       if (actual === codigoRepetido || actual === codigoRetirado) return mostrarCodigoInvalido(este, actual);
       const ahora = actual.ahora || actual.revisar;
-      if (!ahora || ahora.name !== p.name || ahora.dni !== p.dni) return mostrarCodigoInvalido(este, accesoCambiado);
+      if (!mismoTitular(p, ahora)) return mostrarCodigoInvalido(este, accesoCambiado);
       este.resuelto = true;
       const debe = deudaDe(ahora);
       fichaLector("Acceso anulado", "nota", debe ? debe.titulo + (debe.corto ? ", " + debe.corto + " en total" : "") : "", ahora, {
@@ -6668,11 +6674,11 @@
       return enTurnoLector(este, async function () {
         if (!este.canEdit) return;
         const celdas = [];
-        const claves = Array.from(este.porEscribir);
+        const claves = Array.from(este.porEscribir.keys());
         claves.forEach(function (clave) {
-          // Un reintento puede ir detrás de otro teléfono. Prima el registro recién leído.
+          // Manda el registro recién leído, solo si el código sigue siendo de la misma persona.
           const p = buscarEnLector(este, clave);
-          if (!p || accesoSinConfirmar(este, p)) return;
+          if (!mismoTitular(este.porEscribir.get(clave), p) || accesoSinConfirmar(este, p)) return;
           const estado = p.dentro ? "HA ENTRADO" : p.enviada ? "Enviada" : (p.code ? "Emitida" : "");
           celdas.push({ row: p.sheetRow, col: p.statusCol, value: estado }, { row: p.sheetRow, col: p.scannedAtCol, value: p.dentro ? p.hora : "" });
         });
