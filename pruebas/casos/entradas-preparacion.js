@@ -119,16 +119,15 @@ module.exports = prueba => {
   });
 
   prueba("el PDF de los grupos espera la imagen que se estaba preparando al salir del diseño", async e => {
-    const { p, elegir, soltar, impreso } = await preparar(e);
+    const { p, d, elegir, soltar, impreso } = await preparar(e);
     await elegir(2, 0, "green");
     await irA(p, "groups");
     await irA(p, "entries");
-    await p.evaluate(() => {
-      const preparar = disenoParaEntradas;
-      disenoParaEntradas = async () => { window.preparandoLote = true; return preparar(); };
-    });
+    const inicio = d.google.registro.length;
     await p.click("#entradasPdfBtn");
-    await p.waitForFunction(() => window.preparandoLote, null, { timeout: 18000 });
+    await p.waitForSelector("#entradasPdfBtn.esperando");
+    assert.equal(await p.evaluate(() => impresiones.length), 0);
+    assert.ok(!d.google.registro.slice(inicio).some(r => r.metodo === "POST" && r.url.includes("batchUpdate")));
     await soltar(0);
     const pdf = await impreso();
     assert.deepEqual(pdf.logos.map(Boolean), [false, false, true]);
