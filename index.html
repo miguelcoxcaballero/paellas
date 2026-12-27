@@ -3679,8 +3679,11 @@
         "'" + parentFolderId + "' in parents and trashed=false and mimeType='application/vnd.google-apps.folder' and name='" + folderName.replace(/'/g, "\\'") + "'"
       );
       return fetchJson(
-        "https://www.googleapis.com/drive/v3/files?q=" + query + "&orderBy=createdTime&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true"
-      ).then(function (data) { return ((data && data.files) || [])[0] || null; });
+        "https://www.googleapis.com/drive/v3/files?q=" + query + "&orderBy=createdTime&fields=incompleteSearch,files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true"
+      ).then(function (data) {
+        if (folderName === ENTRADAS_FOLDER_NAME && (!data || data.incompleteSearch)) throw cambioDeCarpetaEntrada();
+        return data?.files?.[0] || null;
+      });
     }
     function findOrCreateDriveSubfolder(parentFolderId, folderName) {
       return findDriveSubfolder(parentFolderId, folderName).then(function (carpeta) {
@@ -3703,10 +3706,10 @@
         "'" + folderId + "' in parents and trashed=false and name='" + fileName.replace(/'/g, "\\'") + "'"
       );
       return fetchJson(
-        "https://www.googleapis.com/drive/v3/files?q=" + query + "&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true"
+        "https://www.googleapis.com/drive/v3/files?q=" + query + "&orderBy=createdTime&fields=incompleteSearch,files(id,name,headRevisionId,version)&supportsAllDrives=true&includeItemsFromAllDrives=true"
       ).then(function (data) {
-        const files = (data && data.files) || [];
-        return files.length ? files[0] : null;
+        if (!data || data.incompleteSearch) throw cambioDeCarpetaEntrada();
+        return data.files?.[0] || null;
       });
     }
     function uploadDriveJsonFileMultipart(parentFolderId, fileName, jsonContent) {
@@ -3722,13 +3725,13 @@
     }
     function updateDriveFileContent(fileId, jsonContent) {
       return authFetch(
-        "https://www.googleapis.com/upload/drive/v3/files/" + encodeURIComponent(fileId) + "?uploadType=media&fields=id",
+        "https://www.googleapis.com/upload/drive/v3/files/" + encodeURIComponent(fileId) + "?uploadType=media&fields=id&supportsAllDrives=true",
         { method: "PATCH", headers: { "Content-Type": "application/json" }, body: jsonContent }
       ).then(function (res) { return res.json(); });
     }
     function downloadDriveFileText(fileId) {
       return authFetch(
-        "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(fileId) + "?alt=media"
+        "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(fileId) + "?alt=media&supportsAllDrives=true"
       ).then(function (res) { return res.text(); });
     }
     /* ─── TICKET DESIGN ────────────────────────────────────────────────────
@@ -3740,54 +3743,73 @@
     function ticketDesignSession() {
       const hoja = state.spreadsheetId || "";
       if (!state.ticketDesignSession || state.ticketDesignSession.hoja !== hoja) {
-        state.ticketDesignSession = { hoja: hoja, carpeta: "", archivo: "", cambios: {}, enviando: null, guardado: null, lecturasLogo: [] };
+        const padre = enPaella() ? currentActivePaellaRoot().id : state.entradasParentFolderId;
+        state.ticketDesignSession = { hoja, padre, cambios: {}, enviando: null, guardado: null, lecturasLogo: [] };
       }
       return state.ticketDesignSession;
     }
     function isTicketDesignSessionOpen(sesion) {
       return state.ticketDesignSession === sesion && (state.spreadsheetId || "") === sesion.hoja;
     }
-    function getEntradasParentFolderId() {
-      if (state.entradasParentFolderId) return Promise.resolve(state.entradasParentFolderId);
-      if (!state.spreadsheetId) return Promise.resolve(null);
-      const hoja = state.spreadsheetId;
-      return fetchDriveFileMeta(hoja).then(function (meta) {
-        const parentId = meta && Array.isArray(meta.parents) && meta.parents[0];
-        if (parentId && state.spreadsheetId === hoja) state.entradasParentFolderId = parentId;
-        return parentId || null;
-      });
+    function revisionDiseno(archivo) {
+      const revision = archivo.headRevisionId || archivo.version;
+      if (!archivo.id || !revision) throw new Error("No se puede confirmar la versión del diseño.");
+      return archivo.id + ":" + revision;
     }
-    /** The shared design, or null when nobody has saved one. Throws if it cannot be read. */
-    async function readTicketDesignFromDrive(sesion) {
-      if (!sesion.archivo) {
-        const padre = sesion.padre || await getEntradasParentFolderId();
-        if (!padre) return null;
-        sesion.padre = padre;
-        const carpeta = sesion.carpeta || ((await findDriveSubfolder(padre, ENTRADAS_FOLDER_NAME)) || {}).id;
-        if (!carpeta) return null;
-        sesion.carpeta = carpeta;
-        const archivo = await findDriveFileInFolder(carpeta, ENTRADAS_CONFIG_FILENAME);
-        if (!archivo) return null;
-        sesion.archivo = archivo.id;
+    // La carpeta y el JSON pueden cambiar de sitio mientras sigue abierto el editor.
+    // Cada lectura conserva su propio destino, incluso si hay dos lecturas pendientes.
+    async function readTicketDesignFromDrive(sesion, sustituir) {
+      if (!sesion.hoja) return {};
+      if (!sesion.padre) {
+        const meta = await consultarDestinoEntrada(sesion.hoja, "id,parents,trashed");
+        if (meta.trashed || !meta.parents?.[0]) throw cambioDeCarpetaEntrada();
+        sesion.padre = meta.parents[0];
+        if (isTicketDesignSessionOpen(sesion)) state.entradasParentFolderId = sesion.padre;
       }
-      const texto = await downloadDriveFileText(sesion.archivo);
+      const carpeta = (await findDriveSubfolder(sesion.padre, ENTRADAS_FOLDER_NAME))?.id;
+      if (!carpeta) return {};
+      const archivo = await findDriveFileInFolder(carpeta, ENTRADAS_CONFIG_FILENAME);
+      if (!archivo) return { carpeta };
+      const texto = await downloadDriveFileText(archivo.id);
       let datos;
       try { datos = JSON.parse(texto); } catch (err) { datos = null; }
       if (!datos || typeof datos !== "object" || Array.isArray(datos)) {
+        const revision = revisionDiseno(archivo);
+        if (sustituir === revision) return { carpeta, archivo };
         const danado = new Error("El diseño guardado en Drive está dañado.");
-        danado.danado = true;
+        danado.danado = revision;
         throw danado;
       }
-      return normalizeTicketDesignFromObj(datos);
+      return { carpeta, archivo, design: normalizeTicketDesignFromObj(datos) };
     }
-    async function writeTicketDesignToDrive(sesion, design) {
+    async function writeTicketDesignToDrive(sesion, design, { carpeta, archivo }) {
+      if (!sesion.padre) throw cambioDeCarpetaEntrada();
+      if (!carpeta) {
+        await hojaDeEnvio(sesion.hoja, sesion.padre);
+        carpeta = (await findOrCreateDriveSubfolder(sesion.padre, ENTRADAS_FOLDER_NAME)).id;
+      }
+      const campos = "id,name,parents,trashed";
+      const [, ubicacion, actual] = await Promise.all([
+        hojaDeEnvio(sesion.hoja, sesion.padre),
+        consultarDestinoEntrada(carpeta, campos),
+        archivo ? consultarDestinoEntrada(archivo.id, campos + ",headRevisionId,version")
+          : findDriveFileInFolder(carpeta, ENTRADAS_CONFIG_FILENAME)
+      ]);
+      if (ubicacion.id !== carpeta || ubicacion.trashed || ubicacion.parents?.[0] !== sesion.padre || ubicacion.name !== ENTRADAS_FOLDER_NAME) {
+        throw cambioDeCarpetaEntrada();
+      }
+      if (archivo && (actual.trashed || actual.parents?.[0] !== carpeta || actual.name !== ENTRADAS_CONFIG_FILENAME)) {
+        throw cambioDeCarpetaEntrada();
+      }
+      if (archivo ? revisionDiseno(archivo) !== revisionDiseno(actual) : !!actual) {
+        throw new Error("El diseño ha cambiado. Vuelve a intentarlo.");
+      }
       const contenido = JSON.stringify(Object.assign({ _version: 2 }, design));
-      if (sesion.archivo) return updateDriveFileContent(sesion.archivo, contenido);
-      if (!sesion.padre) throw new Error("No se encuentra la carpeta de la paella.");
-      if (!sesion.carpeta) sesion.carpeta = (await findOrCreateDriveSubfolder(sesion.padre, ENTRADAS_FOLDER_NAME)).id;
-      const creado = await uploadDriveJsonFileMultipart(sesion.carpeta, ENTRADAS_CONFIG_FILENAME, contenido);
-      sesion.archivo = creado.id;
-      return creado;
+      const guardado = archivo ? await updateDriveFileContent(archivo.id, contenido)
+        : await uploadDriveJsonFileMultipart(carpeta, ENTRADAS_CONFIG_FILENAME, contenido);
+      if (!guardado?.id || (archivo && guardado.id !== archivo.id)) {
+        throw new Error("No se ha podido confirmar el guardado.");
+      }
     }
     // Cada posición del logo se modifica por separado, igual que el título o el pie.
     function mergeTicketDesign(base, ...patches) {
@@ -3802,6 +3824,7 @@
     }
     function showTicketDesign(sesion, design) {
       if (!isTicketDesignSessionOpen(sesion)) return;
+      sesion.local = design;
       state.ticketDesign = mergeTicketDesign(design, sesion.enviando, sesion.cambios);
       saveTicketDesignToStorage(state.ticketDesign);
       fillEntriesDesignInputs();
@@ -3812,7 +3835,7 @@
       const turno = Symbol();
       sesion.lectura = turno;
       try {
-        const design = await readTicketDesignFromDrive(sesion);
+        const { design = null } = await readTicketDesignFromDrive(sesion);
         if (sesion.lectura !== turno || !isTicketDesignSessionOpen(sesion)) return;
         if (design) showTicketDesign(sesion, design);
         return design;
@@ -3825,7 +3848,7 @@
       if (!err || !isTicketDesignSessionOpen(sesion)) return;
       showEntriesDesignSaveStatus(err.danado ? err.message : "Sin guardar en Drive. " + messageFromError(err, ""), "error", state.canEdit === false ? null : {
         texto: err.danado ? "Sustituirlo por este" : "Reintentar",
-        fn: function () { if (isTicketDesignSessionOpen(sesion)) saveTicketDesignChanges(!!err.danado); }
+        fn: function () { if (isTicketDesignSessionOpen(sesion)) saveTicketDesignChanges(err.danado); }
       });
     }
     function saveTicketDesignChanges(sustituir) {
@@ -3842,11 +3865,9 @@
         while (Object.keys(sesion.cambios).length) {
           sesion.enviando = sesion.cambios;
           sesion.cambios = {};
-          let previo = null;
-          try { previo = await readTicketDesignFromDrive(sesion); }
-          catch (err) { if (!(sustituir && err.danado)) throw err; }
-          const design = normalizeTicketDesignFromObj(mergeTicketDesign(previo || sesion.local, sesion.enviando));
-          await writeTicketDesignToDrive(sesion, design);
+          const lectura = await readTicketDesignFromDrive(sesion, sustituir);
+          const design = normalizeTicketDesignFromObj(mergeTicketDesign(lectura.design || sesion.local, sesion.enviando));
+          await writeTicketDesignToDrive(sesion, design, lectura);
           sesion.enviando = null;
           showTicketDesign(sesion, design);
         }
