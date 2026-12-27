@@ -161,4 +161,50 @@ module.exports = prueba => {
     assert.equal(JSON.parse(String(archivo.contenido)).eventName, "Comida de primavera");
     limpio(p);
   });
+
+  for (const envio of [false, true]) {
+    prueba("un borrador rechazado no se " + (envio ? "envía por correo" : "imprime en entradas reales") + " hasta guardar", async e => {
+      const { a, d } = await primero(e, true);
+      // El PDF de prueba sí se puede mirar, sin reservar códigos ni enviar nada.
+      const [muestra] = await Promise.all([a.waitForEvent("download"), a.click("#entriesDesignTestBtn")]);
+      assert.equal(muestra.suggestedFilename(), "entrada-prueba.pdf");
+      await irA(a, "groups");
+      await irA(a, "entries");
+      const descargas = [];
+      a.on("download", descarga => descargas.push(descarga.suggestedFilename()));
+      const inicio = d.google.registro.length;
+      const emitir = async () => {
+        if (envio) {
+          await a.click("#entradasEnviarBtn");
+          await a.click("#envioTodas");
+          await a.locator("#envioLista li input").first().check();
+          await a.click("#envioConfirmarBtn");
+          await a.waitForFunction(() => envio && !envio.enviando, null, { timeout: 20000 });
+          return a.innerText("#envioEstado");
+        }
+        await a.click("#entradasPdfBtn");
+        await a.waitForFunction(() => !document.querySelector("#entradasPdfBtn").classList.contains("esperando"), null, { timeout: 20000 });
+        return a.innerText("#avisos");
+      };
+      const aviso = await emitir();
+      assert.equal(d.google.avisos.length + descargas.length, 0);
+      assert.match(aviso, /diseño/i);
+      assert.ok(!d.google.registro.slice(inicio).some(r => r.metodo !== "GET"));
+      if (envio) await a.click("#envioCancelBtn");
+      await a.click("#entradasDisenoBtn");
+      assert.equal(await a.inputValue("#entriesDesignEventName"), "Comida de la escuela");
+      await a.click("#entriesDesignRetryBtn");
+      await a.waitForFunction(() => !hasPendingTicketDesign());
+      await irA(a, "groups");
+      await irA(a, "entries");
+      if (envio) {
+        await emitir();
+        assert.equal(d.google.avisos.length, 1);
+      } else {
+        const [real] = await Promise.all([a.waitForEvent("download", { timeout: 20000 }), emitir()]);
+        assert.match(real.suggestedFilename(), /^Entradas.*\.pdf$/);
+      }
+      limpio(a);
+    });
+  }
 };

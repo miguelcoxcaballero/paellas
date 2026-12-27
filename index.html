@@ -4630,6 +4630,7 @@
       if (sesion.guardado) await sesion.guardado;
       if (!isTicketDesignSessionOpen(sesion)) throw errorGoogle("La hoja ya no está abierta.", { otraHoja: true });
       if (sesion.errorGuardado?.revisar) throw errorGoogle("Elige la versión en Diseño de la entrada.");
+      if (sesion.errorGuardado || Object.keys(sesion.cambios).length) throw errorGoogle("Guarda el diseño de la entrada y vuelve a intentarlo.");
     }
     // Una sola lectura por lote. Otra persona puede haber cambiado el diseño desde que lo abrimos.
     async function disenoParaEntradas() {
