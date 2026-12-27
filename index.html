@@ -5168,6 +5168,16 @@
       }
     }
     let envio = null;
+    function mostrarCorreoEntrada(nodo, correo) {
+      const texto = String(correo || "Sin correo");
+      if (nodo.textContent === texto) return;
+      const i = texto.indexOf("@");
+      // En un móvil caben unas 26 letras por línea. Dar al navegador un corte natural
+      // en las direcciones largas si el dominio puede ir entero en la siguiente.
+      if (texto.length > 26 && i > 0 && texto.length - i <= 22) {
+        nodo.replaceChildren(texto.slice(0, i), document.createElement("wbr"), texto.slice(i));
+      } else nodo.textContent = texto;
+    }
     function mensajeEntrada(evento) {
       return "Aquí tienes tu entrada para " + evento + ". Enséñala en la puerta desde el móvil o impresa.";
     }
@@ -5179,12 +5189,13 @@
       });
       envio = { hoja: state.spreadsheetId, title: state.currentSheetTitle, sesion: ticketDesignSession(), enviando: false, vuelta: document.activeElement, filas: [] };
       const evento = effectiveTicketEventName(currentTicketDesign());
-      const sinCorreo = gente.filter(function (p) { return !looksLikeEmailValue(p.email); });
+      let sinCorreo = 0;
       const lista = document.getElementById("envioLista");
       const fragmento = document.createDocumentFragment(), modelo = document.createElement("li");
       modelo.innerHTML = "<label><input type='checkbox'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span><span class='envio-estado' aria-live='polite'></span></span></label>";
       gente.forEach(function (p) {
         const puede = looksLikeEmailValue(p.email);
+        if (!puede) sinCorreo++;
         const ya = p.status === "Enviada" || p.status === "HA ENTRADO";
         const fila = modelo.cloneNode(true);
         fila.persona = p;
@@ -5192,16 +5203,16 @@
         fila.casilla.disabled = !puede;
         fila.casilla.checked = puede && (!ya || gente.length === 1);
         fila.querySelector(".persona-nombre").textContent = p.name;
-        fila.querySelector(".persona-detalle").textContent = p.email || "Sin correo";
+        mostrarCorreoEntrada(fila.querySelector(".persona-detalle"), p.email);
         fila.querySelector(".envio-estado").textContent = p.status === "HA ENTRADO" ? "Ya ha entrado" : (ya ? "Enviada" : (p.email && !puede ? "Correo incorrecto" : ""));
         envio.filas.push(fila);
         fragmento.appendChild(fila);
       });
       lista.replaceChildren(fragmento);
       const avisoEnvio = document.getElementById("envioTexto");
-      avisoEnvio.classList.toggle("hidden", !sinCorreo.length);
-      avisoEnvio.innerHTML = sinCorreo.length ? trazo("unsubscribe") + "<span>" + cuantos(sinCorreo.length, "persona", "personas") +
-        " sin correo válido. Descarga " + (sinCorreo.length === 1 ? "su entrada." : "sus entradas.") + "</span>" : "";
+      avisoEnvio.classList.toggle("hidden", !sinCorreo);
+      avisoEnvio.innerHTML = sinCorreo ? trazo("unsubscribe") + "<span>" + cuantos(sinCorreo, "persona", "personas") +
+        " sin correo válido. Descarga " + (sinCorreo === 1 ? "su entrada." : "sus entradas.") + "</span>" : "";
       envio.sugerido = mensajeEntrada(evento);
       document.getElementById("envioMensaje").value = envio.sugerido;
       setStatusOnElement(document.getElementById("envioEstado"), "", "");
@@ -5726,7 +5737,7 @@
       if (antes && antes.name === p.name && antes.email === p.email && antes.status === p.status && antes.scannedAt === p.scannedAt) return;
       ponerTexto(li.querySelector(".persona-nombre"), p.name);
       const correo = looksLikeEmailValue(p.email);
-      ponerTexto(li.querySelector(".persona-detalle"), p.email || "Sin correo");
+      mostrarCorreoEntrada(li.querySelector(".persona-detalle"), p.email);
       li.classList.toggle("sin-correo", !correo);
       ponerHtml(li.querySelector(".persona-estado"), estadoDeEntrada(p));
       li.lastElementChild.setAttribute("aria-label", "Opciones de la entrada de " + p.name);

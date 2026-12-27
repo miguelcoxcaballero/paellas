@@ -234,4 +234,37 @@ module.exports = prueba => {
     assert.equal(await p.evaluate(() => document.activeElement.id), destino);
     limpio(p);
   });
+
+  prueba("el dominio de una dirección larga se lee entero y se copia sin espacios", async e => {
+    const { p, lista, filas, reflejar } = await preparar(e);
+    const correo = ["equipo.actividades", "estudiantes.example"].join("@");
+    const columna = filas[0].indexOf("Responsable - email UPV");
+    assert.ok(columna > 0);
+    filas[1][columna] = correo;
+    await reflejar();
+    await p.setViewportSize({ width: 320, height: 568 });
+    await p.evaluate(() => document.fonts.ready);
+    const comprobar = async detalle => {
+      const datos = await detalle.evaluate(el => {
+        const rango = document.createRange();
+        rango.selectNodeContents(el);
+        const texto = rango.toString();
+        const final = el.lastChild;
+        rango.setStart(final, final.textContent.indexOf("@"));
+        return { texto, visible: el.innerText, dominio: rango.toString(),
+          lineas: [...rango.getClientRects()].filter(r => r.width > 0).length,
+          cabe: el.scrollWidth <= el.clientWidth + 1 };
+      });
+      assert.deepEqual(datos, { texto: correo, visible: correo, dominio: "@estudiantes.example", lineas: 1, cabe: true });
+    };
+    await comprobar(lista.first().locator(".persona-detalle"));
+    await p.click("#entradasEnviarBtn");
+    await p.waitForSelector("#envioModal.visible");
+    await comprobar(p.locator("#envioLista li .persona-detalle").first());
+    await p.keyboard.press("Escape");
+    filas[1][columna] = "";
+    await reflejar();
+    assert.equal(await lista.first().locator(".persona-detalle").innerText(), "Sin correo");
+    limpio(p);
+  });
 };
