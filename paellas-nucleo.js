@@ -138,6 +138,9 @@
   const CABECERA_REGISTRO = ["Código", "Hora", "Persona", "Validada por", "Qué", "Marca"];
   const ENTRA = "Entra";
   const ANULADA = "Anulada";
+  // Otro acceso con la misma entrada, dado a sabiendas en la puerta. Queda apuntado sin
+  // tocar el primero, que sigue siendo el que cuenta (y el único que leen otras versiones).
+  const OTRA_VEZ = "Entra otra vez";
   const ENVIADA = "Enviada ";
   const ANULA_A = " anula ";
   // Sin añadir columnas: cada marca sigue siendo única. Una anulación hace
@@ -149,8 +152,8 @@
   }
   function leerRegistro(filas, codigo) {
     const buscado = limpiarCodigo(codigo);
-    let vigente = null, enviada = false;
-    if (!buscado) return { vigente, enviada };
+    let vigente = null, enviada = false, otra = "";
+    if (!buscado) return { vigente, enviada, otra };
     (filas || []).forEach(function (fila) {
       if (limpiarCodigo(fila && fila[0]) !== buscado) return;
       const que = texto(fila[4]).trim();
@@ -163,9 +166,11 @@
       } else if (que === ENTRA && !vigente) {
         enviada = marca.startsWith(ENVIADA);
         vigente = { codigo: buscado, hora: texto(fila[1]), persona: texto(fila[2]), por: texto(fila[3]), marca };
-      }
+        otra = "";
+      } else if (que === OTRA_VEZ) otra = texto(fila[1]);
+      if (que === ANULADA) otra = "";
     });
-    return { vigente, enviada };
+    return { vigente, enviada, otra };
   }
   function entradaVigente(filas, codigo) {
     return leerRegistro(filas, codigo).vigente;
@@ -189,6 +194,7 @@
     CABECERA_REGISTRO: CABECERA_REGISTRO,
     ENTRA: ENTRA,
     ANULADA: ANULADA,
+    OTRA_VEZ: OTRA_VEZ,
     esperaTrasFallo: esperaTrasFallo
   };
 });

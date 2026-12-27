@@ -971,7 +971,11 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
 
 /* el resultado ocupa la pantalla: se entiende a un metro */
 .lector-ficha { position: fixed; inset: 0; z-index: 1500; display: grid; outline: none; background: var(--fondo, #FFFBEF); color: var(--letra, var(--m-ink)); transition: background .15s ease; }
-.lector-ficha:is([data-tono="bien"], [data-tono="hecho"]) { --fondo: #1C7A3E; --letra: #fff; }
+/* «Puede entrar» es una pregunta: fondo claro y el verde solo en el icono y en el botón.
+   «Dentro» ya está hecho: la pantalla entera en verde y la marca grande. */
+.lector-ficha[data-tono="bien"] { --fondo: #F3FAEC; }
+.lector-ficha[data-tono="bien"] .lector-ficha-icono { color: #1C7A3E; }
+.lector-ficha[data-tono="hecho"] { --fondo: #1C7A3E; --letra: #fff; }
 .lector-ficha[data-tono="mal"] { --fondo: #B3261E; --letra: #fff; }
 .lector-ficha[data-tono="aviso"] { --fondo: #FFC21F; }
 .lector-ficha-dentro { width: min(460px, 100%); max-height: 100%; margin: auto; overflow-y: auto; box-sizing: border-box; padding: 28px 24px calc(28px + env(safe-area-inset-bottom, 0px)); display: grid; justify-items: center; text-align: center; animation: fichasube .2s cubic-bezier(.2, .8, .2, 1); overflow-wrap: anywhere; }
@@ -979,6 +983,7 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
 .lector-ficha[data-tono="hecho"] .lector-ficha-icono .ic { animation: marca-sale .34s cubic-bezier(.3, 1.6, .5, 1); }
 .lector-ficha[data-tono=""] .lector-ficha-icono .ic { animation: gira 1.2s linear infinite reverse; }
 .lector-ficha h2 { margin: 0; font: 600 34px/1.15 var(--m-head); color: inherit; }
+.lector-ficha[data-tono="hecho"] h2 { font-size: 52px; }
 .lector-ficha p { margin: 8px 0 0; font-size: 17px; line-height: 1.45; }
 .lector-ficha p:empty, .lector-ficha-datos:empty { display: none; }
 .lector-ficha-datos { display: grid; justify-items: center; gap: 8px; margin-top: 26px; font-size: 16.5px; overflow-wrap: anywhere; }
@@ -988,10 +993,15 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
 .lector-ficha-botones { width: 100%; margin-top: 34px; flex-direction: row-reverse; }
 #lectorFicha .btn { border: 1.5px solid currentColor !important; background: transparent !important; color: inherit !important; }
 #lectorFicha .btn.primary { border-color: transparent !important; background: var(--letra, var(--m-ink)) !important; color: var(--fondo, #fff) !important; }
+#lectorFicha[data-tono="bien"] .btn.primary { background: #1C7A3E !important; color: #fff !important; }
 #lectorFicha .btn:disabled { opacity: .55; }
 #lectorFicha .btn:focus-visible, #lectorFicha .enlace:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 #lectorFicha .btn.primary:focus-visible { outline-color: var(--letra, var(--m-ink)); }
-.lector-ficha #lectorAnularBtn { margin-top: 14px; min-height: 44px; color: inherit; }
+/* Entrada ya usada: tres salidas del mismo peso, y cancelar es la que queda bajo el pulgar. */
+.lector-ficha-botones.son-tres { flex-direction: column; }
+.lector-ficha-botones.son-tres .btn { flex: none; width: 100%; gap: 10px; }
+.lector-ficha-botones .btn > .ic { width: 22px; height: 22px; flex: none; }
+#lectorFicha .son-tres #lectorSeguirBtn { border-color: transparent !important; }
 
 /* diseño: lo que escribes a la izquierda, la entrada siempre a la vista */
 .sheet-entries-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, min(45%, 400px)); gap: 40px; margin: 0; align-items: start; }
@@ -1091,10 +1101,9 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
   .sub-volver { display: none; }
   #sheetWrap { margin: 0; }
   #sheetWrap:not(.hidden-panel) { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
-  .lector-ficha-dentro { margin: 0; width: 100%; height: 100%; grid-template-rows: 1fr auto auto auto 1fr auto; align-content: start; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .lector-ficha-dentro { margin: 0; width: 100%; height: 100%; grid-template-rows: 1fr auto auto auto 1fr; align-content: start; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
   .lector-ficha-icono { margin-top: auto; }
   .lector-ficha-botones { grid-row: 5; align-self: end; }
-  .lector-ficha #lectorAnularBtn { grid-row: 6; }
   .anillo { width: 168px; height: 168px; }
   .puerta-centro { gap: 18px; }
   .con-camara > .lector-camara { border-radius: 16px; }
@@ -1181,7 +1190,7 @@ html.keyboard-open #sheetEntriesView { padding-block: 8px 20px; scroll-padding-b
   .puerta-boton { min-height: 48px !important; }
   .puerta:not(.con-camara) .puerta-boton { min-width: min(220px, calc(100% - 96px)); }
   .con-camara > .puerta-centro { padding-inline: 8px; gap: 6px; }
-  .lector-ficha-dentro { padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px)); grid-template-rows: auto; grid-template-areas: "icono" "titulo" "detalle" "datos" "botones" "anular"; align-content: safe center; }
+  .lector-ficha-dentro { padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px)); grid-template-rows: auto; grid-template-areas: "icono" "titulo" "detalle" "datos" "botones"; align-content: safe center; }
   .lector-ficha-icono { grid-area: icono; align-self: end; }
   .lector-ficha-icono .ic { width: 56px; height: 56px; }
   .lector-ficha h2 { grid-area: titulo; font-size: 28px; }
@@ -1189,7 +1198,9 @@ html.keyboard-open #sheetEntriesView { padding-block: 8px 20px; scroll-padding-b
   .lector-ficha-datos { grid-area: datos; align-self: center; gap: 5px; margin-top: 12px; font-size: 16px; }
   .lector-ficha-datos strong { font-size: 22px; }
   .lector-ficha-botones { grid-area: botones; margin-top: 18px; }
-  .lector-ficha #lectorAnularBtn { grid-area: anular; margin-top: 4px; }
+  .lector-ficha[data-tono="hecho"] h2 { font-size: 36px; }
+  .lector-ficha-botones.son-tres { gap: 6px; }
+  .lector-ficha-botones.son-tres .btn { min-height: 46px; }
 }
 /* Al buscar, la cámara y su botón siguen a la vista sin ocupar la primera coincidencia. */
 @media (max-width: 567px) and (max-height: 520px) {
@@ -1245,12 +1256,23 @@ html.keyboard-open #lectorLista .persona-fila { min-height: 50px; padding-block:
   .lector-ficha-dentro:has(.lector-ficha-datos:not(:empty)) {
     width: min(820px, 100%); margin: auto; height: auto; column-gap: 20px;
     grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
-    grid-template-areas: "icono datos" "titulo datos" "detalle datos" "botones botones" "anular anular";
+    grid-template-areas: "icono datos" "titulo datos" "detalle datos" "botones botones";
   }
   .lector-ficha-datos { margin: 0; }
+  .lector-ficha-botones.son-tres { flex-direction: row; }
+  .lector-ficha-botones.son-tres .btn { flex: 1 1 0; width: auto; }
+}
+/* Con tres salidas, en un móvil bajo encogen los espacios y el icono, no los botones. */
+@media (max-width: 459px) and (max-height: 700px) {
+  .lector-ficha-dentro:has(.son-tres) { padding-block: 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .lector-ficha-dentro:has(.son-tres) .lector-ficha-icono .ic { width: 72px; height: 72px; }
+  .lector-ficha-dentro:has(.son-tres) h2 { font-size: 29px; }
+  .lector-ficha-dentro:has(.son-tres) .lector-ficha-datos { margin-top: 14px; gap: 5px; }
+  .lector-ficha-botones.son-tres { gap: 8px; margin-top: 18px; }
+  .lector-ficha-botones.son-tres .btn { min-height: 48px; }
 }
 @media (max-width: 459px) and (max-height: 390px) {
-  .lector-ficha-dentro { padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); grid-template-columns: 36px minmax(0, 1fr); grid-template-areas: "icono titulo" "detalle detalle" "datos datos" "botones botones" "anular anular"; align-items: center; }
+  .lector-ficha-dentro { padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)); grid-template-columns: 36px minmax(0, 1fr); grid-template-areas: "icono titulo" "detalle detalle" "datos datos" "botones botones"; align-items: center; }
   .lector-ficha-icono .ic { width: 32px; height: 32px; margin: 0; }
   .lector-ficha h2 { font-size: 23px; }
   .lector-ficha p { margin-top: 3px; font-size: 15px; }
