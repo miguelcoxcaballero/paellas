@@ -153,4 +153,67 @@ module.exports = prueba => {
       limpio(t.p);
     });
   }
+
+  async function segundoTurno(e, compartido) {
+    const d = crearDelegacion({ latencia: 4 });
+    const p = await e.persona(d.google, "ana", { ancho: 390, alto: 844 });
+    const directorio = (name, padre) => d.google.crearArchivo("ana", {
+      name, parents: [padre.id], mimeType: "application/vnd.google-apps.folder"
+    });
+    const diseno = (padre, eventName) => d.google.crearArchivo("ana", {
+      name: "ticket-design.json", mimeType: "application/json",
+      parents: [directorio("Archivos Entradas", padre).id], contenido: JSON.stringify({ eventName })
+    });
+    const sub = directorio("Segundo turno", d.primavera);
+    const hoja = d.google.crearHoja("ana", "Turno de tarde", sub.id, {
+      [d.PESTANA]: d.google.filas(d.hoja.id, d.PESTANA).map(fila => fila.slice())
+    });
+    const otro = diseno(d.primavera, "Turno de mañana");
+    if (compartido) diseno(sub, "Merienda");
+    await abrirGrupos(p, d);
+    await irA(p, "settings");
+    await p.click("#ajustesFilas button:has-text('Archivos')");
+    await p.click("#archivosLista .fila-abrir:has-text('Segundo turno')");
+    await p.click("#archivosLista .fila-abrir:has-text('Turno de tarde')");
+    await p.waitForFunction(id => state.spreadsheetId === id && state.documentoListo && !state.hojaSuelta, hoja.id);
+    await irA(p, "entries");
+    return { p, d, hoja, sub, otro };
+  }
+
+  for (const compartido of [false, true]) {
+    prueba("la hoja de una subcarpeta usa su propio diseño " + (compartido ? "compartido" : "desde el primer guardado"), async e => {
+      const { p, d, sub, otro } = await segundoTurno(e, compartido);
+      const inicio = d.google.registro.length;
+      await p.click("#entradasDisenoBtn");
+      await p.waitForFunction(() => !document.querySelector("#entriesDesignSaveStatus").textContent.startsWith("Abriendo"));
+      assert.equal(await p.inputValue("#entriesDesignEventName"), compartido ? "Merienda" : "");
+      assert.ok(!d.google.registro.slice(inicio).some(r => r.url.includes("/files/" + otro.id)));
+      await p.fill("#entriesDesignSubtitle", "Por la tarde");
+      await p.waitForFunction(() => !state.ticketDesignSession.guardado);
+      assert.match(await p.textContent("#entriesDesignSaveStatus"), /Guardado en Drive/);
+      const archivos = [...d.google.archivos.values()].filter(f => f.name === otro.name && !f.trashed);
+      assert.equal(archivos.length, 2);
+      const nuevo = archivos.find(f => f.id !== otro.id);
+      assert.deepEqual(d.google.archivos.get(nuevo.parents[0]).parents, [sub.id]);
+      assert.equal(JSON.parse(nuevo.contenido).subtitle, "Por la tarde");
+      assert.equal(otro.version, 1);
+      limpio(p);
+    });
+  }
+
+  prueba("si mueven la hoja de una subcarpeta antes de enviar no se emite en la nueva ubicación", async e => {
+    const { p, d, hoja } = await segundoTurno(e, false);
+    await p.click("#entradasEnviarBtn");
+    await p.click("#envioTodas");
+    await p.locator("#envioLista li input").first().check();
+    hoja.parents = [d.bienvenida.id];
+    d.google.tocar(hoja.id);
+    const inicio = d.google.registro.length;
+    await p.click("#envioConfirmarBtn");
+    await p.waitForFunction(() => envio && !envio.enviando, null, { timeout: 25000 });
+    assert.match(await p.textContent("#envioEstado"), /carpeta/);
+    assert.equal(d.google.avisos.length, 0);
+    assert.equal(d.google.registro.slice(inicio).filter(r => r.metodo !== "GET").length, 0);
+    limpio(p);
+  });
 };

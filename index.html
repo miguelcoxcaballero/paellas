@@ -3739,6 +3739,14 @@
         "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(fileId) + "?alt=media&supportsAllDrives=true"
       ).then(function (res) { return res.text(); });
     }
+    function carpetaEsperadaDeEntradas(hoja) {
+      // La hoja puede estar en la raíz de la paella o en una subcarpeta abierta desde Archivos.
+      if (state.entradasParentFolderId) return state.entradasParentFolderId;
+      if (!enPaella()) return null;
+      if (hojasDeGrupos().some(h => h.id === hoja)) return currentActivePaellaRoot().id;
+      if (state.archivosItems.some(h => h.id === hoja)) return state.archivosDe;
+      return null;
+    }
     /* ─── TICKET DESIGN ────────────────────────────────────────────────────
        Drive has the one that counts ("Archivos Entradas/ticket-design.json"); this
        browser keeps a copy to paint at once. Opening the designer only reads. Saving
@@ -3748,7 +3756,7 @@
     function ticketDesignSession() {
       const hoja = state.spreadsheetId || "";
       if (!state.ticketDesignSession || state.ticketDesignSession.hoja !== hoja) {
-        const padre = enPaella() ? currentActivePaellaRoot().id : state.entradasParentFolderId;
+        const padre = carpetaEsperadaDeEntradas(hoja);
         state.ticketDesignSession = { hoja, padre, cambios: {}, enviando: null, guardado: null, lecturasLogo: [] };
       }
       return state.ticketDesignSession;
@@ -4894,8 +4902,7 @@
       };
       try {
         if (!envioVigente(actual)) throw errorGoogle("Vuelve a abrir la lista de entradas.", {});
-        // Una hoja de grupos también puede estar en una subcarpeta y abrirse desde Archivos.
-        const esperada = enPaella() && hojasDeGrupos().some(h => h.id === actual.hoja) ? currentActivePaellaRoot().id : state.entradasParentFolderId;
+        const esperada = carpetaEsperadaDeEntradas(actual.hoja);
         const padre = (await hojaDeEnvio(actual.hoja, esperada)).parents[0];
         if (actual.parar || !envioVigente(actual)) throw errorGoogle("Envío detenido.");
         state.entradasParentFolderId = padre;
