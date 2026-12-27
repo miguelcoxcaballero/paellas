@@ -269,4 +269,40 @@ module.exports = prueba => {
     assert.deepEqual(archivo(d).logos.slice(1), antes.slice(1));
     limpio(p, q);
   });
+
+  prueba("al salir del diseño se retiran los textos y logos de la paella sin tocar Drive", async e => {
+    const { p, d } = await abrir(e);
+    const titulo = "Comida de la escuela";
+    await p.fill("#entriesDesignEventName", titulo);
+    await p.fill("#entriesDesignSubtitle", "Turno de tarde");
+    await p.fill("#entriesDesignFooterText", "Fila verde");
+    await p.setInputFiles("#entriesLogoInput1", await logo(p, "red"));
+    await hasta(() => archivo(d)?.logos[1], "guardar logo");
+    await p.waitForFunction(() => !hasPendingTicketDesign());
+    const antes = archivo(d);
+    const cargado = () => p.waitForFunction(titulo =>
+      document.querySelector("#entriesDesignEventName").value === titulo &&
+      document.querySelector("#entriesLogoDrop1").style.backgroundImage &&
+      document.querySelector("#entriesDesignPreview svg")?.getAttribute("aria-label")?.includes(titulo), titulo);
+    const retirado = async () => {
+      for (const campo of ["EventName", "Subtitle", "FooterText"]) {
+        assert.doesNotMatch(await p.inputValue("#entriesDesign" + campo), /Comida de la escuela|Turno de tarde|Fila verde/);
+      }
+      assert.equal(await p.locator("#entriesDesignPreview svg, .diseno-logo .con-logo").count(), 0);
+      assert.equal(await p.locator("#entriesLogoDrop1").evaluate(n => n.style.backgroundImage), "");
+      assert.equal(await p.textContent("#entriesDesignSaveStatus"), "");
+      assert.deepEqual(archivo(d), antes);
+    };
+    await cargado();
+    await irA(p, "groups");
+    await p.evaluate(() => returnToDrive());
+    await retirado();
+    await abrirGrupos(p, d);
+    await irA(p, "entries");
+    await p.click("#entradasDisenoBtn");
+    await cargado();
+    await p.evaluate(() => resetSession());
+    await retirado();
+    limpio(p);
+  });
 };

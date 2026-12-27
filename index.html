@@ -4168,8 +4168,7 @@
       });
     }
     let previewFrame, previewId = 0;
-    function updateEntriesDesignPreview() {
-      const d = currentTicketDesign();
+    function pintarLogos(d) {
       [0, 1, 2].forEach(function (i) {
         const hueco = document.getElementById("entriesLogoDrop" + i);
         const url = d.logos && d.logos[i];
@@ -4179,6 +4178,10 @@
         hueco.setAttribute("aria-label", hueco.title);
         document.getElementById("entriesLogoClear" + i).classList.toggle("hidden", !url);
       });
+    }
+    function updateEntriesDesignPreview() {
+      const d = currentTicketDesign();
+      pintarLogos(d);
       const panel = els.entriesDesignPreview;
       if (!panel || state.spreadsheetViewMode !== "design") return;
       const sesion = ticketDesignSession();
@@ -4202,10 +4205,19 @@
         }
       });
     }
-    function fillEntriesDesignInputs() {
-      const d = currentTicketDesign();
+    function retirarDiseno() {
+      cancelAnimationFrame(previewFrame);
+      const panel = els.entriesDesignPreview;
+      panel.replaceChildren();
+      panel.ticketPreviewKey = null;
+      fillEntriesDesignInputs(DEFAULT_TICKET_DESIGN, "");
+      pintarLogos(DEFAULT_TICKET_DESIGN);
+      showEntriesDesignSaveStatus("");
+      quitarAviso("diseno");
+    }
+    function fillEntriesDesignInputs(d = currentTicketDesign(), nombre = effectiveTicketEventName({})) {
       if (els.entriesDesignEventName) {
-        els.entriesDesignEventName.placeholder = effectiveTicketEventName({});
+        els.entriesDesignEventName.placeholder = nombre;
         els.entriesDesignEventName.value = d.eventName || "";
       }
       if (els.entriesDesignSubtitle) els.entriesDesignSubtitle.value = d.subtitle || "";
@@ -4343,6 +4355,7 @@
       let edicion = state.canEdit;
       new MutationObserver(function () {
         if (envio && !isTicketDesignSessionOpen(envio.sesion)) cerrarEnvio();
+        if (!state.ticketDesignSession && els.entriesDesignEventName.placeholder) retirarDiseno();
         if (edicion === state.canEdit) return;
         edicion = state.canEdit;
         if (superficieActual() === "design") {
