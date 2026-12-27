@@ -328,4 +328,107 @@ module.exports = prueba => {
     assert.equal(await p.evaluate(c => buscarEnLector(lector, c).dentro, a.code), false);
     limpio(p);
   });
+
+  for (const caso of ["sin edición", "corte", "se vuelve a cortar", "acceso posterior", "corregida en otra puerta"]) {
+    prueba("si falla la rectificación del acceso se comprueba la marca original: " + caso, async e => {
+      const { p, d, a, fila, cambiar, corte, ficha, pulsar, registro, titulo, peticiones } = await puerta(e, "bea");
+      const permiso = d.primavera.permisosPropios.find(i => i.email === d.google.usuarios.get("bea").emailAddress);
+      const lectorDentro = () => p.evaluate(c => buscarEnLector(lector, c).dentro, a.code);
+      const refrescar = () => p.evaluate(async () => {
+        lector.fichaLeida = 0;
+        lector.leido -= 16000;
+        await refrescarLector();
+        clearTimeout(relojLector);
+      });
+      await ficha();
+      corte({ despues: () => {
+        cambiar("persona");
+        if (caso === "sin edición") permiso.role = "reader";
+        else corte({ veces: caso === "se vuelve a cortar" ? 4 : 2, estado: 503 });
+      } });
+      await pulsar();
+      assert.deepEqual(registro().map(f => f[4]), ["Entra"]);
+      const original = registro()[0][5];
+      const intentos = peticiones().length;
+      if (caso === "sin edición") {
+        assert.equal(await p.evaluate(() => lector.canEdit), false);
+        await refrescar();
+        assert.equal(peticiones().length, intentos);
+        permiso.role = "writer";
+      } else {
+        assert.equal(await titulo(), "Sin confirmar");
+        await pulsar("Seguir");
+      }
+      if (caso === "acceso posterior" || caso === "corregida en otra puerta") {
+        const filas = d.google.filas(d.hoja.id, "Registro de entradas");
+        filas.push([a.clave, "11:00", "", "", "Anulada", "segunda anula " + original]);
+        if (caso === "acceso posterior") filas.push([a.clave, "11:05", "", "", "Entra", "otro ingreso"]);
+        d.google.tocar(d.hoja.id);
+      }
+      if (caso === "se vuelve a cortar") {
+        await refrescar();
+        assert.equal(registro().length, 1);
+      }
+      await refrescar();
+      assert.equal(await p.evaluate(() => lector.canEdit), true);
+      if (caso === "acceso posterior" || caso === "corregida en otra puerta") {
+        assert.equal(peticiones().length, intentos);
+        assert.equal(await lectorDentro(), caso === "acceso posterior");
+      } else {
+        assert.deepEqual(registro().map(f => f[4]), ["Entra", "Anulada"]);
+        assert.ok(registro()[1][5].endsWith(" anula " + original));
+        assert.equal(await lectorDentro(), false);
+      }
+      assert.equal(await p.evaluate(() => lector.porConfirmar.size), 0);
+      assert.notEqual(fila(a)[a.statusCol], "HA ENTRADO");
+      const total = peticiones().length;
+      await refrescar();
+      assert.equal(peticiones().length, total);
+      limpio(p);
+    });
+  }
+
+  for (const acceso of ["consulta", "corte en la corrección", "sin edición al corregir"]) {
+    prueba("la ficha y la lista no anuncian un acceso sin confirmar: " + acceso, async e => {
+      const { p, d, a, cambiar, corte, ficha, pulsar, registro, titulo } = await puerta(e, "bea");
+      const permiso = d.primavera.permisosPropios.find(i => i.email === d.google.usuarios.get("bea").emailAddress);
+      const actualizar = () => p.evaluate(async () => {
+        lector.fichaLeida = 0;
+        lector.leido -= 16000;
+        await refrescarLector();
+        clearTimeout(relojLector);
+      });
+      const cuenta = () => p.locator("#lectorCuenta").textContent();
+      const leidos = await cuenta();
+      await ficha();
+      corte({ despues: () => {
+        cambiar("persona");
+        if (acceso === "consulta") {
+          d.google.fallar({ si: /values:batchGet/, metodo: "GET", veces: 1, cuerpo: { valueRanges: [] } });
+          permiso.role = "reader";
+        } else if (acceso === "sin edición al corregir") permiso.role = "reader";
+        else corte({ veces: 4, estado: 503 });
+      } });
+      await pulsar();
+      if (acceso !== "sin edición al corregir") await pulsar("Seguir");
+      await actualizar();
+      assert.equal(registro().length, 1);
+      const fila = p.locator("#lectorLista .fila-persona").filter({ hasText: "Otra persona" });
+      assert.equal(await fila.locator(".es-hecho").count(), 0);
+      assert.equal(await cuenta(), leidos);
+      assert.match(await fila.locator(".cobro").getAttribute("aria-label"), /Sin confirmar/);
+      if (acceso !== "sin edición al corregir") await fila.locator(".persona-fila").click();
+      assert.equal(await titulo(), "Sin confirmar");
+      assert.ok(!await p.isVisible("#lectorAnularBtn"));
+      assert.ok(!await p.isVisible("#lectorConfirmarBtn"));
+      assert.equal(await p.textContent("#lectorFichaDatos strong"), "Otra persona");
+      permiso.role = "writer";
+      await actualizar();
+      assert.deepEqual(registro().map(f => f[4]), ["Entra", "Anulada"]);
+      assert.equal(await titulo(), "Puede entrar");
+      assert.equal(await p.evaluate(c => buscarEnLector(lector, c).dentro, a.code), false);
+      assert.match(await fila.locator(".cobro").getAttribute("aria-label"), /Dejar entrar/);
+      limpio(p);
+    });
+  }
 };

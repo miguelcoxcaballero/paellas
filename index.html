@@ -5907,7 +5907,7 @@
         // Si falla la escritura, consultar el permiso actual sin repetir la operación.
         if (este === lector && este.leido && este.canEdit && accesoDenegadoEnPuerta(err)) {
           este.pestanas = null;
-          await leerLector(este, { reintentos: 0 });
+          await leerLector(este, { reintentos: 0 }, true);
           if (este === lector && !este.canEdit) {
             pintarLector();
             throw errorGoogle("Ya no puedes cambiar las entradas.", { cambiado: true, sinEdicion: true });
@@ -6013,12 +6013,17 @@
         }
       }
     }
+    function accesoSinConfirmar(este, p) {
+      const pendiente = este.porConfirmar.get(p.clave);
+      return !!pendiente?.entrada && p.marca === pendiente.marca && cambioEnPuerta(pendiente.entrada, p);
+    }
     function pintarLector() {
       if (!lector) return;
       const este = lector;
-      const dentro = este.gente.filter(function (p) { return p.dentro; }).length;
+      const confirmado = p => p.dentro && !accesoSinConfirmar(este, p);
+      const dentro = este.gente.filter(confirmado).length;
       // The people of a group still to be accepted are in the list, but nobody waits for them.
-      const esperados = este.gente.filter(function (p) { return p.dentro || canEmitTicketsForPaymentStatus(p.pago.status); }).length;
+      const esperados = este.gente.filter(function (p) { return confirmado(p) || canEmitTicketsForPaymentStatus(p.pago.status); }).length;
       const cuenta = lec("Cuenta");
       if (!cuenta.firstChild) cuenta.innerHTML = "<svg viewBox='0 0 120 120' aria-hidden='true'><circle cx='60' cy='60' r='54'/><circle class='anillo-hecho' cx='60' cy='60' r='54' pathLength='100'/></svg><p aria-hidden='true'><span></span><span></span></p><span class='sr-only' aria-live='polite'></span>";
       cuenta.style.setProperty("--parte", esperados ? Math.round(dentro / esperados * 1000) / 10 : 0);
@@ -6038,7 +6043,7 @@
         if (ultimo && ultimo.id === p.groupId) ultimo.gente.push(p); else grupos.push({ id: p.groupId, title: p.groupTitle, gente: [p] });
       });
       conciliar(lec("Lista"), grupos, function (g) { return g.id; }, crearGrupoPuerta, function (nodo, g) {
-        const pasados = g.gente.filter(p => p.dentro).length, total = g.gente.length;
+        const pasados = g.gente.filter(confirmado).length, total = g.gente.length;
         const { status, amount } = g.gente[0].pago, antes = nodo.resumenPuerta;
         if (!antes || antes.titulo !== g.title || antes.total !== total || antes.pasados !== pasados || antes.status !== status || antes.amount !== amount) {
           const debe = deudaDe(g.gente[0]);
@@ -6070,26 +6075,27 @@
     }
     function pintarFilaPuerta(este, fila, p, deuda) {
       const ahora = este.marcando.has(p.clave);
-      const dentro = p.dentro && !ahora; // Until our own line is confirmed it is not said.
+      const pendiente = accesoSinConfirmar(este, p);
+      const dentro = p.dentro && !ahora && !pendiente;
       // Al confirmar una entrada no se reescriben los controles de toda la puerta.
       // Los datos de la ficha sí se renuevan aunque su aspecto sea el mismo.
       const antes = fila.vistaPuerta;
       fila.persona = p;
       if (antes && antes.nombre === p.name && antes.dni === p.dni && antes.hora === p.hora &&
           antes.dentro === p.dentro && antes.repetido === p.repetido && antes.deuda === deuda &&
-          antes.ahora === ahora && antes.edita === este.canEdit) return;
-      fila.vistaPuerta = { nombre: p.name, dni: p.dni, hora: p.hora, dentro: p.dentro, repetido: p.repetido, deuda, ahora, edita: este.canEdit };
+          antes.ahora === ahora && antes.pendiente === pendiente && antes.edita === este.canEdit) return;
+      fila.vistaPuerta = { nombre: p.name, dni: p.dni, hora: p.hora, dentro: p.dentro, repetido: p.repetido, deuda, ahora, pendiente, edita: este.canEdit };
       ponerTexto(fila.querySelector(".persona-nombre"), p.name);
       ponerTexto(fila.querySelector(".persona-detalle"), p.dni || "Sin DNI");
       ponerTexto(fila.querySelector(".persona-estado"), dentro ? horaCorta(p.hora) : "");
       const boton = fila.lastElementChild;
-      const dicho = p.repetido ? "Código repetido" : dentro ? "Ha entrado" : (este.canEdit ? "Dejar entrar" : "Sin entrar");
+      const dicho = p.repetido ? "Código repetido" : pendiente ? "Sin confirmar" : dentro ? "Ha entrado" : (este.canEdit ? "Dejar entrar" : "Sin entrar");
       boton.classList.toggle("recien", !!boton.dataset.html && dentro && !boton.classList.contains("es-hecho"));
       boton.classList.toggle("es-hecho", dentro);
       boton.classList.toggle("es-parcial", !p.repetido && !p.dentro && deuda);
-      boton.classList.toggle("es-repetido", p.repetido);
+      boton.classList.toggle("es-repetido", p.repetido || pendiente);
       boton.classList.toggle("en-marcha", ahora);
-      ponerHtml(boton, trazo(p.repetido ? "warning-fill" : ahora ? "sync" : (dentro ? "check_circle-fill" : "check_circle")));
+      ponerHtml(boton, trazo(p.repetido || pendiente ? "warning-fill" : ahora ? "sync" : (dentro ? "check_circle-fill" : "check_circle")));
       // Durante el envío se conserva el foco para seguir recorriendo la lista con Tab.
       boton.disabled = !p.dentro && !este.canEdit;
       if (ahora) boton.setAttribute("aria-disabled", "true");
@@ -6216,6 +6222,10 @@
       este.persona = p;
       este.fichaEditable = este.canEdit;
       este.resuelto = false;
+      if (accesoSinConfirmar(este, p)) {
+        playScanBeep("error");
+        return fichaLector("Sin confirmar", "aviso", "La entrada ha cambiado. Revisa el registro.", p, { no: "Seguir" });
+      }
       if (p.dentro) {
         playScanBeep("error");
         haptic("reject");
@@ -6306,7 +6316,8 @@
     async function descartarAccesoCambiado(este, p, marca) {
       const actual = buscarEnLector(este, p.clave);
       if (actual && !cambioEnPuerta(p, actual)) return false;
-      if (este === lector && !este.canEdit) este.porConfirmar.set(p.clave, { marca, entrada: p });
+      // Conservar la entrada original hasta comprobar que su rectificación llegó.
+      if (este === lector && este.leido) este.porConfirmar.set(p.clave, { marca, entrada: p });
       if (!este.canEdit || este !== lector) throw errorGoogle("La entrada ha cambiado. Revisa el registro.", { cambiado: true });
       await apuntarEnRegistro(este, Object.assign({}, p, { marca }), PaellasNucleo.ANULADA, true);
       return true;
@@ -6317,9 +6328,8 @@
         if (!movimientos.get(clave)?.some(f => f[5] === pendiente.marca)) continue;
         if (avisoActual?.pendiente === pendiente.marca) quitarAviso("puerta");
         // El registro puede llegar en modo lectura. No perder la comprobación pendiente.
-        if (!este.canEdit && !pendiente.correccion) continue;
+        if (!este.canEdit) continue;
         este.porConfirmar.delete(clave);
-        if (pendiente.correccion) continue;
         if (pendiente.entrada) {
           const actual = buscarEnLector(este, clave);
           const vigente = actual || PaellasNucleo.entradaVigente(este.registro, clave);
@@ -6336,8 +6346,8 @@
       const fila = [p.clave, new Date().toLocaleString("es-ES"), p.name, quien, que, marca];
       const esta = function () { return este.registro.some(function (f) { return f[5] === marca && PaellasNucleo.limpiarCodigo(f[0]) === p.clave; }); };
       const sinConfirmar = function (err) {
-        err.pendiente = marca;
-        if (este === lector && este.leido) este.porConfirmar.set(p.clave, { marca, entrada: que === PaellasNucleo.ENTRA ? p : null, correccion });
+        err.pendiente = correccion ? p.marca : marca;
+        if (!correccion && este === lector && este.leido) este.porConfirmar.set(p.clave, { marca, entrada: que === PaellasNucleo.ENTRA ? p : null });
         return err;
       };
       let fallo = null;
@@ -6542,7 +6552,7 @@
         claves.forEach(function (clave) {
           // Un reintento puede ir detrás de otro teléfono. Prima el registro recién leído.
           const p = buscarEnLector(este, clave);
-          if (!p) return;
+          if (!p || accesoSinConfirmar(este, p)) return;
           const estado = p.dentro ? "HA ENTRADO" : p.enviada ? "Enviada" : (p.code ? "Emitida" : "");
           celdas.push({ row: p.sheetRow, col: p.statusCol, value: estado }, { row: p.sheetRow, col: p.scannedAtCol, value: p.dentro ? p.hora : "" });
         });
