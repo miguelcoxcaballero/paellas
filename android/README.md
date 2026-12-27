@@ -75,6 +75,11 @@ mantienen sus sesiones separadas por origen. Consulta
 3. Aquí, ejecuta **Android app** con «publish» y un changelog corto en inglés. Publica la
    release `android-v<versión>` y, tras verificar su descarga pública, la añade al canal A
    (`updates/A.json`). Nunca publica en B sin petición expresa (UPDATER.md).
+4. Canal B, solo si el usuario lo pide expresamente: con la APK ya pública en A, descarga
+   `android-update.json` de su release, comprueba que la huella de la APK coincide y ejecuta
+   `python3 vendor/inhouse-services-updater/catalog.py --root . --manifest android-update.json
+   --changelog "<el mismo de A>" --channel B --user-explicitly-requested-b`. No se compila ni
+   se firma nada: B apunta a la misma APK.
 
 El paquete `com.inhouse.paellas` es permanente. El actualizador compartido
 (`app/src/main/java/com/inhouse/services/updater/`, `app/src/main/assets/updates/`) lo
