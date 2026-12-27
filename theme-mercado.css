@@ -920,6 +920,7 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
 .anillo.completo p { color: var(--m-good); }
 .puerta-boton { min-width: 220px; min-height: 60px !important; gap: 12px; font-size: 18px !important; }
 .puerta-boton .ic { width: 28px; height: 28px; }
+.puerta .barra { flex-wrap: nowrap; }
 .puerta .barra label.icono { cursor: pointer; }
 .puerta .barra label.icono:has(:focus-visible) { outline: 2.5px solid var(--m-ink); }
 .icono.cobro.en-marcha .ic { animation: gira 1s linear infinite reverse; }
@@ -989,7 +990,7 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
 @media (min-width: 1100px) and (max-width: 1850px) {
   body:has(#grupoPanel:not(.hidden)) #sheetGroupsView { margin-right: 440px; padding-right: 24px; }
 }
-@media (min-width: 900px), (min-aspect-ratio: 1) and (max-height: 520px) {
+@media (min-width: 900px), (min-width: 420px) and (max-height: 520px) {
   .con-camara { --alto: min(calc(100vh - 160px), 400px); grid-template-columns: minmax(0, 1fr) minmax(0, 46%); gap: 0 28px; }
   .con-camara > * { grid-column: 1; }
   .con-camara > .lector-camara, .con-camara > .puerta-centro { grid-area: 1 / 2 / span 6; position: sticky; top: 0; align-self: start; }
@@ -1115,7 +1116,13 @@ html.keyboard-open #sheetEntriesView { padding-block: 8px 20px; scroll-padding-b
   #entradasLista > .grupos-seccion:first-child { margin-top: 4px; }
 }
 
-@media (max-height: 520px) and (max-aspect-ratio: 1) { .con-camara { --alto: 112px; } }
+@media (min-height: 521px) and (max-height: 616px) {
+  .puerta:not(.con-camara) .puerta-centro { gap: 12px; padding: 0; }
+  .puerta:not(.con-camara) .anillo { width: 120px; height: 120px; }
+  .puerta:not(.con-camara) .anillo p { font-size: 24px; }
+  #lectorLista > .grupos-seccion:first-child { margin-top: 10px; }
+}
+@media (max-width: 419px) and (max-height: 520px) { .con-camara { --alto: 112px; } }
 @media (max-height: 520px) {
   .topbar { min-height: 48px; padding-block: 2px; }
   .vista { padding-top: 10px; }
@@ -1139,6 +1146,26 @@ html.keyboard-open #sheetEntriesView { padding-block: 8px 20px; scroll-padding-b
   .lector-ficha #lectorAnularBtn { grid-area: anular; margin-top: 4px; }
 }
 /* Al buscar, la cámara y su botón siguen a la vista sin ocupar la primera coincidencia. */
+@media (max-width: 567px) and (max-height: 520px) {
+  #lectorLista .es-grupo > header { min-height: 42px; gap: 8px; }
+  #lectorLista .es-grupo .avatar { width: 26px; height: 26px; font-size: 13px; }
+  #lectorLista .es-grupo .personas { padding-left: 12px; }
+}
+/* En horizontal la lista conserva su sitio al encender o parar la cámara. */
+@media (min-width: 420px) and (max-height: 520px) {
+  html:not(.keyboard-open) .puerta:not(.con-camara) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46%); column-gap: 28px; align-content: start; }
+  .puerta:not(.con-camara) > * { grid-column: 1; }
+  .puerta:not(.con-camara) > .puerta-centro { grid-area: 1 / 2 / span 6; position: sticky; top: 0; align-self: start; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .puerta:not(.con-camara) > .barra { margin-top: 0; }
+  .puerta:not(.con-camara) .anillo { --lado: clamp(80px, calc(100vh - 232px), 144px); width: var(--lado); height: var(--lado); }
+  .puerta:not(.con-camara) .anillo p, .puerta:not(.con-camara) .anillo.cuenta-larga p { font-size: calc(var(--lado) / 5.2); }
+  .puerta:not(.con-camara) .puerta-boton { min-width: min(100%, 220px); min-height: 52px !important; }
+}
+@media (min-width: 420px) and (max-width: 567px) and (max-height: 520px) {
+  html:not(.keyboard-open) #puertaView { grid-template-columns: minmax(0, 1fr) minmax(192px, 46%); column-gap: 12px; }
+  .con-camara > .puerta-centro { padding-inline: 5px; }
+  .con-camara .puerta-boton { gap: 6px; padding-inline: 8px !important; }
+}
 html.keyboard-open #puertaView { padding-block: 8px 20px; scroll-padding-block: 8px; }
 html.keyboard-open .puerta:not(.con-camara) .puerta-centro { display: none; }
 html.keyboard-open #puertaView > .barra { margin-top: 0; }
@@ -1153,9 +1180,13 @@ html.keyboard-open #lectorLista .es-grupo > header { min-height: 36px; gap: 8px;
 html.keyboard-open #lectorLista .es-grupo .avatar { width: 26px; height: 26px; font-size: 13px; }
 html.keyboard-open #lectorLista .personas { padding-left: 34px; }
 html.keyboard-open #lectorLista .persona-fila { min-height: 50px; padding-block: 3px; }
-@media (min-width: 900px), (min-aspect-ratio: 1) and (max-height: 520px) {
+@media (min-width: 900px), (min-width: 420px) and (max-height: 520px) {
   html.keyboard-open .con-camara { --alto: clamp(100px, calc(var(--app-height) - 124px), 360px); gap: 0 16px; }
   html.keyboard-open .con-camara .puerta-centro { padding: 8px; }
+}
+@media (min-width: 420px) and (max-width: 499px) and (max-height: 520px) {
+  html.keyboard-open .con-camara { grid-template-columns: minmax(0, 1fr) 168px; column-gap: 8px; }
+  html.keyboard-open .con-camara .puerta-centro { padding-inline: 5px; }
 }
 @media (min-aspect-ratio: 1) and (max-height: 520px) {
   html.keyboard-open #lectorLista .es-grupo > header { min-height: 30px; }

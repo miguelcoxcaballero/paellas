@@ -153,6 +153,35 @@ module.exports = prueba => {
     });
   }
 
+  prueba("el buscador y la primera fila quedan sobre la navegación al parar la cámara", async e => {
+    const p = await abrir(e);
+    const buscar = p.locator("#lectorBuscar"), iniciar = p.locator("#lectorCamaraBtn");
+    const foto = p.locator(".puerta .barra label"), persona = p.locator("#lectorLista .persona-fila").first();
+    for (const [w, h] of [[320,568], [390,396], [420,320], [500,320], [568,320], [640,360], [761,400], [844,390]]) {
+      await tamano(p, w, h);
+      const antes = await buscar.boundingBox();
+      for (const encendida of [true, false]) {
+        const zona = await p.locator("#puertaView").boundingBox();
+        const menu = await p.locator(".barra-abajo").boundingBox();
+        const limite = Math.min(zona.y + zona.height, menu?.y ?? h);
+        const sitio = await buscar.boundingBox();
+        assert.ok(Math.abs((await foto.boundingBox()).y - sitio.y) < 2, "Foto ocupa una fila en " + w);
+        if (w >= 420) assert.deepEqual(sitio, antes, "Buscar se desplaza al parar en " + w);
+        for (const control of [buscar, foto, iniciar, persona, p.locator("#lectorLista .cobro").first()]) {
+          const r = await control.boundingBox();
+          assert.ok(r.y >= zona.y - 1 && r.y + r.height <= limite + 1 && r.height >= 44,
+            control + " tapado en " + w + "×" + h + " con cámara " + encendida);
+        }
+        await iniciar.tap();
+        await p.waitForSelector("#lectorCamara.encendida", { state: encendida ? "hidden" : "visible" });
+      }
+    }
+    await persona.tap();
+    await p.waitForSelector("#lectorFicha");
+    assert.ok((await p.textContent("#lectorFichaDatos")).includes(await persona.locator(".persona-nombre").innerText()));
+    limpio(p);
+  });
+
   prueba("apagar la cámara deja sitio para la lista y encenderla recupera la vista", async e => {
     const p = await abrir(e);
     await p.tap("#lectorCamaraBtn");
