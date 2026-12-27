@@ -101,6 +101,62 @@ module.exports = prueba => {
       });
     }
   }
+
+  for (const enviar of [false, true]) {
+    for (const caso of ["sin acceso", "otra revisión", "permiso retirado", "archivo movido", "copia vigente"]) {
+      prueba((enviar ? "enviar" : "imprimir") + " tras ver el diseño en esta pestaña con un fallo de lectura y " + caso, async e => {
+        const { p, d, carpeta, archivo, abrir, descargados } = await preparar(e);
+        await abrir();
+        assert.equal(await p.inputValue("#entriesDesignEventName"), "Turno de tarde");
+        await irA(p, "groups");
+        await irA(p, "entries");
+        if (enviar) {
+          await p.click("#entradasEnviarBtn");
+          await p.click("#envioTodas");
+          await p.locator("#envioLista li input").first().check();
+        }
+        let consultas = 0, cortes = 0;
+        const recuperar = d.google.fallar({ si: /q=.*ticket-design\.json/, despues: (_, respuesta) => {
+          consultas++;
+          if (respuesta.files[0]) respuesta.files[0].capabilities = { canDownload: caso !== "permiso retirado" || consultas === 1 };
+        } });
+        if (caso === "otra revisión") {
+          archivo.contenido = JSON.stringify({ eventName: "Turno nuevo" });
+          d.google.tocar(archivo.id);
+        }
+        const restaurar = d.google.fallar({ si: /alt=media/, estado: caso === "sin acceso" ? 403 : 503, antes: () => {
+          if (++cortes === 1 && caso === "archivo movido") archivo.parents = [d.bienvenida.id];
+        } });
+        const inicio = d.google.registro.length;
+        const intentar = async () => {
+          await p.click(enviar ? "#envioConfirmarBtn" : "#entradasPdfBtn");
+          await p.waitForFunction(env => env ? envio && !envio.enviando :
+            !document.querySelector("#entradasPdfBtn").classList.contains("esperando"), enviar, { timeout: 24000 });
+        };
+        if (caso === "copia vigente") {
+          if (enviar) await intentar();
+          else await Promise.all([p.waitForEvent("download"), intentar()]);
+          assert.ok(consultas >= 2, "verificar el diseño después del corte");
+        } else {
+          await intentar();
+          assert.deepEqual(await p.evaluate(() => titulos), []);
+          assert.equal(descargados.length + d.google.avisos.length, 0);
+          assert.ok(!d.google.registro.slice(inicio).some(r => r.metodo !== "GET"));
+          assert.match(await p.innerText(enviar ? "#envioEstado" : "#avisos"), /diseño/i);
+          restaurar();
+          archivo.parents = [carpeta.id];
+          recuperar();
+          if (enviar) await intentar();
+          else await Promise.all([p.waitForEvent("download"), intentar()]);
+        }
+        assert.ok(cortes > 0);
+        assert.equal(d.google.avisos.length, enviar ? 1 : 0);
+        assert.deepEqual(await p.evaluate(() => titulos), [caso === "otra revisión" ? "Turno nuevo" : "Turno de tarde"]);
+        limpio(p);
+      });
+    }
+  }
+
   prueba("Parar durante la lectura del diseño no genera códigos ni marca las entradas como emitidas", async e => {
     const { p, d } = await preparar(e);
     await p.click("#entradasEnviarBtn");

@@ -3825,7 +3825,7 @@
     }
     // La carpeta y el JSON pueden cambiar de sitio mientras sigue abierto el editor.
     // Cada lectura conserva su propio destino, incluso si hay dos lecturas pendientes.
-    async function readTicketDesignFromDrive(sesion, sustituir) {
+    async function readTicketDesignFromDrive(sesion, { sustituir, paraLote } = {}) {
       if (!sesion.hoja) return {};
       if (!sesion.padre) {
         const meta = await consultarDestinoEntrada(sesion.hoja, "id,parents,trashed");
@@ -3842,6 +3842,8 @@
       catch (err) {
         if (isTicketDesignSessionOpen(sesion) && (err.status >= 500 || err.status === 429 || (!err.status && esFalloDeRed(err)))) {
           err.copia = copiaDeDiseno(archivo);
+          // La copia corresponde a esta cuenta y revisión. Para emitir aún falta confirmar el destino.
+          if (paraLote && err.copia) return { carpeta, archivo, design: err.copia, copia: true };
         }
         throw err;
       }
@@ -4032,7 +4034,7 @@
       fillEntriesDesignInputs();
       updateEntriesDesignPreview();
     }
-    async function confirmarOrigenDelLote(sesion, carpeta, archivo) {
+    async function confirmarOrigenDelLote(sesion, carpeta, archivo, copia) {
       // La descarga del diseño puede tardar. Confirmar su ubicación y versión antes de emitir,
       // una vez por lote y sin volver a bajar las imágenes.
       const [destino, actual, hoja] = await Promise.all([
@@ -4044,7 +4046,8 @@
         throw cambioDeCarpetaEntrada();
       }
       if (!archivo && !actual) return;
-      if (!archivo || !actual || actual.capabilities?.canDownload === false || revisionDiseno(actual) !== revisionDiseno(archivo)) {
+      const permiso = actual?.capabilities?.canDownload;
+      if (!archivo || !actual || permiso === false || (copia && !permiso) || revisionDiseno(actual) !== revisionDiseno(archivo)) {
         throw errorGoogle("El diseño ha cambiado. Vuelve a intentarlo.");
       }
     }
@@ -4053,10 +4056,10 @@
       const turno = Symbol();
       sesion.lectura = turno;
       try {
-        const { design = null, archivo, carpeta } = await readTicketDesignFromDrive(sesion);
+        const { design = null, archivo, carpeta, copia } = await readTicketDesignFromDrive(sesion, { paraLote });
         if (paraLote && carpeta) {
           if (sesion.lectura !== turno || !isTicketDesignSessionOpen(sesion)) return;
-          try { await confirmarOrigenDelLote(sesion, carpeta, archivo); }
+          try { await confirmarOrigenDelLote(sesion, carpeta, archivo, copia); }
           catch (err) {
             // Si el destino es incierto, el último diseño visto no permite confirmarlo.
             err.conflictoDiseno = true;
@@ -4105,7 +4108,7 @@
         while (Object.keys(sesion.cambios).length) {
           sesion.enviando = sesion.cambios;
           sesion.cambios = {};
-          let lectura = await readTicketDesignFromDrive(sesion, sustituir), design;
+          let lectura = await readTicketDesignFromDrive(sesion, { sustituir }), design;
           for (;;) {
             comprobarEdicion(sesion, lectura, respuesta);
             design = normalizeTicketDesignFromObj(mergeTicketDesign(lectura.design || sesion.local, sesion.enviando));
@@ -4755,12 +4758,9 @@
       let lectura;
       try { lectura = await sesion.impresion; } catch (err) {
         if (err.conflictoDiseno || err.danado || err.cambioCarpeta) throw err;
-        if (!sesion.compartido || sesion.compartido === DEFAULT_TICKET_DESIGN) {
-          throw errorGoogle("No se ha podido leer el diseño de Drive. Vuelve a intentarlo.");
-        }
-        console.warn("No se ha podido leer el diseño:", err);
-        avisar("No se ha podido leer el diseño de Drive. Se usará el último que viste.", { tono: "error" });
-        return { design: sesion.compartido };
+        if (err.sesion || err.otraHoja) throw err;
+        // Lo último visto puede ser de otra versión o haber dejado de estar disponible.
+        throw errorGoogle("No se ha podido leer el diseño de Drive. Vuelve a intentarlo.");
       }
       if (!lectura) throw errorGoogle("El diseño ha cambiado. Vuelve a intentarlo.");
       return lectura;

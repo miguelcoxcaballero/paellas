@@ -77,11 +77,16 @@ module.exports = prueba => {
       limpio(a, b);
     });
   }
-  prueba("una lectura fallida conserva el diseño visto y permite recuperarse en la siguiente descarga", async e => {
+  prueba("un permiso denegado después de otra edición no imprime el diseño anterior y permite reintentar", async e => {
     const { a, b, d, descargar } = await preparar(e, "Primavera");
     await disenar(b, "Fin de curso");
     d.google.fallar({ si: /alt=media/, estado: 403, veces: 1 });
-    assert.equal((await descargar()).titulo, "Primavera");
+    const inicio = d.google.registro.length;
+    await a.click("#entradasPdfBtn");
+    await a.waitForFunction(() => !document.querySelector("#entradasPdfBtn").classList.contains("esperando"));
+    assert.deepEqual(await a.evaluate(() => window.impresiones), []);
+    assert.ok(!d.google.registro.slice(inicio).some(r => r.metodo !== "GET"));
+    assert.match(await a.innerText("#avisos"), /diseño/i);
     assert.equal((await descargar()).titulo, "Fin de curso");
     limpio(a, b);
   });
