@@ -39,7 +39,8 @@ async function foto(p, i) {
 }
 async function resolver(p, i, texto) {
   await p.evaluate(([n, valor]) => fotos[n].datos.resolve(valor ? [{ rawValue: valor }] : []), [i, texto]);
-  await p.evaluate(() => new Promise(ok => requestAnimationFrame(() => ok(true))));
+  // El contraste con el lector local puede necesitar más de un fotograma al cargar la librería.
+  await p.waitForFunction(n => fotos[n].cerrada, i);
 }
 const recursosLibres = async p => assert.ok(await p.evaluate(() => fotos.every(f => f.cerrada)), "Queda una foto en memoria");
 
