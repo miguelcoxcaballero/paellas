@@ -97,9 +97,13 @@ module.exports = prueba => {
     await hasta(() => esperando, "guardado en curso");
     await irA(a, "groups");
     await irA(a, "entries");
+    const inicio = d.google.registro.length;
     const pdf = descargar();
     try {
-      await hasta(() => d.google.registro.some(r => r.usuario === "ana" && r.metodo === "POST" && r.url.includes("batchUpdate")), "emisión");
+      // La emisión espera a saber si el guardado requiere elegir una versión.
+      await a.waitForSelector("#entradasPdfBtn.esperando");
+      assert.equal(await a.evaluate(() => window.impresiones.length), 0);
+      assert.ok(!d.google.registro.slice(inicio).some(r => r.metodo === "POST" && r.url.includes("batchUpdate")));
     } finally { soltar(); }
     assert.deepEqual(await pdf, { titulo: "Fin de curso", pie: "Trae tu vaso", cantidad: 23 });
     limpio(a, b);
