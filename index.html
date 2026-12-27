@@ -6498,7 +6498,12 @@
         });
         if (este !== lector) return;
         if (!linea) return void mostrarFichaActual(este, p); // Alguien lo acaba de anular.
-        mostrarDentro(este, p, "Nuevo acceso apuntado.");
+        // El recibo confirma la anotación, pero la otra puerta puede haber anulado ya el acceso.
+        const actual = revisarAcceso(este, p);
+        if (actual === codigoRepetido || actual === codigoRetirado) mostrarCodigoInvalido(este, actual);
+        else if (!actual.ya || actual.ya.marca !== p.marca || cambioEnPuerta(p, actual.ya)) {
+          mostrarCodigoInvalido(este, { titulo: "El acceso ha cambiado", detalle: "Vuelve a leer la entrada." });
+        } else mostrarDentro(este, actual.ya, "Nuevo acceso apuntado.");
         pintarLector();
       } catch (err) {
         console.warn("No se ha podido apuntar el nuevo acceso:", err);

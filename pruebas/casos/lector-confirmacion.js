@@ -431,4 +431,30 @@ module.exports = prueba => {
       limpio(p);
     });
   }
+
+  for (const caso of ["anulación", "persona", "retirado", "repetido", "pago", "orden"]) {
+    prueba("el nuevo acceso comprueba el recibo de la puerta tras cambiar la hoja: " + caso, async e => {
+      const t = await puerta(e);
+      await t.ficha();
+      await t.pulsar();
+      await t.pulsar("Seguir");
+      await t.ficha();
+      assert.equal(await t.titulo(), "Ya ha entrado");
+      const primero = t.registro()[0].slice();
+      t.corte({ despues: () => {
+        if (caso === "anulación") {
+          t.d.google.filas(t.d.hoja.id, "Registro de entradas").push(
+            [primero[0], primero[1], primero[2], "Otra puerta", "Anulada", "segunda anula " + primero[5]]);
+          t.d.google.tocar(t.d.hoja.id);
+        } else t.cambiar(caso);
+      } });
+      await t.pulsar("OtraVez");
+      assert.deepEqual(t.registro()[0], primero);
+      assert.equal(t.registro().filter(f => f[4] === "Entra otra vez").length, 1);
+      assert.equal(t.peticiones().length, 2);
+      assert.equal(await t.titulo() === "Dentro", caso === "orden");
+      assert.equal(await t.p.getAttribute("#lectorFicha", "data-tono") === "hecho", caso === "orden");
+      limpio(t.p);
+    });
+  }
 };
