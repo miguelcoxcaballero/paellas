@@ -887,7 +887,7 @@
             <button id="entradasEnviarBtn" class="btn primary principal edit-only" type="button"><span data-ic="send"></span>Enviar todas</button>
           </div>
           <div id="entradasBarra" class="barra">
-            <input id="entradasBuscar" class="search barra-buscar" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar" aria-label="Buscar a una persona por nombre, grupo o correo">
+            <input id="entradasBuscar" class="search barra-buscar" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar" aria-label="Buscar por nombre, grupo, DNI, NIE o correo">
             <button id="entradasFiltroFalta" class="icono conmutador" type="button" aria-pressed="false" aria-label="Solo las que faltan por enviar" title="Solo las que faltan por enviar"><span class="sin-poner" data-ic="mail"></span><span class="puesto" data-ic="mail-fill"></span></button>
             <button id="entradasFiltroCorreo" class="icono conmutador hidden" type="button" aria-pressed="false" aria-label="Solo quien no tiene correo" title="Solo quien no tiene correo"><span class="sin-poner" data-ic="unsubscribe"></span><span class="puesto" data-ic="unsubscribe-fill"></span></button>
             <button id="entradasPdfBtn" class="icono" type="button" aria-label="Descargar todas en PDF" title="Descargar todas en PDF"><span data-ic="download"></span></button>
@@ -907,7 +907,7 @@
             <p id="lectorCamaraTexto" aria-live="polite"></p>
           </div>
           <div class="barra">
-            <input id="lectorBuscar" class="search barra-buscar" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar" aria-label="Buscar a una persona por nombre, DNI o código">
+            <input id="lectorBuscar" class="search barra-buscar" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar" aria-label="Buscar por nombre, DNI, NIE o código">
             <label class="icono" title="Leer el código de una foto"><span data-ic="image"></span><span class="sr-only">Leer el código de una foto</span><input id="lectorFoto" class="sr-only" type="file" accept="image/*"></label>
           </div>
           <div id="lectorEstado" class="status" aria-live="polite"></div>
@@ -5528,6 +5528,18 @@
       ponerTexto(nodo.querySelector("h2"), titulo);
       ponerHtml(nodo.querySelector(".datos"), datos);
     }
+    function buscarInscripcion(consulta, puerta) {
+      // Un documento completo se compara como tal, sin mezclar cifras de otras columnas.
+      const limpio = valor => valor.toLowerCase().replace(/[\s.-]/g, "");
+      const documento = limpio(consulta);
+      if (/^(?:\d{8}|[xyz]\d{7})[a-z]$/.test(documento)) return p => limpio(p.dni || "") === documento;
+      const palabras = consulta.split(/\s+/);
+      return p => {
+        const texto = normalizeCompareText([p.name, p.dni, p.email, puerta ? p.phone : "",
+          puerta || p.guardado ? p.code : "", p.groupTitle].join(" "));
+        return palabras.every(t => texto.includes(t));
+      };
+    }
     function pintarEntradas() {
       if (superficieActual() !== "entries") return;
       const todos = (currentSheetGroupsModel() || {}).groups || [];
@@ -5560,14 +5572,10 @@
       document.getElementById("entradasBarra").classList.toggle("sin-gente", !total);
       Object.keys(FILTROS_ENTRADAS).forEach(function (id) { document.getElementById(id).setAttribute("aria-pressed", filtroEntradas === id ? "true" : "false"); });
       document.getElementById("entradasFiltroCorreo").classList.toggle("hidden", !sinCorreo);
-      const palabras = normalizeCompareText(document.getElementById("entradasBuscar").value).split(/\s+/).filter(Boolean);
-      const coincide = p => {
-        if (filtroEntradas && !FILTROS_ENTRADAS[filtroEntradas](p)) return false;
-        if (!palabras.length) return true;
-        const texto = normalizeCompareText([p.name, p.email, p.dni, p.groupTitle, p.guardado ? p.code : ""].join(" "));
-        return palabras.every(t => texto.includes(t));
-      };
-      const secciones = palabras.length || filtroEntradas
+      const consulta = normalizeCompareText(document.getElementById("entradasBuscar").value);
+      const buscar = consulta && buscarInscripcion(consulta, false);
+      const coincide = p => (!filtroEntradas || FILTROS_ENTRADAS[filtroEntradas](p)) && (!buscar || buscar(p));
+      const secciones = consulta || filtroEntradas
         ? grupos.map(s => ({ ...s, gente: s.gente.filter(coincide) })).filter(s => s.gente.length)
         : grupos;
       const lista = document.getElementById("entradasLista");
@@ -5590,7 +5598,7 @@
       const vacia = document.getElementById("entradasVacia");
       vacia.classList.toggle("hidden", !!secciones.length);
       if (!secciones.length) {
-        const busca = palabras.length || filtroEntradas;
+        const busca = consulta || filtroEntradas;
         vacia.innerHTML = (busca ? "" : "<img class='vacio-dibujo' src='paella.svg' alt=''>") + "<p class='vacio-texto'></p><p></p>";
         vacia.querySelector(".vacio-texto").textContent = busca ? "Nadie coincide" : "Todavía no hay entradas";
         vacia.lastElementChild.textContent = busca || !todos.length ? "" : "Acepta algún grupo en Grupos.";
@@ -5970,11 +5978,7 @@
       ponerTexto(marcas[1], este.leido ? (esperados >= 100 ? " de " : "/") + esperados : "");
       ponerTexto(cuenta.lastElementChild, este.leido ? "Han entrado " + dentro + " de " + esperados : "Cargando la lista");
       const consulta = normalizeCompareText(lec("Buscar").value.trim());
-      const palabras = consulta.split(/\s+/).filter(Boolean);
-      const lista = !este.leido ? [] : !palabras.length ? este.gente : este.gente.filter(function (p) {
-        const texto = normalizeCompareText([p.name, p.dni, p.email, p.phone, p.code, p.groupTitle].join(" "));
-        return palabras.every(function (t) { return texto.indexOf(t) !== -1; });
-      });
+      const lista = !este.leido ? [] : !consulta ? este.gente : este.gente.filter(buscarInscripcion(consulta, true));
       const grupos = [];
       lista.forEach(function (p) {
         const ultimo = grupos[grupos.length - 1];
