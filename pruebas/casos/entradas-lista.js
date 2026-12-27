@@ -146,4 +146,62 @@ module.exports = prueba => {
     assert.notEqual(revisada.sheetRow, quien.sheetRow);
     limpio(p);
   });
+
+  prueba("el menú solo se cierra si se corrige la entrada que estaba abierta", async e => {
+    const { p, lista, filas } = await preparar(e);
+    const fila = lista.nth(1), opciones = fila.locator(".fila-mas");
+    const quien = await fila.evaluate(li => li.persona);
+    const otra = await lista.nth(2).evaluate(li => li.persona);
+    const columna = persona => filas[0].indexOf("Asistente " + persona.number + " - email UPV");
+    assert.ok(columna(quien) > 0 && columna(otra) > 0);
+    const menu = p.locator('[role="menu"]:visible');
+    await opciones.click();
+    assert.equal(await menu.getByText(/Enviar/i).count(), 1);
+    filas[otra.sheetRow][columna(otra)] = "otra@example.com";
+    await p.evaluate(() => sincronizarHoja());
+    assert.equal(await lista.nth(2).locator(".persona-detalle").textContent(), "otra@example.com");
+    assert.equal(await menu.count(), 1);
+    filas[quien.sheetRow][columna(quien)] = "corregido@example.com";
+    await p.evaluate(() => sincronizarHoja());
+    assert.equal(await fila.locator(".persona-detalle").textContent(), "corregido@example.com");
+    assert.equal(await menu.count(), 0);
+    assert.equal(await opciones.getAttribute("aria-expanded"), "false");
+    assert.ok(await opciones.evaluate(b => b === document.activeElement));
+    await opciones.click();
+    await menu.getByText(/Enviar/i).click();
+    await p.waitForSelector("#envioModal.visible");
+    assert.equal(await p.locator("#envioLista li .persona-detalle").innerText(), "corregido@example.com");
+    await p.keyboard.press("Escape");
+    limpio(p);
+  });
+
+  prueba("al dejar de coincidir la fila no queda un menú de la persona anterior", async e => {
+    const { p, lista, filas } = await preparar(e);
+    const quien = await lista.nth(1).evaluate(li => li.persona);
+    await p.fill("#entradasBuscar", quien.dni);
+    assert.equal(await lista.count(), 1);
+    await lista.first().locator(".fila-mas").click();
+    const menu = p.locator('[role="menu"]:visible');
+    assert.equal(await menu.count(), 1);
+    filas.splice(quien.sheetRow, 1);
+    await p.evaluate(() => sincronizarHoja());
+    assert.equal(await lista.count(), 0);
+    assert.equal(await menu.count(), 0);
+    assert.equal(await p.inputValue("#entradasBuscar"), quien.dni);
+    assert.ok(await p.evaluate(() => document.getElementById("sheetEntriesView").contains(document.activeElement)));
+    limpio(p);
+  });
+
+  prueba("si se retira el último grupo, se cierran sus opciones y el foco sigue en Entradas", async e => {
+    const { p, lista, filas } = await preparar(e);
+    await lista.nth(1).locator(".fila-mas").click();
+    const menu = p.locator('[role="menu"]:visible');
+    assert.equal(await menu.count(), 1);
+    filas.splice(1);
+    await p.evaluate(() => sincronizarHoja());
+    assert.equal(await lista.count(), 0);
+    assert.equal(await menu.count(), 0);
+    assert.ok(await p.evaluate(() => document.getElementById("sheetEntriesView").contains(document.activeElement)));
+    limpio(p);
+  });
 };

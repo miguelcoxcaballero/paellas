@@ -895,7 +895,7 @@
           </div>
           <p id="entradasNota" class="panel-nota"></p>
           <div id="entradasLista"></div>
-          <div id="entradasVacia" class="vacio hidden"></div>
+          <div id="entradasVacia" class="vacio hidden" tabindex="-1"></div>
         </div>
         <div id="puertaView" class="vista puerta hidden-panel">
           <div class="puerta-centro">
@@ -5570,7 +5570,11 @@
       const secciones = palabras.length || filtroEntradas
         ? grupos.map(s => ({ ...s, gente: s.gente.filter(coincide) })).filter(s => s.gente.length)
         : grupos;
-      conciliar(document.getElementById("entradasLista"), secciones, s => s.group.id, crearGrupoEntrada, function (nodo, s) {
+      const lista = document.getElementById("entradasLista");
+      const menu = state.activeItemMenu;
+      const abierta = menu && lista.contains(menu.anchor) && menu.anchor.closest(".fila-persona");
+      const antes = abierta && abierta.persona;
+      conciliar(lista, secciones, s => s.group.id, crearGrupoEntrada, function (nodo, s) {
         const { title, attendeeCount } = s.group;
         nodo.querySelector("header button").toggleAttribute("disabled", !s.conCorreo);
         if (nodo.tituloGrupo !== title || nodo.totalGrupo !== attendeeCount) {
@@ -5590,6 +5594,15 @@
         vacia.innerHTML = (busca ? "" : "<img class='vacio-dibujo' src='paella.svg' alt=''>") + "<p class='vacio-texto'></p><p></p>";
         vacia.querySelector(".vacio-texto").textContent = busca ? "Nadie coincide" : "Todavía no hay entradas";
         vacia.lastElementChild.textContent = busca || !todos.length ? "" : "Acepta algún grupo en Grupos.";
+      }
+      // El menú vive fuera de la lista y sus acciones se prepararon con la lectura anterior.
+      if (abierta) {
+        const ahora = abierta.persona;
+        if (!abierta.isConnected || !mismoDestinatario(antes, ahora) || antes.status !== ahora.status ||
+            antes.code !== ahora.code || antes.groupTitle !== ahora.groupTitle || antes.sheetRow !== ahora.sheetRow) {
+          closeItemActionMenu(abierta.isConnected);
+          if (!abierta.isConnected) (total ? document.getElementById("entradasFiltroFalta") : vacia).focus();
+        } else positionItemActionMenu(menu.anchor, menu.el);
       }
     }
     function estadoDeEntrada(p) {
