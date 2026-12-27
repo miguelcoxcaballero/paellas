@@ -5864,26 +5864,74 @@
         return loadLocalLibrary("jsQR.js", "jsQR").then(function () {
           const lienzo = document.createElement("canvas");
           const pincel = lienzo.getContext("2d", { willReadFrequently: true });
+          const recorte = document.createElement("canvas");
+          const detalle = recorte.getContext("2d", { willReadFrequently: true });
           return function (fuente, ancho, alto) {
-            const escala = Math.min(1, 900 / Math.max(ancho, alto));
+            const escala = Math.min(1, (fuente instanceof HTMLVideoElement ? 900 : 1080) / Math.max(ancho, alto));
             lienzo.width = Math.round(ancho * escala);
             lienzo.height = Math.round(alto * escala);
             pincel.drawImage(fuente, 0, 0, lienzo.width, lienzo.height);
-            const datos = pincel.getImageData(0, 0, lienzo.width, lienzo.height);
-            const qr = window.jsQR(datos.data, datos.width, datos.height);
-            if (!qr?.location) return qr?.data || "";
-            // jsQR entrega solo el primer código. Taparlo en el lienzo permite detectar otro al lado.
-            const { topLeftCorner, topRightCorner, bottomRightCorner, bottomLeftCorner } = qr.location;
-            pincel.beginPath();
-            for (const punto of [topLeftCorner, topRightCorner, bottomRightCorner, bottomLeftCorner]) pincel.lineTo(punto.x, punto.y);
-            pincel.fillStyle = "white";
-            pincel.fill();
-            const escalaResto = Math.min(1, 540 / Math.max(datos.width, datos.height));
-            const w = Math.round(datos.width * escalaResto), h = Math.round(datos.height * escalaResto);
-            if (escalaResto < 1) pincel.drawImage(lienzo, 0, 0, w, h);
-            const resto = pincel.getImageData(0, 0, w, h);
-            const otro = window.jsQR(resto.data, resto.width, resto.height);
-            return otro ? lecturaUnica([qr.data, otro.data]) : qr.data;
+            const w = lienzo.width, h = lienzo.height, textos = [];
+            // Una franja sin bordes separa fotos y carteles. Dejar un margen blanco al recortar.
+            function tramos(perfil) {
+              const lista = [], margen = 12;
+              for (let i = 0; i < perfil.length; i++) {
+                if (perfil[i] < 3) continue;
+                const actual = lista.at(-1);
+                if (!actual || i - actual[1] >= 20) lista.push([i, i]);
+                else actual[1] = i;
+              }
+              return lista.filter(([a, b]) => b - a >= 21).map(([a, b]) => [Math.max(0, a - margen), Math.min(perfil.length, b + margen + 3)]);
+            }
+            function regiones() {
+              // Los saltos de intensidad en dos píxeles identifican líneas de los módulos del QR.
+              const pixeles = pincel.getImageData(0, 0, w, h).data;
+              const filas = new Uint16Array(h), columnas = new Uint16Array(w);
+              for (let y = 0; y < h - 2; y++) for (let x = 0; x < w - 2; x++) {
+                const k = 4 * (y * w + x) + 1;
+                if (Math.abs(pixeles[k] - pixeles[k + 8]) > 75 || Math.abs(pixeles[k] - pixeles[k + 8 * w]) > 75) {
+                  filas[y]++;
+                  columnas[x]++;
+                }
+              }
+              const cajas = [], vertical = tramos(filas);
+              for (const [x, fin] of tramos(columnas)) {
+                for (const [y, fondo] of vertical) cajas.push({ x, y, ancho: fin - x, alto: fondo - y });
+              }
+              return cajas.sort((a, b) => b.ancho * b.alto - a.ancho * a.alto).slice(0, 6);
+            }
+            function mirar({ x, y, ancho, alto }) {
+              // Evitar que un código pequeño desaparezca junto a una entrada más grande.
+              const zoom = Math.max(ancho, alto) < 200 ? 3 : 1;
+              if (zoom > 1) {
+                recorte.width = ancho * zoom;
+                recorte.height = alto * zoom;
+                detalle.drawImage(lienzo, x, y, ancho, alto, 0, 0, recorte.width, recorte.height);
+              }
+              const datos = zoom === 1 ? pincel.getImageData(x, y, ancho, alto)
+                : detalle.getImageData(0, 0, recorte.width, recorte.height);
+              const qr = window.jsQR(datos.data, datos.width, datos.height);
+              if (!qr) return false;
+              textos.push(qr.data);
+              if (!qr.location) return false;
+              // jsQR solo devuelve uno. Tapar también sus bordes antes de buscar el siguiente.
+              const { topLeftCorner, topRightCorner, bottomRightCorner, bottomLeftCorner } = qr.location;
+              pincel.beginPath();
+              for (const p of [topLeftCorner, topRightCorner, bottomRightCorner, bottomLeftCorner]) pincel.lineTo(x + p.x / zoom, y + p.y / zoom);
+              pincel.closePath();
+              pincel.fillStyle = pincel.strokeStyle = "white";
+              pincel.lineWidth = 4;
+              pincel.fill();
+              pincel.stroke();
+              return true;
+            }
+            const visto = mirar({ x: 0, y: 0, ancho: w, alto: h });
+            // Una cámara sin códigos no vuelve a procesar el mismo fotograma.
+            if (!visto && (textos.length || fuente instanceof HTMLVideoElement)) return textos[0] || "";
+            for (let i = 0; i < 3 && lecturaUnica(textos) !== variosQr; i++) {
+              if (!regiones().some(mirar)) break;
+            }
+            return lecturaUnica(textos);
           };
         });
       };
