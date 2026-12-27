@@ -6214,9 +6214,35 @@
       clearTimeout(relojEscaner);
       const mia = camara;
       camara = null;
+      mia?.cancelarInicio?.();
+      const video = lec("Video");
+      video.pause();
+      video.srcObject = null;
       if (mia) soltarCamara(mia.stream);
-      lec("Video").srcObject = null;
       pintarCamara(texto || "");
+    }
+    async function reproducirCamara(mia) {
+      // Al reabrir en WebKit puede quedar una pista viva sin un solo fotograma.
+      // Volver a conectar esa misma pista una vez, sin volver a pedir permiso.
+      const video = lec("Video");
+      for (let intento = 0; intento < 2; intento++) {
+        video.srcObject = mia.stream;
+        let reloj;
+        const espera = new Promise(fin => {
+          mia.cancelarInicio = () => fin(false);
+          reloj = setTimeout(mia.cancelarInicio, 3000);
+        });
+        try {
+          const lista = await Promise.race([Promise.resolve(video.play()).then(() => true), espera]);
+          if (mia !== camara || lista) return;
+        } finally {
+          clearTimeout(reloj);
+          mia.cancelarInicio = null;
+        }
+        video.pause();
+        video.srcObject = null;
+      }
+      throw new Error("La cámara no ha empezado a reproducir.");
     }
     async function encenderCamara() {
       if (!lector || camara) return;
@@ -6233,9 +6259,7 @@
         stream.getVideoTracks().forEach(function (pista) {
           pista.addEventListener("ended", function () { if (mia === camara) apagarCamara("La cámara se ha apagado."); });
         });
-        const video = lec("Video");
-        video.srcObject = stream;
-        await video.play();
+        await reproducirCamara(mia);
         if (mia !== camara) return;
         pintarCamara("");
         const leer = await detectorQr();

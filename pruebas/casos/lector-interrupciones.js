@@ -62,6 +62,48 @@ module.exports = prueba => {
     limpio(p);
   });
 
+  prueba("si no llega vídeo se vuelve a conectar la misma pista una vez", async e => {
+    const { p } = await abrir(e, `
+      window.inicios = [];
+      HTMLVideoElement.prototype.play = function () {
+        const inicio = Promise.withResolvers();
+        inicios.push({ inicio, pista: this.srcObject.getVideoTracks()[0] });
+        return inicio.promise;
+      };`);
+    await p.click("#lectorCamaraBtn");
+    await p.waitForFunction(() => inicios.length === 2);
+    assert.ok(await p.evaluate(() => inicios[0].pista === inicios[1].pista && camaraFalsa.pistas.length === 1));
+    await p.evaluate(() => {
+      inicios[0].inicio.reject(new DOMException("Interrumpido", "AbortError"));
+      inicios[1].inicio.resolve();
+    });
+    await p.waitForSelector("#lectorCamara.encendida");
+    assert.equal(await p.textContent("#lectorCamaraTexto"), "");
+    assert.equal(await p.evaluate(() => camaraFalsa.vivas()), 1);
+    await p.click("#lectorCamaraBtn");
+    assert.equal(await p.evaluate(() => camaraFalsa.vivas()), 0);
+    limpio(p);
+  });
+
+  prueba("si el vídeo no arranca en dos intentos se libera la cámara y se puede reintentar", async e => {
+    const { p } = await abrir(e, `
+      const reproducir = HTMLVideoElement.prototype.play;
+      window.inicios = 0;
+      HTMLVideoElement.prototype.play = function () {
+        if (++inicios === 2) HTMLVideoElement.prototype.play = reproducir;
+        return new Promise(() => {});
+      };`);
+    await p.click("#lectorCamaraBtn");
+    await p.waitForSelector("text=/No se ha podido iniciar la lectura/", { timeout: 12000 });
+    assert.deepEqual(await p.evaluate(() => [inicios, camaraFalsa.vivas(), document.querySelector("#lectorVideo").srcObject]), [2, 0, null]);
+    assert.match(await p.textContent("#lectorCamaraBtn"), /Escanear/);
+    await p.click("#lectorCamaraBtn");
+    await p.waitForSelector("#lectorCamara.encendida");
+    assert.equal(await p.evaluate(() => camaraFalsa.vivas()), 1);
+    await irA(p, "groups");
+    assert.equal(await p.evaluate(() => camaraFalsa.vivas()), 0);
+    limpio(p);
+  });
   prueba("elegir una segunda foto descarta la primera y libera ambas", async e => {
     const { p } = await abrir(e, FOTOS);
     await foto(p, 0);

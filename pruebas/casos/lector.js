@@ -281,7 +281,11 @@ module.exports = (prueba) => {
     await lector(p);
     await p.waitForFunction(() => camaraFalsa.pendientes.length === 2);
     await p.evaluate(() => { camaraFalsa.pendientes[1].permitir(); camaraFalsa.pendientes[0].denegar(); });
-    await pausa(300);
+    // La pista puede estar abierta antes de que el navegador presente el primer fotograma.
+    await p.waitForFunction(() => {
+      const video = document.querySelector("#lectorVideo");
+      return video.readyState >= 2 && !video.paused && !document.querySelector("#lectorCamaraTexto").textContent;
+    });
     assert.strictEqual(await vivas(p), 1);
     assert.strictEqual(await p.textContent("#lectorCamaraTexto"), "");
     await p.click("#lectorCamaraBtn");
