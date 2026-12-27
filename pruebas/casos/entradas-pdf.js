@@ -1,6 +1,7 @@
 "use strict";
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
+const { inflateSync } = require("node:zlib");
 const { crearDelegacion } = require("../apoyo/datos");
 const { abrirGrupos, irA, limpio } = require("../apoyo/pasos");
 
@@ -23,7 +24,7 @@ async function comprobarImpresion(p, pdf, codigos) {
 }
 
 module.exports = prueba => {
-  prueba("las 23 entradas caben en un PDF ligero sin reducir la resolución de los QR", async e => {
+  prueba("las 23 entradas se imprimen con los QR vectoriales y sin un PNG por página", async e => {
     const d = crearDelegacion();
     const p = await e.persona(d.google, "ana", { ancho: 375 });
     await abrirGrupos(p, d);
@@ -45,13 +46,49 @@ module.exports = prueba => {
     assert.equal(new Set(resultado.codigos).size, 23);
     assert.ok(resultado.individual < 64 * 1024, "Una entrada sin logos ocupa " + resultado.individual + " bytes");
     const pdf = Buffer.from(resultado.datos, "base64");
-    assert.ok(pdf.length < 1024 * 1024, "La descarga completa ocupa " + pdf.length + " bytes");
+    assert.ok(pdf.length < 96 * 1024, "La descarga completa ocupa " + pdf.length + " bytes");
     const texto = pdf.toString("latin1");
     assert.equal((texto.match(/\/Type \/Page\b/g) || []).length, 23);
-    assert.ok((texto.match(/\/Width 4\d\d\b/g) || []).length >= 23);
+    assert.doesNotMatch(texto, /\/Subtype \/Image\b/);
+    const flujos = [...texto.matchAll(/\bstream\n([\s\S]*?)\nendstream/g)];
+    assert.equal(flujos.length, 23);
+    for (const [, datos] of flujos) {
+      const tinta = inflateSync(Buffer.from(datos, "latin1")).toString("latin1");
+      assert.ok((tinta.match(/ re\n/g) || []).length > 50, "Faltan los trazos del código");
+    }
     if (process.env.PAELLAS_PROBAR_IMPRESION === "1") {
       await comprobarImpresion(p, pdf, resultado.codigos);
     }
+    limpio(p);
+  });
+
+  prueba("salir durante un lote interrumpe el dibujo antes de imprimir las siguientes entradas", async e => {
+    const d = crearDelegacion();
+    const p = await e.persona(d.google, "ana", { ancho: 390 });
+    await abrirGrupos(p, d);
+    await irA(p, "entries");
+    const resultado = await p.evaluate(async () => {
+      await loadTicketLibraries();
+      const lista = Array.from({ length: 60 }, (_, i) => ({ code: "PAE-TURNO" + i, role: "asistente" }));
+      const qr = window.qrcode, ahora = performance.now.bind(performance);
+      let dibujadas = 0, alPulsar = 0, regreso, cancelada = false;
+      // Simular el coste de cada página sin depender de la velocidad de la máquina.
+      performance.now = () => ahora() + dibujadas * 20;
+      window.qrcode = (...args) => {
+        if (++dibujadas === 1) setTimeout(() => {
+          alPulsar = dibujadas;
+          regreso = returnToDrive("paellas");
+        }, 0);
+        return qr(...args);
+      };
+      try { await dibujarEntradas(lista, {}); }
+      catch (error) { if (!error.otraHoja) throw error; cancelada = true; }
+      finally { window.qrcode = qr; delete performance.now; }
+      return { alPulsar, dibujadas, cancelada, regreso: await regreso };
+    });
+    assert.equal(resultado.alPulsar, 1);
+    assert.equal(resultado.dibujadas, 1);
+    assert.ok(resultado.regreso && resultado.cancelada);
     limpio(p);
   });
 
@@ -88,7 +125,10 @@ module.exports = prueba => {
         for (const metodo of ["rect", "text", "addImage", "line"]) {
           const imprimir = doc[metodo].bind(doc);
           doc[metodo] = (...a) => {
-            if (metodo === "rect" && a[3] < 100) medidas.push({ cabecera: a[3], cajas: [] });
+            if (metodo === "rect" && a[4] === "F") {
+              if (a[2] === a[3]) hoja().cajas.push({ x: a[0], y: a[1], w: a[2], h: a[3] });
+              else medidas.push({ cabecera: a[3], cajas: [] });
+            }
             if (metodo === "line") hoja().pie = a[1];
             if (metodo === "addImage") hoja().cajas.push({ x: a[2], y: a[3], w: a[4], h: a[5] });
             if (metodo === "text") {

@@ -3577,25 +3577,34 @@
     function loadTicketLibraries() {
       return Promise.all([loadLocalLibrary("jspdf.umd.min.js", "jspdf"), loadLocalLibrary("qrcode.js", "qrcode")]);
     }
-    function createQrDataUrl(text) {
+    // Los tramos horizontales y el margen son idénticos en la vista previa y el PDF.
+    function tramosQr(text) {
       if (!window.qrcode) throw new Error("No se ha cargado el generador de QR.");
       const qr = window.qrcode(0, "M");
       qr.addData(String(text || ""));
       qr.make();
-      const modules = qr.getModuleCount();
-      const quiet = 4;
-      const scale = Math.max(4, Math.floor(480 / (modules + quiet * 2)));
+      const n = qr.getModuleCount(), margen = 4;
+      const tramos = [];
+      for (let fila = 0; fila < n; fila++) {
+        for (let col = 0; col < n;) {
+          if (!qr.isDark(fila, col)) { col++; continue; }
+          const inicio = col++;
+          while (col < n && qr.isDark(fila, col)) col++;
+          tramos.push([inicio + margen, fila + margen, col - inicio]);
+        }
+      }
+      return { lado: n + 2 * margen, tramos };
+    }
+    function createQrDataUrl(text) {
+      const { lado, tramos } = tramosQr(text);
+      const scale = Math.max(4, Math.floor(480 / lado));
       const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = (modules + quiet * 2) * scale;
+      canvas.width = canvas.height = lado * scale;
       const ctx = canvas.getContext("2d");
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = "#000000";
-      for (let row = 0; row < modules; row += 1) {
-        for (let col = 0; col < modules; col += 1) {
-          if (qr.isDark(row, col)) ctx.fillRect((col + quiet) * scale, (row + quiet) * scale, scale, scale);
-        }
-      }
+      for (const [x, y, ancho] of tramos) ctx.fillRect(x * scale, y * scale, ancho * scale, scale);
       return canvas.toDataURL("image/png");
     }
     function sanitizeExportName(name, fallback) {
@@ -4348,7 +4357,7 @@
         });
       }
 
-      return Promise.all(activeLogos.map(loadImgDims)).then(function (logoDims) {
+      return Promise.all(activeLogos.map(loadImgDims)).then(async function (logoDims) {
         const logoSize = activeLogos.length === 3 ? 11 : 13;
         const LOGO_GAP = 2;
         const HEADER_RIGHT = 95;
@@ -4363,7 +4372,7 @@
         const totalLogoW = slotWidths.reduce(function (s, slot) { return s + slot.w; }, 0) + (activeLogos.length > 1 ? (activeLogos.length - 1) * LOGO_GAP : 0);
         const logoGroupX = activeLogos.length ? (HEADER_RIGHT - totalLogoW) : HEADER_RIGHT;
         const titleMaxWidth = logoGroupX - TEXT_LEFT - (activeLogos.length ? 3 : 0);
-        const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: [105, 148], compress: true, putOnlyUsedFonts: true });
+        const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: [105, 148], compress: true, floatPrecision: 4, putOnlyUsedFonts: true });
         // Solo la salida cambia. El SVG conserva el milímetro del PDF como unidad.
         const svg = config.preview ? document.createElementNS("http://www.w3.org/2000/svg", "svg") : null;
         function shape(tag, attrs, value) {
@@ -4381,6 +4390,17 @@
         function picture(url, x, y, width, height) {
           if (svg) shape("image", { href: url, x, y, width, height });
           else doc.addImage(url, url.startsWith("data:image/jpeg") ? "JPEG" : "PNG", x, y, width, height, undefined, "FAST");
+        }
+        // Un solo relleno vectorial por código, sin crear ni volver a comprimir cientos de PNG.
+        function dibujarQr(texto, x, y, tamano) {
+          if (svg) return picture(createQrDataUrl(texto), x, y, tamano, tamano);
+          const { lado, tramos } = tramosQr(texto);
+          const paso = tamano / lado;
+          doc.setFillColor(255);
+          doc.rect(x, y, tamano, tamano, "F");
+          doc.setFillColor(0);
+          for (const [col, fila, ancho] of tramos) doc.rect(x + col * paso, y + fila * paso, ancho * paso, paso, null);
+          doc.fill();
         }
         // Medir con la misma fuente y el mismo interlineado que se usan en el PDF.
         function block(text, width, weight, size, minimum, rows) {
@@ -4412,10 +4432,16 @@
         const footer = block(footerText, 85, "normal", 8, 7.5, 2);
         const dividerY = Math.min(134, 139 - footer.height);
 
-        people.forEach(function (person, index) {
+        let turno = performance.now();
+        for (const [index, person] of people.entries()) {
+          if (index && performance.now() - turno >= 16) {
+            // Dejar responder la pantalla y parar si se ha cerrado la hoja durante un lote largo.
+            await esperar(0);
+            config.vigente?.();
+            turno = performance.now();
+          }
           if (index > 0) doc.addPage([105, 148], "portrait");
           const qrText = buildTicketQrText(config.spreadsheetId, config.sheetTitle, person.sheetRow, person.role, person.number, person.code);
-          const qrDataUrl = createQrDataUrl(qrText);
 
           const role = person.role === "responsable" ? "Responsable" : ("Asistente #" + (person.number || ""));
           const group = "Grupo: " + (person.groupTitle || "Sin grupo") + " - " + role;
@@ -4442,7 +4468,7 @@
 
           const qrY = headerHeight + 5;
           const qrSize = 39;
-          picture(qrDataUrl, 96 - qrSize, qrY, qrSize, qrSize);
+          dibujarQr(qrText, 96 - qrSize, qrY, qrSize);
           const name = block(person.name || "Asistente", 45, "bold", 16, 10, 4);
           doc.setTextColor(30, 30, 30);
           printBlock(name, TEXT_LEFT, qrY + 5);
@@ -4490,7 +4516,7 @@
           else doc.line(10, dividerY, 95, dividerY);
           doc.setTextColor(88, 88, 88);
           printBlock(footer, TEXT_LEFT, dividerY + 4);
-        }); // end people.forEach
+        }
         return svg || doc.output("blob");
       }); // end Promise.all logoDims
     }
@@ -4646,7 +4672,8 @@
       return currentTicketDesign();
     }
     function dibujarEntradas(gente, design) {
-      return renderTicketPdfBlob(gente, { spreadsheetId: state.spreadsheetId, sheetTitle: state.currentSheetTitle, eventName: effectiveTicketEventName(design), design: design });
+      const { vigente, id, title } = hojaDeEntradas();
+      return renderTicketPdfBlob(gente, { spreadsheetId: id, sheetTitle: title, eventName: effectiveTicketEventName(design), design, vigente });
     }
     async function descargarEntradas(groups, filtro, boton) {
       const lista = Array.isArray(groups) ? groups : [groups];

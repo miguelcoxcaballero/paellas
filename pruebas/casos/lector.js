@@ -31,14 +31,34 @@ async function emitir(p) {
     const group = currentSheetGroupsModel().groups.find((g) => g.title === lucia);
     const gente = await emitirEntradas([group.id], () => true);
     await loadLocalLibrary("jspdf.umd.min.js", "jspdf").catch(() => {});
-    const salida = {}, imagenes = [];
-    const base = window.jspdf && window.jspdf.jsPDF;
-    window.jspdf.jsPDF = function (...a) { const doc = new base(...a); const poner = doc.addImage.bind(doc); doc.addImage = (img, ...r) => { imagenes.push(img); return poner(img, ...r); }; return doc; };
-    await dibujarEntradas(gente, await disenoParaEntradas());
-    window.jspdf.jsPDF = base;
-    const url = (i) => typeof i === "string" ? i : (i.toDataURL ? i.toDataURL("image/png") : i.src);
-    const qrs = imagenes.map(url);
-    gente.forEach((g, i) => { salida[g.name] = { codigo: g.code, qr: qrs[qrs.length - gente.length + i] }; });
+    const salida = {}, qrs = [];
+    // La cámara recibe los propios trazos del PDF, incluido su margen blanco.
+    const base = window.jspdf.jsPDF;
+    window.jspdf.jsPDF = function (...args) {
+      const doc = new base(...args), rect = doc.rect.bind(doc), fill = doc.fill.bind(doc);
+      let ctx;
+      doc.rect = (x, y, w, h, estilo) => {
+        if (w === h && estilo === "F") {
+          const foto = document.createElement("canvas");
+          foto.width = foto.height = 464;
+          ctx = foto.getContext("2d");
+          ctx.fillStyle = "white";
+          ctx.fillRect(0, 0, foto.width, foto.height);
+          ctx.fillStyle = "black";
+          ctx.scale(foto.width / w, foto.height / h);
+          ctx.translate(-x, -y);
+        } else if (ctx && estilo === null) ctx.rect(x, y, w, h);
+        return rect(x, y, w, h, estilo);
+      };
+      doc.fill = () => {
+        if (ctx) { ctx.fill(); qrs.push(ctx.canvas.toDataURL()); ctx = null; }
+        return fill();
+      };
+      return doc;
+    };
+    try { await dibujarEntradas(gente, await disenoParaEntradas()); }
+    finally { window.jspdf.jsPDF = base; }
+    gente.forEach((g, i) => { salida[g.name] = { codigo: g.code, qr: qrs[i] }; });
     return salida;
   }, LUCIA);
 }

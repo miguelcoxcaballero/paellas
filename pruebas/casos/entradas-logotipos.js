@@ -128,6 +128,11 @@ module.exports = prueba => {
           return txt(texto, x, y, opciones);
         };
         doc.addImage = (...a) => { pdf.imagenes.push(a.slice(2, 6)); return img(...a); };
+        const rect = doc.rect.bind(doc);
+        doc.rect = (...a) => {
+          if (a[2] === a[3] && a[4] === "F") pdf.imagenes.push(a.slice(0, 4));
+          return rect(...a);
+        };
         return doc;
       };
       try { await sampleTicket(currentTicketDesign(), false); }
