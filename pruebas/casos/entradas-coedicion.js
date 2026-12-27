@@ -133,4 +133,64 @@ module.exports = prueba => {
     assert.ok(t.archivos().every(f => !f.trashed && f.version === 1));
     assert.equal(t.archivos()[1].parents[0], t.carpeta.id);
   });
+
+  for (const [campo, valor] of [["Subtitle", "Al aire libre"], ["EventName", "La tarde"]]) {
+    prueba("aparece un diseño al guardar por primera vez " + (campo === "Subtitle" ? "el subtítulo" : "el título"), async e => {
+      const t = await preparar(e);
+      let escritor;
+      t.d.google.fallar({ si: /q=.*ticket-design/, usuario: "ana", veces: 1, despues: async () => {
+        escritor = await t.activar(t.b, "EventName", "Primavera");
+      } });
+      const estado = await t.activar(t.a, campo, valor);
+      assert.equal(escritor, "Guardado en Drive");
+      assert.equal(t.archivos().length, 1);
+      const guardado = JSON.parse(t.archivos()[0].contenido);
+      assert.equal(guardado.eventName, "Primavera");
+      if (campo === "Subtitle") {
+        assert.equal(estado, "Guardado en Drive");
+        assert.equal(guardado.subtitle, valor);
+        assert.equal(await t.a.inputValue("#entriesDesignEventName"), guardado.eventName);
+      } else {
+        assert.match(estado, /Sin guardar en Drive/);
+        assert.equal(await t.a.inputValue("#entriesDesignEventName"), valor);
+        assert.ok(await t.a.isVisible("#entriesDesignRetryBtn"));
+      }
+      limpio(t.a, t.b);
+    });
+  }
+
+  for (const mismo of [false, true]) {
+    prueba("dos personas cargan el primer logo " + (mismo ? "en el mismo hueco" : "en huecos distintos"), async e => {
+      const t = await preparar(e);
+      const cargar = async (p, indice, color) => {
+        const base64 = await p.evaluate(color => {
+          const lienzo = document.createElement("canvas");
+          const ctx = lienzo.getContext("2d");
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+          return lienzo.toDataURL().split(",")[1];
+        }, color);
+        await p.setInputFiles("#entriesLogoInput" + indice, {
+          name: "logo.png", mimeType: "image/png", buffer: Buffer.from(base64, "base64")
+        });
+        await p.waitForFunction(() => !state.ticketDesignSession.guardado && !state.ticketDesignSession.lecturasLogo.some(Boolean));
+      };
+      t.d.google.fallar({ si: /q=.*ticket-design/, usuario: "ana", veces: 1, despues: async () => {
+        await cargar(t.b, mismo ? 0 : 1, "red");
+      } });
+      await cargar(t.a, 0, "blue");
+      assert.equal(t.archivos().length, 1);
+      const logos = JSON.parse(t.archivos()[0].contenido).logos;
+      assert.match(logos[0], /^data:image/);
+      if (mismo) {
+        assert.equal(t.archivos()[0].version, 1);
+        assert.ok(await t.a.isVisible("#entriesDesignRetryBtn"));
+      } else {
+        assert.match(logos[1], /^data:image/);
+        assert.notEqual(logos[0], logos[1]);
+        assert.equal(await t.a.textContent("#entriesDesignSaveStatus"), "Guardado en Drive");
+      }
+      limpio(t.a, t.b);
+    });
+  }
 };

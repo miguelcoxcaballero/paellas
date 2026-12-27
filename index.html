@@ -3846,7 +3846,9 @@
       if (archivo && (actual.trashed || actual.parents?.[0] !== carpeta || actual.name !== ENTRADAS_CONFIG_FILENAME)) {
         throw cambioDeCarpetaEntrada();
       }
-      if (archivo ? revisionDiseno(archivo) !== revisionDiseno(actual) : !!actual) {
+      // Otra cuenta pudo estrenar la carpeta entre la consulta y la subida.
+      if (!archivo && actual) return { carpeta, id: actual.id };
+      if (archivo && revisionDiseno(archivo) !== revisionDiseno(actual)) {
         throw new Error("El diseño ha cambiado. Vuelve a intentarlo.");
       }
       const contenido = JSON.stringify(Object.assign({ _version: 2 }, design));
@@ -3867,6 +3869,11 @@
         if (logos) result.logos = logos;
       }
       return result;
+    }
+    function mismoCampoEditado(base, actual, cambios) {
+      return Object.keys(cambios).some(campo => campo === "logos"
+        ? mismoCampoEditado(base.logos, actual.logos, cambios.logos)
+        : base[campo] !== actual[campo] && cambios[campo] !== actual[campo]);
     }
     function showTicketDesign(sesion, design) {
       if (!isTicketDesignSessionOpen(sesion)) return;
@@ -3917,6 +3924,9 @@
           if (otro) {
             const anterior = await readTicketDesignFromDrive(sesion);
             if (anterior.carpeta !== otro.carpeta || anterior.archivo?.id !== otro.id) throw cambioDeCarpetaEntrada();
+            if (mismoCampoEditado(sesion.local, anterior.design, sesion.enviando)) {
+              throw new Error("Otra persona ha editado el mismo campo.");
+            }
             design = normalizeTicketDesignFromObj(mergeTicketDesign(anterior.design, sesion.enviando));
             await writeTicketDesignToDrive(sesion, design, anterior);
           }
