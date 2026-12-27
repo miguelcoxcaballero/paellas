@@ -171,4 +171,40 @@ module.exports = prueba => {
     assert.ok(await p.isVisible("#entradasBuscar"));
     limpio(p);
   });
+
+  // Cada lista guarda su sitio: el botón de la que se abre no puede heredar la lectura de la anterior.
+  prueba("el botón principal se ve al cambiar de pestaña, al volver atrás y al salir a Inicio", async e => {
+    const p = await preparar(e);
+    await cambiar(p, 375, 667);
+    const bajar = async () => {
+      const zona = p.locator("#sheetEntriesView");
+      // Dos movimientos en el mismo fotograma cuentan como uno.
+      await zona.evaluate(n => { n.scrollTop = 0; return new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))); });
+      await zona.evaluate(n => { n.scrollTop = 220; });
+      await p.waitForFunction(() => getComputedStyle(document.getElementById("entradasEnviarBtn")).opacity === "0");
+    };
+    const seVe = async id => {
+      // El tiempo de sobra deja llegar el último evento de desplazamiento de la lista que se oculta.
+      await p.waitForTimeout(400);
+      assert.ok(await p.evaluate(i => {
+        const b = document.getElementById(i), r = b.getBoundingClientRect();
+        return getComputedStyle(b).opacity === "1" && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }, id), id);
+    };
+    await bajar();
+    await irA(p, "groups");
+    await seVe("gruposNuevoBtn");
+    await irA(p, "entries");
+    await seVe("entradasEnviarBtn");
+    await bajar();
+    await p.goBack();
+    await p.waitForFunction(() => state.spreadsheetViewMode === "groups");
+    await seVe("gruposNuevoBtn");
+    await irA(p, "entries");
+    await bajar();
+    await p.evaluate(() => returnToDrive("paellas"));
+    await p.waitForSelector("#createPaellaBtn");
+    await seVe("createPaellaBtn");
+    limpio(p);
+  });
 };

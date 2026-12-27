@@ -8430,6 +8430,7 @@
       currentShownView = name;
       els.loginView.classList.toggle("hidden", name !== "login");
       els.driveView.classList.toggle("hidden", name !== "drive");
+      document.body.classList.remove("bajando");
       els.editorView.classList.toggle("hidden", name !== "editor");
       if (changed) {
         const target = name === "login" ? els.loginView : (name === "editor" ? els.editorView : els.driveView);
@@ -10494,6 +10495,7 @@
         door: document.getElementById("puertaView"), settings: document.getElementById("ajustesView"), files: document.getElementById("archivosView"), history: els.sheetChangeHistoryView, table: els.sheetWrap
       };
       Object.keys(zonas).forEach(function (zona) { zonas[zona].classList.toggle("hidden-panel", zona !== cual); });
+      if (lastActiveEditorSurfaceKey !== cual) document.body.classList.remove("bajando");
       if (lastActiveEditorSurfaceKey && lastActiveEditorSurfaceKey !== cual) triggerPanelEnter(zonas[cual], "is-surface-entering", 280);
       lastActiveEditorSurfaceKey = cual;
       const sub = enSecciones() && SUBVISTAS[state.spreadsheetViewMode];
