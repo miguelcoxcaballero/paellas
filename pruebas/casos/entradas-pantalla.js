@@ -172,6 +172,39 @@ module.exports = prueba => {
     limpio(p);
   });
 
+  prueba("al tabular se ven Enviar todas y las opciones de cada fila", async e => {
+    const p = await preparar(e);
+    const enviar = p.locator("#entradasEnviarBtn");
+    await enviar.focus();
+    await p.keyboard.press("Shift+Tab");
+    await p.locator("#sheetEntriesView").evaluate(zona => { zona.scrollTop = 220; });
+    await p.waitForFunction(() => getComputedStyle(document.getElementById("entradasEnviarBtn")).opacity === "0");
+    await p.keyboard.press("Tab");
+    assert.ok(await enviar.evaluate(b => b === document.activeElement && b.matches(":focus-visible")));
+    assert.ok((await mirar(p)).enviar, "el foco quedó en el botón de envío oculto");
+    await p.locator("#sheetEntriesView").evaluate(zona => { zona.scrollTop = 0; });
+    await p.locator("#entradasBuscar").focus();
+    await p.waitForFunction(() => getComputedStyle(document.getElementById("entradasEnviarBtn")).opacity === "1");
+    let opciones = 0;
+    for (let paso = 0; paso < 22; paso++) {
+      await p.keyboard.press("Tab");
+      const fila = await p.evaluate(() => {
+        const b = document.activeElement;
+        if (!b.matches("#entradasLista .fila-mas")) return null;
+        const r = b.getBoundingClientRect();
+        const e = document.getElementById("entradasEnviarBtn"), c = e.getBoundingClientRect();
+        const seTocan = c.left < r.right && r.left < c.right && c.top < r.bottom && r.top < c.bottom;
+        return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) &&
+          (!seTocan || getComputedStyle(e).opacity === "0");
+      });
+      if (fila === null) continue;
+      assert.ok(fila, "opciones ocultas en el paso " + paso);
+      opciones++;
+    }
+    assert.ok(opciones >= 5);
+    limpio(p);
+  });
+
   // Cada lista guarda su sitio: el botón de la que se abre no puede heredar la lectura de la anterior.
   prueba("el botón principal se ve al cambiar de pestaña, al volver atrás y al salir a Inicio", async e => {
     const p = await preparar(e);
