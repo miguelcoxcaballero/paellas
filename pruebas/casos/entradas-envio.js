@@ -147,6 +147,37 @@ module.exports = prueba => {
     limpio(p);
   });
 
+  prueba("al elegir destinatarios cambian el contador, su lectura y el botón sin reconstruirlos", async e => {
+    const { p, d } = await preparar(e);
+    await abrir(p);
+    const resultado = await p.evaluate(() => {
+      const todas = document.getElementById("envioTodas");
+      const primera = document.querySelector("#envioLista input:checked");
+      const total = document.getElementById("envioLista").childElementCount;
+      const boton = document.getElementById("envioConfirmarBtn");
+      const contador = document.getElementById(todas.getAttribute("aria-describedby"));
+      const cambios = new MutationObserver(() => {});
+      for (const nodo of [contador, boton]) cambios.observe(nodo, { childList: true, subtree: true });
+      const estados = [todas, primera, todas].map(casilla => {
+        casilla.click();
+        return [contador.querySelector("span[aria-hidden=true]").textContent, contador.querySelector(".sr-only").textContent,
+          contador.querySelector(".dato").title, boton.textContent, boton.disabled];
+      });
+      const sustituciones = cambios.takeRecords().length;
+      cambios.disconnect();
+      return { total, estados, sustituciones };
+    });
+    const { total, estados, sustituciones } = resultado;
+    for (const [i, n] of [0, 1, total].entries()) {
+      const lectura = n + " de " + total + " personas";
+      assert.deepEqual(estados[i], [n + "/" + total, lectura, lectura,
+        !n ? "Enviar" : n === 1 ? "Enviar 1 entrada" : "Enviar " + n + " entradas", !n]);
+    }
+    assert.equal(sustituciones, 0);
+    assert.equal(d.google.avisos.length, 0);
+    limpio(p);
+  });
+
   for (const modo of ["normal", "reducido"]) {
     prueba("cerrar libera los destinatarios y el mensaje sin tocar otro envío (" + modo + ")", async e => {
       const { p, d } = await preparar(e);

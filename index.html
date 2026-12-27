@@ -5165,6 +5165,12 @@
       // Un segundo Intro al abrir no debe confirmar un envío colectivo.
       enfocar(document.getElementById("envioTitulo"));
     }
+    // Sustituir nodos en la cabecera obliga al navegador a revisar la lista entera.
+    function textoDeEnvio(nodo, valor) {
+      const texto = nodo.firstChild;
+      if (texto?.nodeType !== Node.TEXT_NODE || texto.nextSibling) return ponerTexto(nodo, valor);
+      if (texto.data !== valor) texto.data = valor;
+    }
     function pintarEnvio() {
       if (!envio) return;
       const filas = envio.filas;
@@ -5175,7 +5181,7 @@
         if (fila.casilla.checked) marcadas++;
       }
       const boton = document.getElementById("envioConfirmarBtn");
-      boton.textContent = !envio.enviando && marcadas ? "Enviar " + cuantos(marcadas, "entrada", "entradas") : "Enviar";
+      textoDeEnvio(boton, !envio.enviando && marcadas ? "Enviar " + cuantos(marcadas, "entrada", "entradas") : "Enviar");
       boton.disabled = envio.enviando || envio.sinEdicion || envio.cambioCarpeta || !marcadas;
       const cancelar = document.getElementById("envioCancelBtn");
       cancelar.removeAttribute("aria-disabled");
@@ -5186,7 +5192,15 @@
       todas.disabled = envio.enviando || !libres;
       todas.checked = !!marcadas && marcadas === libres;
       todas.indeterminate = !!marcadas && marcadas < libres;
-      ponerHtml(document.getElementById("envioCuantas"), dato("group", marcadas + "/" + filas.length, marcadas + " de " + cuantos(filas.length, "persona", "personas")));
+      const contador = document.getElementById("envioCuantas");
+      const cifra = marcadas + "/" + filas.length, lectura = marcadas + " de " + cuantos(filas.length, "persona", "personas");
+      const datoActual = contador.firstElementChild;
+      if (!datoActual) contador.innerHTML = dato("group", cifra, lectura);
+      else if (datoActual.title !== lectura) {
+        datoActual.title = lectura;
+        textoDeEnvio(datoActual.querySelector("span[aria-hidden=true]"), cifra);
+        textoDeEnvio(datoActual.querySelector(".sr-only"), lectura);
+      }
     }
     function cerrarEnvio() {
       if (!envio) return;
@@ -5214,7 +5228,7 @@
         lista.replaceChildren();
         document.getElementById("envioMensaje").value = "";
         setStatusOnElement(document.getElementById("envioEstado"), "", "");
-        ponerHtml(document.getElementById("envioCuantas"), "");
+        document.getElementById("envioCuantas").replaceChildren();
       });
     }
     function envioVigente(actual) {
