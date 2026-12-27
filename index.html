@@ -6336,6 +6336,16 @@
       }
     }
     let detector = null;
+    // Algunos móviles dejan pendiente la consulta de formatos o la lectura de un fotograma.
+    // Una respuesta tardía no desplaza la lectura local ni se aplica al siguiente código.
+    async function respuestaDelDetector(consulta) {
+      let reloj;
+      const limite = new Promise((_, rechazar) => {
+        reloj = setTimeout(() => rechazar(new Error("El lector del navegador no responde.")), 3000);
+      });
+      try { return await Promise.race([consulta, limite]); }
+      finally { clearTimeout(reloj); }
+    }
     /** El detector distingue una lectura, varias y ningún código. */
     function detectorQr() {
       if (detector) return detector;
@@ -6416,16 +6426,16 @@
       };
       detector = (async function () {
         try {
-          if (window.BarcodeDetector && (await window.BarcodeDetector.getSupportedFormats()).indexOf("qr_code") !== -1) {
+          if (window.BarcodeDetector && (await respuestaDelDetector(window.BarcodeDetector.getSupportedFormats())).indexOf("qr_code") !== -1) {
             const nativo = new window.BarcodeDetector({ formats: ["qr_code"] });
             const incompatibles = new Set();
             let local;
-            return async function (fuente, ancho, alto) {
+            return async function (fuente, ancho, alto, vigente) {
               const tipo = fuente instanceof HTMLVideoElement ? "video" : "foto";
               let primera;
               if (!incompatibles.has(tipo)) {
                 try {
-                  const codigos = await nativo.detect(fuente);
+                  const codigos = await respuestaDelDetector(nativo.detect(fuente));
                   primera = lecturaUnica(codigos.map(c => c.rawValue));
                   // El vídeo solo se analiza una vez. En una foto el navegador puede
                   // haber encontrado únicamente el cartel o una de varias entradas.
@@ -6435,6 +6445,7 @@
                 }
               }
               try {
+                if (vigente && !vigente()) return "";
                 if (!local) local = await conLibreria();
                 const segunda = await local(fuente, ancho, alto);
                 if (primera !== undefined) return lecturaUnica([primera, segunda]);
@@ -6470,7 +6481,7 @@
       if (video.readyState >= 2 && !este.persona && !este.ocupado && !este.foto) {
         const lectura = mia.lectura = {};
         let texto = "";
-        try { texto = await leer(video, video.videoWidth, video.videoHeight); }
+        try { texto = await leer(video, video.videoWidth, video.videoHeight, () => camara === mia && lectura === mia.lectura); }
         catch (err) {
           // Un fotograma ilegible se puede saltar. Evitar pedir el mismo archivo en bucle sin conexión.
           if (err?.sinLector && mia === camara) {
@@ -6502,7 +6513,7 @@
         if (!leer) { estadoLector("No se ha podido cargar el lector. Prueba de nuevo o busca por nombre.", "error"); return; }
         imagen = await createImageBitmap(archivo);
         if (!vigente()) return;
-        const texto = await leer(imagen, imagen.width, imagen.height);
+        const texto = await leer(imagen, imagen.width, imagen.height, vigente);
         if (!vigente()) return;
         estadoLector(texto ? "" : "No se ve ningún código en esa foto. Prueba con otra más cerca y con luz.", texto ? "" : "error");
         if (texto) alLeerQr(texto);
