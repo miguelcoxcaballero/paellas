@@ -146,6 +146,25 @@ module.exports = prueba => {
     return visto;
   };
   for (const tipo of ["personal", "compartida"]) {
+    for (const cambio of ["el nivel de acceso", "la dirección"]) {
+      prueba("no se restaura un lector si cambia " + cambio + " aunque Drive mantenga el id (unidad " + tipo + ")", async e => {
+        const t = await preparar(e, tipo);
+        const anterior = t.pdf.permisosPropios.find(p => p.email === t.email);
+        const actual = { ...anterior };
+        if (cambio === "el nivel de acceso") actual.role = "writer";
+        else actual.email = "otra-" + anterior.email;
+        t.d.google.fallar({ si: /permissions\//, metodo: "DELETE", veces: 1, despues: () => {
+          t.pdf.permisosPropios.push({ ...actual });
+        } });
+        const estado = await t.enviar();
+        assert.match(estado, /no ha salido|revisa/i);
+        assert.deepEqual(t.cambios().map(r => r.metodo), ["PATCH", "DELETE"]);
+        assert.deepEqual(t.pdf.permisosPropios.filter(x => x.id === actual.id), [actual]);
+        assert.equal(t.d.google.avisos.length, 1);
+        await t.bloqueado();
+      });
+    }
+
     prueba("si Drive tarda en reflejar el permiso retirado, el reenvío espera y continúa (unidad " + tipo + ")", async e => {
       const t = await preparar(e, tipo), visto = conRetraso(t, 800);
       assert.match(await t.enviar(), /1 entrada enviada/);

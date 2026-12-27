@@ -4518,12 +4518,11 @@
       ]);
       const todos = lista || (f.permissions?.length ? f.permissions.filter(p => !p.deleted) : await permisosEntrada(archivo.id));
       // Drive puede seguir mostrando un momento el permiso que se acaba de retirar. No es un cambio ajeno.
-      const permisos = retirado ? todos.filter(p => p.id !== retirado.id) : todos;
+      // El id identifica a la cuenta. Otra persona puede haberle dado un permiso distinto entretanto.
+      const igual = (p, a) => a && a.id === p.id && a.type === p.type && a.role === p.role && a.emailAddress === p.emailAddress;
+      const permisos = retirado ? todos.filter(p => !igual(p, retirado)) : todos;
       const anteriores = new Map(esperados.map(p => [p.id, p]));
-      const mismoAcceso = permisos.length === anteriores.size && permisos.every(p => {
-        const a = anteriores.get(p.id);
-        return a && a.type === p.type && a.role === p.role && a.emailAddress === p.emailAddress;
-      });
+      const mismoAcceso = permisos.length === anteriores.size && permisos.every(p => igual(p, anteriores.get(p.id)));
       if (!archivo.headRevisionId || f.id !== archivo.id || f.headRevisionId !== archivo.headRevisionId ||
           f.mimeType !== "application/pdf" || f.trashed || !f.parents?.includes(carpeta) || f.appProperties?.paellasEntrada !== codigo ||
           !f.capabilities?.canEdit || !f.capabilities?.canShare || !mismoAcceso) {
