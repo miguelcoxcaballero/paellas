@@ -18,8 +18,19 @@ PACKAGE = 'com.inhouse.paellas'
 OUT = Path('android-evidence')
 
 
+# Commands that only look at the device: safe to repeat.
+READ_ONLY = ('screencap', 'uiautomator', 'dumpsys', 'pidof')
+
+
 def adb(*args, check=True):
-    return subprocess.run(['adb', *args], check=check, capture_output=True, text=True)
+    """Run adb. On a stuck emulator a command may never return: say which one and stop."""
+    again = args[0] == 'pull' or (args[0] == 'shell' and args[1] in READ_ONLY)
+    for attempt in range(2 if again else 1):
+        try:
+            return subprocess.run(['adb', *args], check=check, capture_output=True, text=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            print('no answer in 120 s: adb', ' '.join(args), flush=True)
+    raise SystemExit('The emulator does not answer to adb ' + ' '.join(args[:3]))
 
 
 def screen(name, retries=3):
