@@ -204,4 +204,34 @@ module.exports = prueba => {
     assert.ok(await p.evaluate(() => document.getElementById("sheetEntriesView").contains(document.activeElement)));
     limpio(p);
   });
+
+  for (const [motivo, selector, destino] of [
+    ["el grupo pierde el correo", "#entradasLista header button", "entradasFiltroFalta"],
+    ["nadie tiene correo", "#entradasEnviarBtn", "entradasFiltroFalta"],
+    ["ya no hay grupos admitidos", "#entradasEnviarBtn", "entradasVacia"]
+  ]) prueba("el foco vuelve a la lista tras cerrar el envío si " + motivo, async e => {
+    const { p, filas } = await preparar(e);
+    const boton = p.locator(selector).first();
+    await boton.focus();
+    await p.keyboard.press("Enter");
+    await p.waitForSelector("#envioModal.visible");
+    await p.waitForFunction(() => document.activeElement?.id === "envioTitulo");
+    const columnas = filas[0].flatMap((t, i) => /email UPV$/.test(t) ? [i] : []);
+    const pago = filas[0].indexOf("Pago - estado");
+    assert.ok(columnas.length && pago > 0);
+    const grupo = await p.locator("#envioLista li").first().evaluate(li => li.persona.sheetRow);
+    for (const fila of filas.slice(1)) {
+      if (destino === "entradasVacia") fila[pago] = "Petición de grupo";
+      else if (selector === "#entradasEnviarBtn" || fila === filas[grupo]) {
+        for (const col of columnas) if (fila[col]) fila[col] = "";
+      }
+    }
+    await p.evaluate(() => sincronizarHoja());
+    assert.ok(await boton.isDisabled());
+    await p.keyboard.press("Escape");
+    await p.waitForSelector("#envioModal.visible", { state: "hidden" });
+    assert.ok(await p.isVisible("#" + destino));
+    assert.equal(await p.evaluate(() => document.activeElement.id), destino);
+    limpio(p);
+  });
 };

@@ -5265,8 +5265,12 @@
       const modal = document.getElementById("envioModal");
       const lista = document.getElementById("envioLista"), primera = lista.firstElementChild;
       modal.classList.remove("visible");
-      if (vuelta?.isConnected && vuelta.getClientRects().length) vuelta.focus({ preventScroll: true });
-      else if (superficieActual() === "entries") document.getElementById("entradasFiltroFalta").focus();
+      // Durante el envío puede cambiar la lista o quedarse sin destinatarios.
+      if (vuelta?.isConnected && !vuelta.disabled && vuelta.getClientRects().length) vuelta.focus({ preventScroll: true });
+      else if (superficieActual() === "entries") {
+        const filtro = document.getElementById("entradasFiltroFalta");
+        (filtro.getClientRects().length ? filtro : document.getElementById("entradasVacia")).focus();
+      }
       // Al terminar el fundido, soltar también los datos que conserva cada fila.
       const transiciones = modal.getAnimations ? modal.getAnimations() : [];
       Promise.allSettled(transiciones.map(a => a.finished)).then(function () {
