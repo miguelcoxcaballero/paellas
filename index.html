@@ -3612,6 +3612,8 @@
       return clean || (fallback || "archivo");
     }
     const TICKET_DESIGN_STORAGE_PREFIX = "paellas_ticket_design_v3_";
+    // Las copias de antes no dicen de qué cuenta son. Con sus logos llenaban el almacenamiento.
+    try { Object.keys(localStorage).forEach(k => { if (/^paellas_ticket_design_(v2_)?(?!v\d)/.test(k)) localStorage.removeItem(k); }); } catch (err) { /* private mode */ }
     const ENTRADAS_FOLDER_NAME = "Archivos Entradas";
     const ENTRADAS_CONFIG_FILENAME = "ticket-design.json";
     const DEFAULT_TICKET_DESIGN = {
