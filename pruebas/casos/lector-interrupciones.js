@@ -199,4 +199,78 @@ module.exports = prueba => {
       limpio(p);
     });
   }
+
+  prueba("Puerta sigue funcionando si la pestaña de los grupos cambia de nombre o el perfil llega tarde", async e => {
+    const { p, d } = await abrir(e, "");
+    const accesos = () => d.google.registro.filter(r => r.metodo === "POST" && r.url.includes(":append")).length;
+    const marcar = async n => {
+      await p.locator("#lectorLista .cobro:not(.es-hecho):not([disabled])").first().click();
+      await p.waitForFunction(n => document.querySelectorAll("#lectorLista .cobro.es-hecho").length === n, n);
+      await p.evaluate(() => lector.turno);
+    };
+    await marcar(1);
+    d.google.pestana(d.hoja.id, d.PESTANA).title = "Inscripciones";
+    await p.evaluate(async () => {
+      renameSheetLocally(pestanaDeGrupos.title, "Inscripciones");
+      lector.pestanas = null;
+      lector.elegida = false;
+      await enTurnoLector(lector, () => leerLector(lector));
+    });
+    await marcar(2);
+    // Puerta abierta antes de saber de quién es la cuenta.
+    await p.evaluate(() => {
+      const yo = state.currentUser;
+      state.currentUser = null;
+      cerrarLector();
+      abrirPuerta();
+      state.currentUser = yo;
+    });
+    await p.waitForSelector("#lectorLista li");
+    await marcar(3);
+    assert.equal(accesos(), 3);
+    limpio(p);
+  });
+
+  for (const espera of ["una cuota agotada", "la renovación de la sesión"]) for (const salir of [true, false]) {
+    prueba("Puerta " + (salir ? "no escribe en la paella cerrada" : "anota una sola vez") + " tras " + espera, async e => {
+      const { p, d } = await abrir(e, "");
+      const cuota = espera === "una cuota agotada";
+      await p.evaluate(async preparar => {
+        clearTimeout(relojLector);
+        await lector.turno;
+        if (preparar) await enTurnoLector(lector, () => prepararUnaVez(lector));
+        window.anterior = lector;
+      }, !cuota);
+      if (cuota) {
+        d.google.fallar({ si: /:batchUpdate/, metodo: "POST", veces: 1, estado: 429 });
+        // La espera entre intentos queda en manos de la prueba.
+        await p.evaluate(() => {
+          const original = esperar;
+          esperar = ms => ms < 1000 ? original(ms) : new Promise(r => { window.seguir = () => { esperar = original; r(); }; });
+        });
+      } else await p.evaluate(() => {
+        const original = ensureAccessToken, pedir = window.fetch;
+        let lecturas = 0;
+        window.fetch = async (...a) => { const r = await pedir(...a); if (String(a[0]).includes("values:batchGet")) lecturas += 1; return r; };
+        ensureAccessToken = async (...a) => {
+          if (lecturas && !window.seguir) await new Promise(r => { window.seguir = r; });
+          return original(...a);
+        };
+      });
+      const escrituras = () => d.google.registro.filter(r => r.metodo === "POST" && r.url.includes("spreadsheets/") && r.url.includes(d.hoja.id));
+      await p.locator("#lectorLista .cobro").first().click();
+      await p.waitForFunction(() => !!window.seguir);
+      const antes = escrituras().length;
+      if (salir) await p.evaluate(() => returnToDrive());
+      await p.evaluate(async () => { window.seguir(); await window.anterior.turno; });
+      if (salir) {
+        await p.waitForTimeout(150);
+        assert.equal(escrituras().length, antes);
+      } else {
+        await p.waitForSelector("#lectorLista .cobro.es-hecho");
+        assert.equal(d.google.registro.filter(r => r.metodo === "POST" && r.url.includes(":append")).length, 1);
+      }
+      limpio(p);
+    });
+  }
 };
