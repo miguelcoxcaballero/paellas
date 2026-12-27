@@ -70,7 +70,8 @@ module.exports = prueba => {
       const casos = [enviando[i], parando[i], final[i]];
       assert.ok(Math.max(...casos.map(([btn]) => btn.derecha)) < Math.min(...casos.map(([, btn]) => btn.x)),
         "Parar y Enviar se pisan en " + pantalla);
-      assert.ok(casos.flat().every(btn => btn.cabe && btn.altura >= 44), "texto o tamaño en " + pantalla + ": " + JSON.stringify(casos));
+      // A 2560 px WebKit puede medir 43.99994 px en un botón de 44 px.
+      assert.ok(casos.flat().every(btn => btn.cabe && btn.altura >= 44 - 1 / 1024), "texto o tamaño en " + pantalla + ": " + JSON.stringify(casos));
     }
     assert.equal(d.google.avisos.length, 0);
     limpio(p);

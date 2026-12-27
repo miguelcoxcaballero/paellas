@@ -55,23 +55,26 @@ module.exports = prueba => {
 
   prueba("Enviar todas queda junto al pulgar, se aparta al bajar y no tapa el final de la lista", async e => {
     const p = await preparar(e);
+    const lista = p.locator("#sheetEntriesView");
     for (const [w, h] of [[320, 568], [375, 667], [390, 844]]) {
       await cambiar(p, w, h);
-      await p.evaluate(() => { document.getElementById("sheetEntriesView").scrollTop = 0; });
+      await lista.evaluate(zona => { zona.scrollTop = 0; });
       await p.waitForFunction(() => getComputedStyle(document.getElementById("entradasEnviarBtn")).opacity === "1");
       const inicio = await mirar(p);
       assert.ok(inicio.enviar && inicio.alcance >= 0 && inicio.alcance < 40, w + " " + JSON.stringify(inicio));
       await p.mouse.move(w / 2, h / 2);
-      await p.mouse.wheel(0, 300);
+      // Playwright no ofrece rueda de ratón en WebKit móvil.
+      if (p.context().browser().browserType().name() === "webkit") await lista.evaluate(zona => zona.scrollBy(0, 300));
+      else await p.mouse.wheel(0, 300);
       await p.waitForFunction(() => getComputedStyle(document.getElementById("entradasEnviarBtn")).opacity === "0");
-      await p.mouse.wheel(0, 20000);
-      await p.waitForTimeout(300);
-      assert.equal((await mirar(p)).tapados, 0, String(w));
-      // Aunque vuelva a aparecer, la última persona sigue libre.
-      await p.evaluate(() => document.querySelectorAll(".bajando").forEach(n => n.classList.remove("bajando")));
+      // Una rueda grande se limita a una pantalla en algunos navegadores.
+      await lista.evaluate(zona => { zona.scrollTop = zona.scrollHeight; });
       await p.waitForFunction(() => getComputedStyle(document.getElementById("entradasEnviarBtn")).opacity === "1");
+      const final = await mirar(p);
+      assert.ok(final.enviar, String(w));
+      assert.equal(final.tapados, 0, String(w));
       const [ultima, boton] = await p.evaluate(() => [[...document.querySelectorAll("#entradasLista .fila-persona")].pop(), document.getElementById("entradasEnviarBtn")].map(n => { const r = n.getBoundingClientRect(); return [r.top, r.bottom]; }));
-      assert.ok(ultima[1] <= boton[0] + 1, w + ": " + ultima + " / " + boton);
+      assert.ok(ultima[0] >= 0 && ultima[1] <= boton[0] + 1, w + ": " + ultima + " / " + boton);
     }
     limpio(p);
   });
