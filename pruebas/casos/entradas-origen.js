@@ -23,6 +23,42 @@ async function preparar(e) {
 }
 
 module.exports = prueba => {
+  for (const enviar of [false, true]) {
+    for (const causa of ["trasladar la hoja", "mandarla a la papelera", "guardar el primer diseño"]) {
+      prueba((enviar ? "enviar" : "imprimir") + " sin carpeta inicial se detiene al " + causa + " durante la consulta", async e => {
+        const { p, d, carpeta, diseno, archivos } = await preparar(e);
+        const descargas = [];
+        p.on("download", a => descargas.push(a.suggestedFilename()));
+        if (enviar) {
+          await p.click("#entradasEnviarBtn");
+          await p.click("#envioTodas");
+          await p.locator("#envioLista li input").first().check();
+        }
+        let ocurrido = false;
+        d.google.fallar({ si: /q=.*Archivos Entradas/, veces: 1, despues: (_, respuesta) => {
+          assert.deepEqual(respuesta.files, []);
+          ocurrido = true;
+          if (causa === "guardar el primer diseño") diseno(carpeta(), "Segundo turno");
+          else {
+            if (causa === "trasladar la hoja") d.hoja.parents = [d.bienvenida.id];
+            else d.hoja.trashed = true;
+            d.google.tocar(d.hoja.id);
+          }
+        } });
+        const inicio = d.google.registro.length;
+        await p.click(enviar ? "#envioConfirmarBtn" : "#entradasPdfBtn");
+        await p.waitForFunction(env => env ? envio && !envio.enviando :
+          !document.querySelector("#entradasPdfBtn").classList.contains("esperando"), enviar, { timeout: 24000 });
+        assert.ok(ocurrido);
+        assert.ok(!d.google.registro.slice(inicio).some(r => r.metodo !== "GET"), "No emitir códigos con la ubicación anterior");
+        assert.equal(descargas.length + d.google.avisos.length, 0);
+        assert.ok(!archivos().some(f => f.mimeType === "application/pdf"));
+        assert.match(await p.innerText(enviar ? "#envioEstado" : "#avisos"), /vuelve a abrir la paella/i);
+        limpio(p);
+      });
+    }
+  }
+
   prueba("una carpeta vacía anterior no oculta ni duplica el único diseño", async e => {
     const { p, carpeta, diseno, disenos, abrir } = await preparar(e);
     const vacia = carpeta(), buena = carpeta();

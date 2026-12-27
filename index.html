@@ -4037,9 +4037,11 @@
     async function confirmarOrigenDelLote(sesion, carpeta, archivo, copia) {
       // La descarga del diseño puede tardar. Confirmar su ubicación y versión antes de emitir,
       // una vez por lote y sin volver a bajar las imágenes.
+      // Antes del primer diseño también puede haber cambiado la paella a la que pertenece la hoja.
+      if (!sesion.hoja || !sesion.padre) throw cambioDeCarpetaEntrada();
       const [destino, actual, hoja] = await Promise.all([
         findDriveSubfolder(sesion.padre, ENTRADAS_FOLDER_NAME),
-        archivoDiseno(carpeta),
+        carpeta ? archivoDiseno(carpeta) : null,
         consultarDestinoEntrada(sesion.hoja, "id,parents,trashed")
       ]);
       if (destino?.id !== carpeta || hoja.id !== sesion.hoja || hoja.trashed || hoja.parents?.[0] !== sesion.padre) {
@@ -4057,7 +4059,7 @@
       sesion.lectura = turno;
       try {
         const { design = null, archivo, carpeta, copia } = await readTicketDesignFromDrive(sesion, { paraLote });
-        if (paraLote && carpeta) {
+        if (paraLote) {
           if (sesion.lectura !== turno || !isTicketDesignSessionOpen(sesion)) return;
           try { await confirmarOrigenDelLote(sesion, carpeta, archivo, copia); }
           catch (err) {
