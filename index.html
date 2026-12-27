@@ -5501,13 +5501,28 @@
       ponerHtml(zona.querySelector(".es-pendiente"), d.falta);
       ponerHtml(zona.lastChild, d.datos);
     }
-    /** A group as the heading of its people: initial, name, how many, and one button at most. */
-    function crearSeccionDeGrupo() {
-      const nodo = document.createElement("section");
-      nodo.className = "grupos-seccion es-grupo";
-      nodo.innerHTML = "<header><span class='avatar' aria-hidden='true'></span><h2></h2><p class='datos'></p></header><ul class='personas'></ul>";
-      return nodo;
+    // Las búsquedas insertan y retiran muchas filas. Se duplica solo la estructura sin datos.
+    function modeloDeLista(tipo, clase, contenido) {
+      let base;
+      return function () {
+        if (!base) {
+          base = document.createElement(tipo);
+          base.className = clase;
+          base.innerHTML = contenido();
+        }
+        return base.cloneNode(true);
+      };
     }
+    const modeloGrupoDeEntradas = accion => modeloDeLista("section", "grupos-seccion es-grupo", () =>
+      "<header><span class='avatar' aria-hidden='true'></span><h2></h2><p class='datos'></p>" + (accion ? accion() : "") + "</header><ul class='personas'></ul>");
+    const crearGrupoPuerta = modeloGrupoDeEntradas();
+    const crearGrupoEntrada = modeloGrupoDeEntradas(() =>
+      "<button type='button' class='icono edit-only' title='Enviar las entradas a este grupo'>" + trazo("send") + "</button>");
+    const nombreYEstado = "<button type='button' class='persona-fila'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span></span><span class='persona-estado'></span></button>";
+    const crearFilaEntrada = modeloDeLista("li", "fila-persona", () => nombreYEstado +
+      "<button type='button' class='icono fila-mas' aria-haspopup='menu' aria-expanded='false'>" + trazo("more_vert") + "</button>");
+    const crearFilaPuerta = modeloDeLista("li", "fila-persona", () => nombreYEstado +
+      "<button type='button' class='icono cobro'></button>");
     function pintarSeccionDeGrupo(nodo, titulo, datos) {
       ponerAvatar(nodo.querySelector(".avatar"), titulo);
       ponerTexto(nodo.querySelector("h2"), titulo);
@@ -5555,15 +5570,7 @@
       const secciones = palabras.length || filtroEntradas
         ? grupos.map(s => ({ ...s, gente: s.gente.filter(coincide) })).filter(s => s.gente.length)
         : grupos;
-      conciliar(document.getElementById("entradasLista"), secciones, function (s) { return s.group.id; }, function () {
-        const nodo = crearSeccionDeGrupo();
-        nodo.firstElementChild.insertAdjacentHTML("beforeend", "<button type='button' class='icono edit-only' title='Enviar las entradas a este grupo'>" + trazo("send") + "</button>");
-        nodo.querySelector("button").addEventListener("click", function () {
-          const group = findSheetGroupById(nodo.dataset.clave);
-          if (group) abrirEnvioEntradas([group]);
-        });
-        return nodo;
-      }, function (nodo, s) {
+      conciliar(document.getElementById("entradasLista"), secciones, s => s.group.id, crearGrupoEntrada, function (nodo, s) {
         const { title, attendeeCount } = s.group;
         nodo.querySelector("header button").toggleAttribute("disabled", !s.conCorreo);
         if (nodo.tituloGrupo !== title || nodo.totalGrupo !== attendeeCount) {
@@ -5590,25 +5597,27 @@
       if (p.status === "Enviada") return dato("mark_email_read-fill", "", "Entrada enviada", "es-bien");
       return looksLikeEmailValue(p.email) ? dato("mail", "", "Sin enviar") : dato("unsubscribe", "", p.email ? "El correo está mal escrito" : "Sin correo", "es-mal");
     }
-    function crearFilaEntrada() {
-      const li = document.createElement("li");
-      li.className = "fila-persona";
-      li.innerHTML = "<button type='button' class='persona-fila'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span></span><span class='persona-estado'></span></button>" +
-        "<button type='button' class='icono fila-mas' aria-haspopup='menu' aria-expanded='false'>" + trazo("more_vert") + "</button>";
-      li.firstElementChild.addEventListener("click", function () { verGrupo(li.persona.groupId); });
-      li.lastElementChild.addEventListener("click", function () {
-        const p = li.persona;
-        const group = findSheetGroupById(p.groupId);
-        const solo = function (otra) { return otra.number === p.number; };
-        if (!group) return;
-        abrirMenu(this, "Entrada de " + p.name, [
-          state.canEdit && looksLikeEmailValue(p.email) && { texto: p.status === "Enviada" || p.status === "HA ENTRADO" ? "Volver a enviar" : "Enviar", fn: function () { abrirEnvioEntradas([group], solo); } },
-          { texto: "Descargar en PDF", fn: function () { descargarEntradas(group, solo, li.lastElementChild); } },
-          { texto: "Ver el grupo", fn: function () { verGrupo(p.groupId); } }
-        ]);
-      });
-      return li;
-    }
+    // Un único manejador incluso al vaciar el buscador y volver a mostrar la lista entera.
+    document.getElementById("entradasLista").addEventListener("click", function (event) {
+      const boton = event.target.closest("button");
+      if (!boton || boton.disabled) return;
+      const fila = boton.closest(".fila-persona");
+      if (!fila) {
+        const grupo = findSheetGroupById(boton.closest(".es-grupo").dataset.clave);
+        if (grupo) abrirEnvioEntradas([grupo]);
+        return;
+      }
+      const p = fila.persona;
+      if (boton.classList.contains("persona-fila")) return verGrupo(p.groupId);
+      const group = findSheetGroupById(p.groupId);
+      if (!group) return;
+      const solo = otra => otra.number === p.number;
+      abrirMenu(boton, "Entrada de " + p.name, [
+        state.canEdit && looksLikeEmailValue(p.email) && { texto: tieneEntrada(p) ? "Volver a enviar" : "Enviar", fn: function () { abrirEnvioEntradas([group], solo); } },
+        { texto: "Descargar en PDF", fn: function () { descargarEntradas(group, solo, boton); } },
+        { texto: "Ver el grupo", fn: function () { verGrupo(p.groupId); } }
+      ]);
+    });
     function pintarFilaEntrada(li, p) {
       const antes = li.persona;
       li.persona = p; // El código y la fila pueden cambiar aunque se vea lo mismo.
@@ -5958,7 +5967,7 @@
         const ultimo = grupos[grupos.length - 1];
         if (ultimo && ultimo.id === p.groupId) ultimo.gente.push(p); else grupos.push({ id: p.groupId, title: p.groupTitle, gente: [p] });
       });
-      conciliar(lec("Lista"), grupos, function (g) { return g.id; }, crearSeccionDeGrupo, function (nodo, g) {
+      conciliar(lec("Lista"), grupos, function (g) { return g.id; }, crearGrupoPuerta, function (nodo, g) {
         const pasados = g.gente.filter(p => p.dentro).length, total = g.gente.length;
         const { status, amount } = g.gente[0].pago, antes = nodo.resumenPuerta;
         if (!antes || antes.titulo !== g.title || antes.total !== total || antes.pasados !== pasados || antes.status !== status || antes.amount !== amount) {
@@ -5988,12 +5997,6 @@
         antes.groupTitle !== ahora.groupTitle || antes.info !== ahora.info ||
         normalizePaymentStatus(antes.pago.status) !== normalizePaymentStatus(ahora.pago.status) ||
         (!!deudaDe(ahora) && antes.pago.amount !== ahora.pago.amount);
-    }
-    function crearFilaPuerta() {
-      const fila = document.createElement("li");
-      fila.className = "fila-persona";
-      fila.innerHTML = "<button type='button' class='persona-fila'><span class='persona-quien'><span class='persona-nombre'></span><span class='persona-detalle'></span></span><span class='persona-estado'></span></button><button type='button' class='icono cobro'></button>";
-      return fila;
     }
     function pintarFilaPuerta(este, fila, p, deuda) {
       const ahora = este.marcando.has(p.clave);

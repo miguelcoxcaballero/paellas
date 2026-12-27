@@ -527,8 +527,8 @@ html.restoring-session #loginView {
 .envio .personas li + li { border-top: 1px solid var(--m-line); }
 .envio .personas label { display: flex; align-items: center; column-gap: 12px; min-height: 56px; padding: 8px 2px; cursor: pointer; }
 .envio .personas input { flex-shrink: 0; width: 19px; height: 19px; margin: 0; accent-color: var(--m-ink); scroll-margin: 12px; }
-.envio .persona-quien, .envio .persona-nombre, .envio .persona-detalle { display: block; }
-.envio .persona-detalle { margin-top: 3px; }
+:is(.envio, #entradasLista, #lectorLista) :is(.persona-quien, .persona-nombre, .persona-detalle) { display: block; }
+:is(.envio, #entradasLista, #lectorLista) .persona-detalle { margin-top: 3px; }
 .envio .envio-estado { display: block; font-size: 13px; font-weight: 600; }
 .envio .envio-estado:empty { display: none; }
 .envio .envio-estado[data-tone=good] { color: var(--m-good); }
