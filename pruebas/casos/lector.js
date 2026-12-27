@@ -161,7 +161,7 @@ module.exports = (prueba) => {
     await p.click("#lectorAnularBtn");
     await ficha(p, "¿Anular");
     await p.click("#lectorConfirmarBtn");
-    await ficha(p, "Anulada");
+    await ficha(p, "Acceso anulado");
     await p.click("#lectorSeguirBtn");
     await leer(entradas[HUGO].codigo);
     await ficha(p, "Puede entrar");

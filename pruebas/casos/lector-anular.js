@@ -66,7 +66,7 @@ module.exports = prueba => {
     const otra = await abrir(e, d, "bea");
     d.google.fallar({ si: /Registro de entradas.*append/, metodo: "POST", veces: 1, cortar: true, trasGuardar: true });
     await anular(otra, a);
-    assert.equal(await otra.textContent("#lectorFichaTitulo"), "Anulada");
+    assert.equal(await otra.textContent("#lectorFichaTitulo"), "Acceso anulado");
     assert.equal(fila[a.statusCol], "Enviada");
     assert.equal(log.length, 3);
     limpio(p, otra);
@@ -118,7 +118,7 @@ module.exports = prueba => {
     assert.equal(log.length, 3);
     assert.equal(fila[a.statusCol], "Enviada");
     assert.ok(!fila[a.scannedAtCol]);
-    assert.equal(await p.textContent("#lectorFichaTitulo"), "Anulada");
+    assert.equal(await p.textContent("#lectorFichaTitulo"), "Acceso anulado");
     limpio(p);
   });
 
