@@ -30,7 +30,8 @@ def screen(name, retries=3):
     not this app's, so answer «Wait» and look again."""
     text = capture(name)
     if retries and re.search(r"isn.t responding", text) and tap_if_present(OUT / f'{name}.xml', 'Wait'):
-        print(f'{name}: dismissed a system "isn\'t responding" dialog')
+        who = re.search(r"([^\n]{0,60}?) isn.t responding", text)
+        print(f'{name}: dismissed an "isn\'t responding" dialog:', who.group(1).strip() if who else '?')
         time.sleep(3)
         return screen(name, retries - 1)
     return text
@@ -159,8 +160,18 @@ def main(apk):
     if not re.search(r'Version B', text):
         raise SystemExit('The updater settings do not show the A/B channels')
     # A manual check reads this repository's channel catalog (B by default).
-    tap(OUT / '3-updater-settings.xml', 'Check for updates')
-    text = wait_for('4-updater-checked', r'No releases on version|up to date|newer than version|Update available|Could not check', 60)
+    # A system "isn't responding" dialog can swallow the tap: repeat it while there is no answer.
+    answer = r'No releases on version|up to date|newer than version|Update available|Could not check'
+    text = ''
+    for attempt in range(4):
+        tap(OUT / '3-updater-settings.xml', 'Check for updates')
+        time.sleep(4)
+        text = screen('4-updater-checked')
+        if re.search(answer, text, re.I):
+            break
+        print('no answer yet after tap', attempt + 1)
+    else:
+        text = wait_for('4-updater-checked', answer, 60)
     if 'Could not check' in text:
         raise SystemExit('The updater could not read updates/B.json from this repository')
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
@@ -187,3 +198,8 @@ if __name__ == '__main__':
         OUT.mkdir(exist_ok=True)
         log = adb('logcat', '-d', check=False).stdout
         (OUT / 'logcat.txt').write_text(log, encoding='utf-8')
+        # Say whose fault a slow screen is: this app's or the emulator's own.
+        lines = log.splitlines()
+        for k, line in enumerate(lines):
+            if 'ANR in ' in line:
+                print('\n'.join(lines[k:k + 14]))
