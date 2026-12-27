@@ -1,0 +1,103 @@
+"use strict";
+// Muchas inscripciones, pero una sola lectura de cada grupo por actualización de la lista.
+const assert = require("node:assert/strict");
+const { crearDelegacion } = require("../apoyo/datos");
+const { abrirGrupos, irA, limpio } = require("../apoyo/pasos");
+
+async function preparar(e, grupos = 6) {
+  const d = crearDelegacion({ grupos, latencia: 4 });
+  const p = await e.persona(d.google, "ana", { ancho: 390, alto: 844 });
+  await abrirGrupos(p, d);
+  await irA(p, "entries");
+  await p.waitForSelector("#entradasLista .fila-persona");
+  await p.evaluate(() => stopCollabPolling());
+  const filas = d.google.filas(d.hoja.id, d.PESTANA);
+  const reflejar = () => p.evaluate(rows => {
+    adoptSheetRows(state.currentSheetTitle, rows);
+    rebuildCurrentSheetGroupsModel();
+    pintarEntradas();
+  }, filas);
+  const lista = p.locator("#entradasLista .fila-persona");
+  return { p, lista, filas, reflejar };
+}
+
+module.exports = prueba => {
+  prueba("el resumen y la búsqueda usan la misma lectura de cada grupo", async e => {
+    const { p } = await preparar(e, 120);
+    const veces = await p.evaluate(() => {
+      const leer = buildTicketPeopleFromGroup, aprobados = gruposConEntradas().length;
+      let lecturas = 0;
+      try {
+        buildTicketPeopleFromGroup = function (...args) { lecturas++; return leer(...args); };
+        const recuentos = ["", "grupo", "nunca coincide"].map(q => {
+          lecturas = 0;
+          document.getElementById("entradasBuscar").value = q;
+          pintarEntradas();
+          return lecturas;
+        });
+        return { recuentos, aprobados };
+      } finally { buildTicketPeopleFromGroup = leer; }
+    });
+    assert.ok(veces.aprobados > 60);
+    assert.deepEqual(veces.recuentos, Array(3).fill(veces.aprobados));
+    limpio(p);
+  });
+
+  prueba("una lectura idéntica no reescribe botones ni mueve el foco", async e => {
+    const { p, lista } = await preparar(e);
+    const resultado = await lista.nth(1).evaluate(li => {
+      const boton = li.querySelector(".fila-mas");
+      boton.focus();
+      const mirar = new MutationObserver(() => {});
+      mirar.observe(li.closest("section"), { subtree: true, childList: true, attributes: true, characterData: true });
+      pintarEntradas();
+      const cambios = mirar.takeRecords().length;
+      mirar.disconnect();
+      return { cambios, foco: document.activeElement === boton };
+    });
+    assert.deepEqual(resultado, { cambios: 0, foco: true });
+    limpio(p);
+  });
+
+  prueba("corregir el último correo recupera la lista y mantiene la búsqueda", async e => {
+    const { p, lista, filas, reflejar } = await preparar(e);
+    const quien = await lista.nth(1).evaluate(li => li.persona);
+    const columna = campo => filas[0].indexOf("Asistente " + quien.number + " - " + campo);
+    const fila = filas[quien.sheetRow];
+    fila[columna("nombre completo")] = "Inscripción de prueba";
+    fila[columna("email UPV")] = "";
+    await reflejar();
+    await p.click("#entradasFiltroCorreo");
+    await p.fill("#entradasBuscar", "prueba inscripcion");
+    assert.equal(await lista.count(), 1);
+    assert.ok(await lista.first().evaluate(li => li.classList.contains("sin-correo")));
+    fila[columna("email UPV")] = quien.email;
+    await reflejar();
+    assert.equal(await p.inputValue("#entradasBuscar"), "prueba inscripcion");
+    assert.ok(await p.isHidden("#entradasFiltroCorreo"));
+    assert.equal(await p.getAttribute("#entradasFiltroCorreo", "aria-pressed"), "false");
+    assert.equal(await lista.count(), 1);
+    assert.equal(await lista.first().locator(".persona-detalle").textContent(), quien.email);
+    assert.match(await lista.first().locator(".fila-mas").getAttribute("aria-label"), /Inscripción de prueba/);
+    await p.fill("#entradasBuscar", "");
+    assert.equal(await lista.count(), 23);
+    limpio(p);
+  });
+
+  prueba("una fila visualmente idéntica conserva el nuevo documento al cambiar el orden de la hoja", async e => {
+    const { p, lista, filas, reflejar } = await preparar(e);
+    const quien = await lista.nth(1).evaluate(li => li.persona);
+    const dni = filas[0].indexOf("Asistente " + quien.number + " - DNI");
+    assert.ok(dni > 0);
+    filas[quien.sheetRow][dni] = "00000000T";
+    [filas[1], filas[2]] = [filas[2], filas[1]];
+    await reflejar();
+    await p.fill("#entradasBuscar", "00000000t");
+    assert.equal(await lista.count(), 1);
+    const revisada = await lista.first().evaluate(li => li.persona);
+    assert.equal(revisada.name, quien.name);
+    assert.equal(revisada.dni, "00000000T");
+    assert.notEqual(revisada.sheetRow, quien.sheetRow);
+    limpio(p);
+  });
+};
