@@ -68,6 +68,12 @@ mantienen sus sesiones separadas por origen. Consulta
 - Nunca subas una clave, keystore o contraseña, ni firmes con otra clave: Android no
   instalaría la actualización encima.
 
+## Icono
+
+Es el logo de la web. Si cambia `paella.svg`, ejecuta `node android/icono.cjs`: vuelve a dibujar
+el icono y la pantalla de inicio. El monocromo de los iconos temáticos
+(`ic_launcher_monochrome.xml`) está hecho a mano.
+
 ## Publicar una versión
 
 1. Sube `versionCode` y `versionName` en `app/build.gradle.kts` y súbelo a `main`.

@@ -1064,6 +1064,12 @@
       <div id="formularioCampos" class="formulario-campos"></div>
       <p id="formularioNota" class="formulario-nota" aria-live="polite"></p>
       <div id="formularioEstado" class="status" role="alert"></div>
+      <div id="formularioDeslizar" class="deslizar hidden">
+        <span class="deslizar-hecho"></span>
+        <span class="deslizar-texto" aria-hidden="true"></span>
+        <input type="range" min="0" max="100" step="10" value="0">
+        <span class="deslizar-mando" aria-hidden="true"><span data-ic="chevron_right"></span></span>
+      </div>
       <div class="formulario-acciones">
         <button id="formularioCancelBtn" class="btn" type="button">Cancelar</button>
         <button id="formularioOtraBtn" class="btn" type="button"></button>
@@ -7212,6 +7218,24 @@
       if (gruposPintados && gruposPintados.has(group.id) ? gruposPintados.get(group.id) !== huella : gruposPintados) destacar(boton);
       return huella;
     }
+    /** Un toque suelto no puede dar por cobrado a un grupo: se confirma deslizando. */
+    function pedirPagado(groupId) {
+      const group = findSheetGroupById(groupId);
+      if (!group || normalizePaymentStatus(group.payment.status) === GROUP_PAYMENT_STATUS_PAID) return;
+      const importe = parseEuroAmount(group.payment.amount);
+      quitarAviso("pago"); // Al cobrar varios seguidos, el aviso del anterior taparía el mando.
+      abrirFormulario({
+        titulo: group.title,
+        texto: importe ? euros(importe) : "",
+        importe: true,
+        deslizar: "Desliza: ha pagado",
+        alEnviar: function () {
+          if (!findSheetGroupById(groupId)) return void avisar("Este grupo ya no está en la hoja.");
+          cambiarPago(groupId, GROUP_PAYMENT_STATUS_PAID);
+          refreshGroupsScreen(); // Al cerrarse el diálogo, la fila y la ficha ya lo enseñan.
+        }
+      });
+    }
     /** Any change of payment can be undone from its notice. */
     async function cambiarPago(groupId, nuevo) {
       const group = findSheetGroupById(groupId);
@@ -7482,6 +7506,13 @@
       const group = findSheetGroupById(state.grupoAbierto);
       if (!group || !estaEditandoGrupos()) return;
       if (control.name === "grupoPago") {
+        if (control.value === GROUP_PAYMENT_STATUS_PAID && normalizePaymentStatus(group.payment.status) !== GROUP_PAYMENT_STATUS_PAID) {
+          // Hasta que se confirme, el panel sigue enseñando el estado que tiene.
+          panelGrupo.querySelectorAll("[name='grupoPago']").forEach(function (radio) { radio.checked = radio.value === normalizePaymentStatus(group.payment.status); });
+          marcarPago();
+          if (event.type === "change") pedirPagado(group.id);
+          return;
+        }
         marcarPago();
         if (event.type === "change") cambiarPago(group.id, control.value);
         return;
@@ -7942,7 +7973,11 @@
         const group = findSheetGroupById(boton.parentNode.firstElementChild.dataset.grupo);
         if (!group) return;
         if (boton.dataset.hacer === "rechazar") confirmarEliminarGrupo(group);
-        else { haptic("tap"); cambiarPago(group.id, seccionDeGrupo(group) === "pending" ? GROUP_PAYMENT_STATUS_PAID : GROUP_PAYMENT_STATUS_PENDING); }
+        else {
+          haptic("tap");
+          if (seccionDeGrupo(group) === "pending") pedirPagado(group.id);
+          else cambiarPago(group.id, GROUP_PAYMENT_STATUS_PENDING);
+        }
         return;
       }
       const fila = event.target.closest("[data-grupo]");
@@ -7971,6 +8006,8 @@
       const texto = document.getElementById("formularioTexto");
       texto.textContent = config.texto || "";
       texto.classList.toggle("hidden", !config.texto);
+      texto.classList.toggle("es-importe", !!config.importe);
+      prepararDeslizar(config.deslizar);
       const dibujo = document.getElementById("formularioDibujo");
       dibujo.classList.toggle("hidden", !config.dibujo);
       if (config.dibujo) dibujo.src = config.dibujo;
@@ -8043,8 +8080,8 @@
     }
     function enfocarFormulario() {
       if (!formulario) return;
-      const control = document.querySelector("#formularioCampos label:not(.hidden) input, #formularioCampos label:not(.hidden) select") || document.getElementById("formularioConfirmarBtn");
-      if (control.select) control.addEventListener("focus", function () { control.select(); }, { once: true });
+      const control = document.querySelector("#formularioCampos label:not(.hidden) input, #formularioCampos label:not(.hidden) select, #formularioDeslizar:not(.hidden) input") || document.getElementById("formularioConfirmarBtn");
+      if (control.select && control.type !== "range") control.addEventListener("focus", function () { control.select(); }, { once: true });
       enfocar(control);
     }
     function valoresFormulario() {
@@ -8076,6 +8113,63 @@
       event.preventDefault();
       paradas[event.shiftKey ? paradas.length - 1 : 0].focus();
     });
+    /* Deslizar para confirmar: hay que coger el mando y llevarlo hasta el final. Si se suelta
+       antes, vuelve a su sitio. Con el teclado, flechas o Fin. */
+    const deslizar = document.getElementById("formularioDeslizar");
+    const deslizarControl = deslizar.querySelector("input"), deslizarMando = deslizar.querySelector(".deslizar-mando");
+    let arrastre = null;
+    function ponerDeslizar(valor) {
+      deslizar.style.setProperty("--v", valor);
+      deslizar.classList.toggle("al-final", valor >= 0.92);
+      deslizarControl.value = Math.round(valor * 100);
+    }
+    function prepararDeslizar(texto) {
+      arrastre = null;
+      deslizar.classList.remove("se-arrastra");
+      deslizar.classList.toggle("hidden", !texto);
+      document.getElementById("formularioConfirmarBtn").classList.toggle("hidden", !!texto);
+      deslizar.querySelector(".deslizar-texto").textContent = texto || "";
+      deslizarControl.setAttribute("aria-label", texto || "");
+      ponerDeslizar(0);
+    }
+    function terminarDeslizar() {
+      if (!formulario || formulario.deslizado) return;
+      formulario.deslizado = true;
+      ponerDeslizar(1);
+      haptic("confirm");
+      enviarFormulario(false).finally(function () {
+        // Sigue abierto solo si algo ha fallado: se puede volver a deslizar.
+        if (formulario && formulario.deslizado) { formulario.deslizado = false; ponerDeslizar(0); }
+      });
+    }
+    deslizarMando.addEventListener("pointerdown", function (event) {
+      if (arrastre || !event.isPrimary || event.button || !formulario || formulario.enviando) return;
+      event.preventDefault();
+      arrastre = { id: event.pointerId, x: event.clientX, ancho: deslizar.clientWidth - deslizar.clientHeight, valor: 0 };
+      deslizarMando.setPointerCapture(event.pointerId);
+      deslizar.classList.add("se-arrastra");
+      deslizarControl.focus({ preventScroll: true });
+    });
+    deslizarMando.addEventListener("pointermove", function (event) {
+      if (!arrastre || event.pointerId !== arrastre.id) return;
+      arrastre.valor = Math.min(1, Math.max(0, (event.clientX - arrastre.x) / arrastre.ancho));
+      ponerDeslizar(arrastre.valor);
+    });
+    function soltarDeslizar(event) {
+      if (!arrastre || event.pointerId !== arrastre.id) return;
+      const llega = event.type === "pointerup" && arrastre.valor >= 0.92;
+      arrastre = null;
+      deslizar.classList.remove("se-arrastra");
+      if (llega) terminarDeslizar(); else ponerDeslizar(0);
+    }
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (tipo) { deslizarMando.addEventListener(tipo, soltarDeslizar); });
+    deslizarControl.addEventListener("input", function () {
+      if (arrastre) return;
+      const valor = Number(this.value) / 100;
+      ponerDeslizar(valor);
+      if (valor === 1) terminarDeslizar();
+    });
+    deslizarControl.addEventListener("blur", function () { if (!arrastre && !(formulario && formulario.deslizado)) ponerDeslizar(0); });
     function cerrarFormulario() {
       if (!formulario) return true;
       if (formulario.enviando) return false;
@@ -8087,6 +8181,7 @@
     }
     async function enviarFormulario(otra) {
       if (!formulario || formulario.enviando) return;
+      if (formulario.config.deslizar && !formulario.deslizado) return; // Ni Intro ni un toque suelto confirman.
       const actual = formulario;
       const estado = document.getElementById("formularioEstado");
       const tarjeta = document.getElementById("formularioCard");

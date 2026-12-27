@@ -31,6 +31,17 @@ function grupo(d, responsable) {
 }
 const guardado = (pagina) => pagina.waitForFunction(() => !hasPendingChanges() && !state.saveInFlight, null, { timeout: 12000 });
 const aviso = (pagina, texto) => pagina.waitForSelector("text=" + texto, { timeout: 12000 });
+/** Arrastra el mando de «desliza para confirmar» hasta esa parte del recorrido y lo suelta. */
+async function deslizar(pagina, parte = 1) {
+  await pagina.waitForSelector("#formularioModal.visible #formularioDeslizar:not(.hidden)");
+  await pagina.evaluate(() => Promise.all(document.getElementById("formularioCard").getAnimations().map((a) => a.finished.catch(() => {}))));
+  const barra = await pagina.locator("#formularioDeslizar").boundingBox(), mando = await pagina.locator(".deslizar-mando").boundingBox();
+  const x = mando.x + mando.width / 2, y = mando.y + mando.height / 2;
+  await pagina.mouse.move(x, y);
+  await pagina.mouse.down();
+  await pagina.mouse.move(x + (barra.width - barra.height) * parte, y, { steps: 8 });
+  await pagina.mouse.up();
+}
 function limpio(...paginas) { paginas.forEach((p) => assert.deepStrictEqual(p.errores, [])); }
 
-module.exports = { abrirGrupos, irA, abrirFicha, campo, poner, abrirPersona, grupo, guardado, aviso, limpio, hasta };
+module.exports = { abrirGrupos, irA, abrirFicha, campo, poner, abrirPersona, grupo, guardado, aviso, limpio, hasta, deslizar };

@@ -2,7 +2,7 @@
 // Al salir de una hoja no debe quedar en la página nadie de sus listas, tampoco oculto.
 const assert = require("node:assert/strict");
 const { crearDelegacion } = require("../apoyo/datos");
-const { abrirGrupos, irA, abrirFicha, limpio } = require("../apoyo/pasos");
+const { abrirGrupos, irA, abrirFicha, limpio, deslizar } = require("../apoyo/pasos");
 const LUCIA = "Lucía Ferrer Mas";
 
 const quedan = p => p.evaluate(() => {
@@ -46,6 +46,7 @@ module.exports = prueba => {
     assert.deepEqual(await visto(), await elegido());
     for (const estado of await p.evaluate(() => [GROUP_PAYMENT_STATUS_PARTIAL, GROUP_PAYMENT_STATUS_PENDING, GROUP_PAYMENT_STATUS_PAID])) {
       await p.evaluate(v => { [...document.getElementsByName("grupoPago")].find(r => r.value === v).click(); }, estado);
+      if (estado === "Pagado") await deslizar(p);
       assert.deepEqual(await visto(), [estado]);
     }
     await p.waitForFunction(() => !hasPendingChanges());
