@@ -4620,7 +4620,7 @@
       await lotesLector(hoja, cambios);
       return true;
     }
-    async function emitirEntradas(ids, filtro) {
+    async function emitirEntradas(ids, filtro, { permitirVacio = false } = {}) {
       const hoja = hojaDeEntradas(), { title, vigente } = hoja;
       // No emitir códigos si el título o los logos todavía están en disputa.
       await esperarEdicionDeEntrada();
@@ -4635,7 +4635,7 @@
         return gente;
       };
       const revisar = function (gente) {
-        if (!gente.length) throw errorGoogle("No hay entradas que emitir: el grupo tiene que estar al menos pendiente de pago.", {});
+        if (!gente.length && !permitirVacio) throw errorGoogle("No hay entradas que emitir: el grupo tiene que estar al menos pendiente de pago.", {});
         if (gente.some(function (p) { return !p.code; })) throw errorGoogle(state.canEdit ? "No se ha podido guardar el código de alguna entrada. Vuelve a intentarlo." : "Estas entradas todavía no tienen código. Tiene que emitirlas alguien que pueda editar la hoja.", {});
         return gente;
       };
@@ -4668,6 +4668,7 @@
         if (await completarColumnasQR(hoja, model, info.sheetId, info.columnCount)) {
           model = await leer();
           elegidas = reunir(model);
+          if (!elegidas.length) return revisar(elegidas);
           usados = comprobarCodigos(model, elegidas);
         }
         permitirEscritura();
@@ -5120,13 +5121,19 @@
         state.entradasParentFolderId = padre;
         const design = await disenoParaEntradas();
         if (actual.parar || !envioVigente(actual)) throw errorGoogle("Envío detenido.");
-        const claves = new Set(filas.map(function (f) { return f.persona.key; }));
-        const gente = await emitirEntradas(Array.from(new Set(filas.map(function (f) { return f.persona.groupId; }))), function (p) { return claves.has(p.key); });
+        // Comprobar a quién se marcó antes de escribir en la hoja. La plaza puede tener nuevo titular.
+        const marcadas = indiceEntradas(filas.map(f => f.persona), "key");
+        const grupos = Array.from(new Set(filas.map(f => f.persona.groupId)));
+        const gente = await emitirEntradas(grupos, p => {
+          const anterior = marcadas.get(p.key);
+          return mismoDestinatario(p, anterior) && (!anterior.guardado || anterior.code === p.code);
+        }, { permitirVacio: true });
+        const emitidas = indiceEntradas(gente, "key");
         let evento, carpeta, comprobar;
         for (const fila of filas) {
           if (actual.parar || !envioVigente(actual)) break;
           const anterior = fila.persona;
-          const emitida = gente.find(function (p) { return p.key === anterior.key; });
+          const emitida = emitidas.get(anterior.key);
           const grupo = findSheetGroupById(anterior.groupId);
           const persona = emitida && grupo && canEmitTicketsForPaymentStatus(grupo.payment.status) &&
             buildTicketPeopleFromGroup(grupo).find(function (p) { return p.key === anterior.key && p.code === emitida.code; });

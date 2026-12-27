@@ -106,10 +106,28 @@ module.exports = prueba => {
     const d = crearDelegacion();
     const { p, info, fila, enviar } = await preparar(e, d, "ana");
     cambiar(d, info, "Responsable - email UPV", "otra." + info.email);
+    const inicio = d.google.registro.length;
     await enviar();
+    assert.ok(!d.google.registro.slice(inicio).some(r => r.metodo !== "GET"), "La dirección había cambiado antes de emitir");
     assert.equal(d.google.avisos.length, 0);
     assert.equal(pdfs(d).length, 0);
     assert.match(await fila.locator(".envio-estado").textContent(), /cambiado/i);
+    limpio(p);
+  });
+
+  prueba("una persona sustituida antes de emitir no recibe ni la marca de su fila, el resto de la tanda sí", async e => {
+    const d = crearDelegacion();
+    const { p, info, fila, enviar } = await preparar(e, d, "ana");
+    const otra = p.locator("#envioLista li").nth(1);
+    await otra.locator("input").check();
+    const siguiente = await otra.evaluate(f => f.persona);
+    const anterior = grupo(d, info.name)[situacion];
+    cambiar(d, info, "Responsable - email UPV", "otra." + info.email);
+    await enviar();
+    assert.deepEqual(d.google.avisos.map(a => a.para), [siguiente.email]);
+    assert.match(await fila.locator(".envio-estado").textContent(), /cambiado/i);
+    assert.equal(grupo(d, info.name)[situacion] || "", anterior || "");
+    assert.equal(pdfs(d).length, 1);
     limpio(p);
   });
 
