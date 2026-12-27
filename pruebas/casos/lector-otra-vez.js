@@ -109,7 +109,33 @@ module.exports = prueba => {
     limpio(p);
   });
 
-  prueba("suena un pitido agudo si vale y dos graves si hay un problema", async e => {
+  prueba("tras anular se le puede dejar entrar en el momento, o volver sin apuntar nada", async e => {
+    const { p, a, escanear, registro } = await dentro(e);
+    await p.click("#lectorAnularBtn");
+    await p.click("#lectorConfirmarBtn");
+    await quieta(p);
+    assert.equal(await titulo(p), "Acceso anulado");
+    assert.ok((await p.textContent("#lectorFichaDatos")).includes(a.name));
+    assert.deepEqual(await botones(p), ["Dejar entrar", "Volver a la lista"]);
+    await p.click("#lectorSeguirBtn");
+    assert.equal(await p.isVisible("#lectorFicha"), false);
+    assert.deepEqual(registro().map(f => f[4]), ["Entra", "Anulada"]);
+    await escanear();
+    await p.click("#lectorConfirmarBtn");
+    await quieta(p);
+    await p.click("#lectorSeguirBtn");
+    await escanear();
+    await p.click("#lectorAnularBtn");
+    await p.click("#lectorConfirmarBtn");
+    await quieta(p);
+    await p.click("#lectorConfirmarBtn");
+    await quieta(p);
+    assert.equal(await titulo(p), "Dentro");
+    assert.deepEqual(registro().map(f => f[4]), ["Entra", "Anulada", "Entra", "Anulada", "Entra"]);
+    limpio(p);
+  });
+
+  prueba("suenan cosas distintas al leer la entrada, al dejar entrar y si hay un problema", async e => {
     const d = crearDelegacion();
     const p = await puerta(e, "ana", d);
     const notas = await p.evaluate(async () => {
@@ -120,13 +146,28 @@ module.exports = prueba => {
         return o;
       };
       const tocar = async tipo => { oidas.length = 0; playScanBeep(tipo); await new Promise(r => setTimeout(r, 400)); return oidas.slice(); };
-      try { return { bien: await tocar("valid"), mal: await tocar("error") }; }
+      try { return { bien: await tocar("valid"), mal: await tocar("error"), pasa: await tocar("pasa") }; }
       finally { AudioContext.prototype.createOscillator = crear; }
     });
     assert.equal(new Set(notas.bien.map(n => n.t)).size, 1);
     assert.ok(notas.bien.every(n => n.hz > 2000));
     assert.equal(new Set(notas.mal.map(n => n.t)).size, 2);
-    assert.ok(notas.mal.every(n => n.hz < 500));
+    assert.ok(notas.mal.every(n => n.hz < 1200));
+    const suben = notas.pasa.slice().sort((x, y) => x.t - y.t);
+    assert.equal(new Set(suben.map(n => n.t)).size, 2);
+    assert.ok(suben[suben.length - 3].hz > suben[0].hz);
+    // Leer una entrada y pulsar «Dejar entrar» no suenan igual.
+    const usados = await p.evaluate(async () => {
+      const antes = playScanBeep, tipos = [];
+      window.playScanBeep = playScanBeep = t => tipos.push(t);
+      try {
+        alLeerQr(lector.gente[0].clave);
+        document.getElementById("lectorConfirmarBtn").click();
+        while (lector.ocupado) await new Promise(r => setTimeout(r, 20));
+      } finally { playScanBeep = antes; }
+      return tipos;
+    });
+    assert.deepEqual(usados, ["valid", "pasa"]);
     limpio(p);
   });
 };

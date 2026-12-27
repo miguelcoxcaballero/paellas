@@ -2,7 +2,7 @@
 const assert = require("assert"), fs = require("fs");
 const { crearDelegacion } = require("../apoyo/datos");
 const { pausa, hasta, desbordes } = require("../apoyo/navegador");
-const { abrirGrupos, irA, abrirFicha, campo, poner, abrirPersona, grupo, guardado, limpio } = require("../apoyo/pasos");
+const { abrirGrupos, irA, abrirFicha, campo, poner, abrirPersona, grupo, guardado, limpio, deslizar } = require("../apoyo/pasos");
 const LUCIA = "Lucía Ferrer Mas", PAULA = "Paula Navarro Gisbert", TERESA = "Teresa Blanco Ureña";
 const formulario = "#formularioModal.visible";
 const c = (clave) => formulario + " [name='" + clave + "'], " + formulario + " [data-clave='" + clave + "']";
@@ -129,10 +129,58 @@ module.exports = (prueba) => {
     limpio(p);
   });
 
+  prueba("un toque suelto no da por pagado a un grupo: hay que deslizar hasta el final", async (e) => {
+    const { d, p } = await listo(e);
+    const estado = () => grupo(d, PAULA)["Pago - estado"];
+    const abierto = () => p.evaluate(() => !!document.querySelector("#formularioModal.visible #formularioDeslizar:not(.hidden)"));
+    const boton = p.locator(".grupo:has-text('" + PAULA + "') [data-hacer='cobrar']");
+    await boton.click();
+    assert.ok(await abierto());
+    assert.strictEqual(await p.textContent("#formularioTitulo"), PAULA);
+    // Ni tocar el final de la barra, ni Intro, ni soltar a medias.
+    const caja = await p.locator("#formularioDeslizar").boundingBox();
+    await p.mouse.click(caja.x + caja.width - 20, caja.y + caja.height / 2);
+    await p.keyboard.press("Enter");
+    await deslizar(p, 0.7);
+    assert.ok(await abierto());
+    assert.strictEqual(await p.evaluate(() => document.getElementById("formularioDeslizar").style.getPropertyValue("--v")), "0");
+    await p.click("#formularioCancelBtn");
+    assert.strictEqual(await abierto(), false);
+    // En la ficha, «Pagado» no se queda elegido hasta confirmarlo.
+    await abrirFicha(p, PAULA);
+    const elegido = () => p.evaluate(() => [...document.getElementsByName("grupoPago")].find((r) => r.checked).value);
+    const antes = await elegido();
+    await p.locator(".es-pago label:has-text('Pagado')").click();
+    assert.ok(await abierto());
+    assert.strictEqual(await elegido(), antes);
+    await p.keyboard.press("Escape");
+    assert.strictEqual(await elegido(), antes);
+    await guardado(p);
+    assert.strictEqual(estado(), "Pendiente de pago");
+    // Con el teclado también se puede.
+    await p.locator(".es-pago label:has-text('Pagado')").click();
+    await p.locator("#formularioDeslizar input").press("End");
+    await hasta(() => estado() === "Pagado", "el cobro llega a la hoja");
+    // Al cobrar otro a continuación, el aviso del anterior no tapa el mando.
+    await p.evaluate(() => { cambiarPago(state.grupoAbierto, GROUP_PAYMENT_STATUS_PENDING); });
+    await p.waitForSelector(".aviso-accion:has-text('Deshacer')");
+    await p.locator(".es-pago label:has-text('Pagado')").click();
+    await p.waitForFunction(() => !document.querySelector(".aviso-accion"));
+    await deslizar(p);
+    assert.strictEqual(await elegido(), "Pagado");
+    assert.strictEqual(await abierto(), false);
+    // Otro diálogo sigue teniendo su botón de siempre.
+    await p.click("[data-panel='eliminar']");
+    assert.ok(await p.isVisible("#formularioConfirmarBtn"));
+    assert.strictEqual(await abierto(), false);
+    limpio(p);
+  });
+
   prueba("cobrar y aceptar desde la fila, y deshacerlo", async (e) => {
     const { d, p } = await listo(e);
     const fila = (n) => p.locator(".grupo:has-text('" + n + "')");
     await fila(PAULA).locator("[data-hacer='cobrar']").click();
+    await deslizar(p);
     await hasta(() => grupo(d, PAULA)["Pago - estado"] === "Pagado", "el cobro llega a la hoja");
     assert.strictEqual(await p.evaluate(() => document.body.classList.contains("group-panel-open")), false);
     await p.click(".aviso-accion:has-text('Deshacer')");

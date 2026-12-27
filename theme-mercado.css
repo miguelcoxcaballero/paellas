@@ -505,6 +505,19 @@ html.restoring-session #loginView {
 .formulario-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
 .formulario-campos:empty, .formulario-nota:empty, .formulario .status:empty { display: none; }
 .formulario-nota { margin: 0; font-size: 14px; color: var(--m-muted); }
+.formulario:has(.es-importe) .formulario-titulo { text-align: center; }
+.formulario-texto.es-importe { margin: 0; text-align: center; color: var(--m-ink); font: 600 40px/1.1 var(--m-head); }
+/* Deslizar para confirmar. --v va de 0 a 1; el mando es lo único que se puede coger. */
+.deslizar { --v: 0; position: relative; height: 60px; margin-top: 10px; overflow: hidden; border-radius: 30px; background: var(--m-good-s); color: var(--m-good); -webkit-user-select: none; user-select: none; }
+.deslizar:has(input:focus-visible) { outline: 2.5px solid var(--m-ink); outline-offset: 2px; }
+.deslizar input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.deslizar-hecho { position: absolute; inset: 0 auto 0 0; width: calc(60px + var(--v) * (100% - 60px)); border-radius: 30px; background: var(--m-good); opacity: calc(.25 + var(--v) * .75); transition: width .3s cubic-bezier(.2, .8, .2, 1), opacity .3s; }
+.deslizar-texto { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 16px 0 64px; font-size: 16.5px; font-weight: 650; opacity: calc(1 - var(--v) * 1.8); pointer-events: none; }
+.deslizar-mando { position: absolute; top: 4px; left: calc(4px + var(--v) * (100% - 60px)); width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; background: var(--m-good); color: #fff; cursor: grab; touch-action: none; transition: left .3s cubic-bezier(.2, .8, .2, 1), background .15s, color .15s; }
+.deslizar-mando .ic { width: 28px; height: 28px; }
+.deslizar.se-arrastra :is(.deslizar-hecho, .deslizar-mando) { transition: background .15s, color .15s; }
+.deslizar.se-arrastra .deslizar-mando { cursor: grabbing; }
+.deslizar.al-final .deslizar-mando { background: #fff; color: var(--m-good); }
 .formulario-acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .formulario .status { margin: 0; }
 .status.error, .status[data-tone="error"] { color: var(--m-bad) !important; }
