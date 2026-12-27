@@ -5377,13 +5377,15 @@
       let total = 0, con = 0, dentro = 0, sinCorreo = 0;
       const grupos = gruposConEntradas().map(group => {
         const gente = buildTicketPeopleFromGroup(group);
+        let conCorreo = false;
         total += gente.length;
         for (const p of gente) {
           if (tieneEntrada(p)) con++;
           if (p.status === "HA ENTRADO") dentro++;
           if (FILTROS_ENTRADAS.entradasFiltroCorreo(p)) sinCorreo++;
+          else conCorreo = true;
         }
-        return { group, gente };
+        return { group, gente, conCorreo };
       });
       if (!sinCorreo && filtroEntradas === "entradasFiltroCorreo") filtroEntradas = "";
       pintarBarra(document.getElementById("entradasResumen"), total && {
@@ -5394,7 +5396,7 @@
         datos: (sinCorreo ? dato("unsubscribe", String(sinCorreo), cuantos(sinCorreo, "persona", "personas") + " sin correo", "es-mal") : "") +
           (dentro ? dato("confirmation_number", dentro + "/" + total, "Han entrado " + dentro + " de " + total) : "")
       });
-      document.getElementById("entradasEnviarBtn").disabled = !total;
+      document.getElementById("entradasEnviarBtn").toggleAttribute("disabled", total === sinCorreo);
       const pdf = document.getElementById("entradasPdfBtn");
       pdf.disabled = !total || pdf.classList.contains("esperando");
       document.getElementById("entradasBarra").classList.toggle("sin-gente", !total);
@@ -5408,7 +5410,7 @@
         return palabras.every(t => texto.includes(t));
       };
       const secciones = palabras.length || filtroEntradas
-        ? grupos.map(({ group, gente }) => ({ group, gente: gente.filter(coincide) })).filter(s => s.gente.length)
+        ? grupos.map(s => ({ ...s, gente: s.gente.filter(coincide) })).filter(s => s.gente.length)
         : grupos;
       conciliar(document.getElementById("entradasLista"), secciones, function (s) { return s.group.id; }, function () {
         const nodo = crearSeccionDeGrupo();
@@ -5420,6 +5422,7 @@
         return nodo;
       }, function (nodo, s) {
         const { title, attendeeCount } = s.group;
+        nodo.querySelector("header button").toggleAttribute("disabled", !s.conCorreo);
         if (nodo.tituloGrupo !== title || nodo.totalGrupo !== attendeeCount) {
           pintarSeccionDeGrupo(nodo, title, dato("group", String(attendeeCount), cuantos(attendeeCount, "persona", "personas")));
           nodo.querySelector("header button").setAttribute("aria-label", "Enviar las entradas al grupo de " + title);
@@ -5456,7 +5459,7 @@
         const solo = function (otra) { return otra.number === p.number; };
         if (!group) return;
         abrirMenu(this, "Entrada de " + p.name, [
-          state.canEdit && p.email && { texto: p.status === "Enviada" || p.status === "HA ENTRADO" ? "Volver a enviar" : "Enviar", fn: function () { abrirEnvioEntradas([group], solo); } },
+          state.canEdit && looksLikeEmailValue(p.email) && { texto: p.status === "Enviada" || p.status === "HA ENTRADO" ? "Volver a enviar" : "Enviar", fn: function () { abrirEnvioEntradas([group], solo); } },
           { texto: "Descargar en PDF", fn: function () { descargarEntradas(group, solo, li.lastElementChild); } },
           { texto: "Ver el grupo", fn: function () { verGrupo(p.groupId); } }
         ]);

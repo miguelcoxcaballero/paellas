@@ -84,6 +84,52 @@ module.exports = prueba => {
     limpio(p);
   });
 
+  prueba("una dirección incorrecta no ofrece un envío imposible y conserva la descarga", async e => {
+    const { p, lista, filas, reflejar } = await preparar(e);
+    const fila = lista.nth(1);
+    const quien = await fila.evaluate(li => li.persona);
+    const columna = filas[0].indexOf("Asistente " + quien.number + " - email UPV");
+    assert.ok(columna > 0);
+    filas[quien.sheetRow][columna] = "sin dominio";
+    await reflejar();
+    assert.ok(await fila.evaluate(li => li.classList.contains("sin-correo")));
+    await fila.locator(".fila-mas").click();
+    const menu = p.locator('[role="menu"]:visible');
+    assert.equal(await menu.getByText("Descargar en PDF").count(), 1);
+    assert.equal(await menu.getByText(/Enviar/i).count(), 0);
+    await p.keyboard.press("Escape");
+    filas[quien.sheetRow][columna] = quien.email;
+    await reflejar();
+    await fila.locator(".fila-mas").click();
+    assert.equal(await menu.getByText(/Enviar/i).count(), 1);
+    limpio(p);
+  });
+
+  prueba("Enviar solo se habilita si hay algún correo válido en ese grupo o en la lista", async e => {
+    const { p, filas, reflejar } = await preparar(e);
+    const primera = await p.locator("#entradasLista .fila-persona").nth(1).evaluate(li => li.persona);
+    const columna = filas[0].indexOf("Asistente " + primera.number + " - email UPV");
+    const todas = p.locator("#entradasEnviarBtn"), grupos = p.locator("#entradasLista header button");
+    const columnas = filas[0].flatMap((t, i) => /email UPV$/.test(t) ? [i] : []);
+    assert.ok(columnas.length > 1 && columna > 0);
+    for (const fila of filas.slice(1)) for (const col of columnas) if (fila[col]) fila[col] = "";
+    await reflejar();
+    assert.ok(await todas.isDisabled());
+    assert.ok(await p.isEnabled("#entradasPdfBtn"));
+    assert.ok(await grupos.count() >= 2);
+    assert.equal(await grupos.evaluateAll(botones => botones.filter(b => !b.disabled).length), 0);
+    filas[primera.sheetRow][columna] = primera.email;
+    await reflejar();
+    assert.ok(await todas.isEnabled());
+    assert.equal(await grupos.evaluateAll(botones => botones.filter(b => !b.disabled).length), 1);
+    await grupos.first().click();
+    await p.waitForSelector("#envioModal.visible");
+    assert.equal(await p.locator("#envioLista input:checked").count(), 1);
+    assert.ok(await p.isEnabled("#envioConfirmarBtn"));
+    await p.keyboard.press("Escape");
+    limpio(p);
+  });
+
   prueba("una fila visualmente idéntica conserva el nuevo documento al cambiar el orden de la hoja", async e => {
     const { p, lista, filas, reflejar } = await preparar(e);
     const quien = await lista.nth(1).evaluate(li => li.persona);
