@@ -6567,7 +6567,7 @@
     function mostrarFichaActual(este, p) {
       const ahora = buscarEnLector(este, p.clave);
       if (ahora) abrirFichaLector(ahora);
-      else cerrarFichaLector();
+      else mostrarCodigoInvalido(este, este.porCodigo?.get(p.clave) === null ? codigoRepetido : codigoRetirado);
       return ahora;
     }
     async function comprobarDeNuevo(p, anulacion) {

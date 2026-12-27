@@ -705,4 +705,34 @@ module.exports = prueba => {
       limpio(t.p);
     });
   }
+
+  for (const [cambio, aviso] of [["repetido", "Código repetido"], ["retirado", "Ya no está en la lista"]]) {
+    for (const repetir of [false, true]) prueba("Comprobar explica qué pasó con el código " + cambio + (repetir ? " al repetir" : " al entrar"), async e => {
+      const t = await puerta(e);
+      await t.ficha();
+      if (repetir) {
+        await t.pulsar();
+        await t.pulsar("Seguir");
+        await t.ficha();
+      }
+      t.corte({ despues: () => {
+        t.cambiar(cambio);
+        t.d.google.fallar({ si: /values:batchGet/, metodo: "GET", veces: 1, cuerpo: { valueRanges: [] } });
+      } });
+      await t.pulsar(repetir ? "OtraVez" : "Confirmar");
+      assert.equal(await t.titulo(), "Sin confirmar");
+      await t.pulsar();
+      assert.equal(await t.p.isVisible("#lectorFicha"), true);
+      assert.equal(await t.titulo(), aviso);
+      assert.equal(await t.p.locator("#lectorFichaDatos strong").count(), 0);
+      assert.equal(await t.p.isVisible("#lectorConfirmarBtn"), false);
+      assert.equal(await t.p.isVisible("#lectorOtraVezBtn"), false);
+      assert.equal(await t.p.isVisible("#lectorAnularBtn"), false);
+      assert.equal(await t.p.textContent("#lectorSeguirBtn"), "Cerrar");
+      assert.deepEqual(t.registro().map(f => f[4]), repetir ? ["Entra", "Entra otra vez"] : ["Entra", "Anulada"]);
+      await t.pulsar("Seguir");
+      assert.equal(await t.p.isVisible("#lectorFicha"), false);
+      limpio(t.p);
+    });
+  }
 };
