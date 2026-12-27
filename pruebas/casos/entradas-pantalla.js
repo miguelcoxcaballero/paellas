@@ -112,4 +112,37 @@ module.exports = prueba => {
     }
     limpio(p);
   });
+
+  for (const usuario of ["ana", "carles"]) prueba("al girar el móvil se ve la primera persona sin perder los totales " +
+    (usuario === "ana" ? "en edición" : "en lectura"), async e => {
+    const p = await preparar(e, false, usuario);
+    await p.evaluate(() => document.fonts.ready);
+    for (const [w, h] of [[568, 320], [640, 360], [667, 375], [740, 412], [760, 360]]) {
+      await cambiar(p, w, h);
+      const estado = await p.evaluate(() => {
+        const caja = s => document.querySelector(s).getBoundingClientRect();
+        const fila = caja("#entradasLista .fila-persona"), nota = caja("#entradasNota"), barra = caja("#entradasResumen .cobro-barra");
+        const opciones = [".fila-persona .persona-fila", "#entradasEnviarBtn", "#entradasDisenoBtn", "#entradasPdfBtn"];
+        const activas = opciones.filter(s => caja(s).width > 0).every(s => {
+          const r = caja(s);
+          return document.querySelector(s).contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        });
+        return { visible: fila.bottom <= caja(".barra-abajo").top + 1, activas,
+          totales: nota.height > 0 && barra.width > 0 && barra.bottom <= caja("#entradasBuscar").top };
+      });
+      assert.deepEqual(estado, { visible: true, activas: true, totales: true }, String(w));
+      assert.deepEqual(await desbordes(p), [], String(w));
+    }
+    await cambiar(p, 568, 320);
+    await p.focus("#entradasBuscar");
+    await p.evaluate(() => {
+      Object.defineProperty(visualViewport, "height", { get: () => 230, configurable: true });
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
+    await p.waitForFunction(() => document.documentElement.classList.contains("keyboard-open"));
+    assert.ok(await p.isHidden("#entradasResumen .cobro-barra"));
+    assert.ok(await p.isHidden("#entradasEnviarBtn"));
+    assert.ok(await p.isVisible("#entradasBuscar"));
+    limpio(p);
+  });
 };

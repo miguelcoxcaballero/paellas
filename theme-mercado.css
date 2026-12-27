@@ -1078,11 +1078,26 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
   #entradasBarra .barra-buscar { padding-inline: 12px !important; margin-right: 4px; }
   #entradasLista .personas { padding-left: 12px; }
 }
-/* girado o con el teclado abierto: que se vean la búsqueda y el primer resultado */
-@media (min-width: 500px) and (max-width: 760px) and (max-height: 380px) {
-  html:not(.keyboard-open) .entradas:has(#entradasBuscar:not(:placeholder-shown)) .vista-cima { display: flex; float: right; margin-left: 12px; }
+/* En horizontal, dos filas dejan visible a la primera persona sin taparla con la navegación. */
+@media (min-width: 500px) and (max-width: 760px) and (max-height: 428px) {
+  html:not(.keyboard-open) #sheetEntriesView:not(.hidden-panel):has(#entradasResumen:not(.hidden)) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: start; column-gap: 12px; padding-top: 6px;
+  }
+  html:not(.keyboard-open) .entradas .vista-cima:has(#entradasResumen:not(.hidden)) { display: contents; }
+  #entradasResumen:not(.hidden) { display: grid; grid-template-columns: minmax(min-content, 1fr) auto; gap: 4px 12px; margin-bottom: 6px; }
+  #entradasResumen .cobro-importes > span { gap: 3px; }
+  #entradasResumen .cobro-importes .ic, #entradasResumen .dato .ic { width: 20px; }
+  #entradasResumen .datos { grid-area: 1 / 2 / span 2; gap: 4px 12px; }
+  #entradasResumen .dato { font-size: 16px; gap: 4px; }
+  #entradasNota { grid-area: 1 / 2; margin: 0 0 6px; justify-self: end; }
+  #entradasBarra { grid-area: 2 / 1; margin-top: 0; gap: 2px; margin-right: -4px; }
+  #entradasBarra .barra-buscar { padding-inline: 12px !important; margin-right: 4px; }
+  #entradasEnviarBtn { grid-area: 2 / 2; }
+  .read-only #entradasBarra { grid-column: 1 / -1; }
+  #entradasLista { grid-area: 3 / 1 / auto / -1; }
+  #entradasVacia { grid-area: 4 / 1 / auto / -1; }
+  #entradasLista .es-grupo > header { min-height: 46px; }
   .entradas:has(#entradasBuscar:not(:placeholder-shown)) #entradasResumen { display: none; }
-  .entradas:has(#entradasBuscar:not(:placeholder-shown)) #entradasBarra { margin-top: 0; }
 }
 html.keyboard-open #sheetEntriesView .vista-cima,
 html.keyboard-open #entradasNota { display: none; }
