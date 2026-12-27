@@ -560,6 +560,16 @@ html.restoring-session #loginView {
   .envio .formulario-acciones .btn { font-size: 14px; padding-inline: 4px !important; }
   .envio textarea { height: 100%; }
 }
+/* En horizontal el total puede tener cuatro cifras incluso con el teclado abierto. */
+@container envio (min-width: 510px) and (max-width: 620px) and (max-height: 460px) {
+  #envioModal #envioCard { grid-template-columns: minmax(0, 1fr) minmax(248px, 1fr); column-gap: 12px; }
+  .envio .formulario-acciones { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .envio .formulario-acciones .btn { white-space: normal; line-height: 1.15; }
+  .envio .envio-todas { gap: 6px; }
+  .envio-todas .ic { display: none; }
+  .envio .personas label { column-gap: 8px; }
+  .envio .persona-detalle { font-size: 13px; }
+}
 @media (max-width: 760px) {
   .modal-card.formulario { padding: 30px 18px calc(18px + env(safe-area-inset-bottom, 0px)) !important; border-radius: 22px 22px 0 0 !important; }
   .formulario-acciones .btn { flex: 1 1 auto; min-height: 48px; }

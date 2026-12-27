@@ -85,6 +85,37 @@ module.exports = prueba => {
     });
   }
 
+  prueba("con más de mil entradas el total cabe en el botón y la selección se mantiene separada", async e => {
+    const d = crearDelegacion({ grupos: 350, latencia: 4 });
+    const p = await e.persona(d.google, "ana", { ancho: 510, alto: 280 });
+    await abrirGrupos(p, d);
+    await irA(p, "entries");
+    await p.waitForSelector("#entradasLista .fila-persona");
+    await abrir(p);
+    await p.evaluate(() => document.fonts.ready);
+    assert.ok(await p.locator("#envioLista input:checked").count() > 1000);
+    for (const [width, height] of [[510,280], [520,320], [568,320], [640,360]]) {
+      await p.setViewportSize({ width, height });
+      await cabe(p, "envío numeroso");
+      const margenes = await p.evaluate(() => {
+        const espacio = id => {
+          const btn = document.getElementById(id), caja = btn.getBoundingClientRect();
+          const rango = document.createRange();
+          rango.selectNodeContents(btn);
+          const texto = rango.getBoundingClientRect();
+          return Math.min(texto.left - caja.left, caja.right - texto.right);
+        };
+        return [espacio("envioCancelBtn"), espacio("envioConfirmarBtn"),
+          document.getElementById("envioMensaje").getBoundingClientRect().left -
+          document.getElementById("envioTodasFila").getBoundingClientRect().right];
+      });
+      assert.ok(margenes.every(m => m >= 4), "Márgenes a " + width + " px: " + margenes);
+    }
+    await p.click("#envioCancelBtn");
+    assert.equal(d.google.avisos.length, 0);
+    limpio(p);
+  });
+
   prueba("el envío permite revisar la selección, el mensaje y las acciones en horizontal", async e => {
     const { p, d } = await preparar(e, 568, 320);
     await abrir(p);
