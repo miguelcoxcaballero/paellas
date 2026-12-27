@@ -4342,6 +4342,7 @@
       // La hoja puede cambiar de permisos sin cambiar de pestaña ni volver a abrir el diseño.
       let edicion = state.canEdit;
       new MutationObserver(function () {
+        if (envio && !isTicketDesignSessionOpen(envio.sesion)) cerrarEnvio();
         if (edicion === state.canEdit) return;
         edicion = state.canEdit;
         if (superficieActual() === "design") {
@@ -5156,7 +5157,7 @@
       groups.forEach(function (g) {
         if (canEmitTicketsForPaymentStatus(g.payment.status)) buildTicketPeopleFromGroup(g).forEach(function (p) { if (!filtro || filtro(p)) gente.push(p); });
       });
-      envio = { hoja: state.spreadsheetId, title: state.currentSheetTitle, enviando: false, vuelta: document.activeElement, filas: [] };
+      envio = { hoja: state.spreadsheetId, title: state.currentSheetTitle, sesion: ticketDesignSession(), enviando: false, vuelta: document.activeElement, filas: [] };
       const evento = effectiveTicketEventName(currentTicketDesign());
       const sinCorreo = gente.filter(function (p) { return !looksLikeEmailValue(p.email); });
       const lista = document.getElementById("envioLista");
@@ -5249,7 +5250,12 @@
     }
     function cerrarEnvio() {
       if (!envio) return;
-      if (envio.enviando) {
+      // Si se cierra la hoja, retirar la lista aunque Drive siga respondiendo.
+      const salir = !isTicketDesignSessionOpen(envio.sesion);
+      if (salir) {
+        envio.parar = true;
+        envio.detenerLectura?.();
+      } else if (envio.enviando) {
         if (envio.parar) return;
         envio.parar = true;
         if (envio.detenerLectura) { envio.detenerLectura(); return; }
@@ -5265,24 +5271,26 @@
       const modal = document.getElementById("envioModal");
       const lista = document.getElementById("envioLista"), primera = lista.firstElementChild;
       modal.classList.remove("visible");
+      function limpiar() {
+        if (envio || lista.firstElementChild !== primera) return;
+        lista.replaceChildren();
+        document.getElementById("envioMensaje").value = "";
+        setStatusOnElement(document.getElementById("envioEstado"), "", "");
+        document.getElementById("envioCuantas").replaceChildren();
+        document.getElementById("envioTexto").replaceChildren();
+      }
+      if (salir) return limpiar();
       // Durante el envío puede cambiar la lista o quedarse sin destinatarios.
       if (vuelta?.isConnected && !vuelta.disabled && vuelta.getClientRects().length) vuelta.focus({ preventScroll: true });
       else if (superficieActual() === "entries") {
         const filtro = document.getElementById("entradasFiltroFalta");
         (filtro.getClientRects().length ? filtro : document.getElementById("entradasVacia")).focus();
       }
-      // Al terminar el fundido, soltar también los datos que conserva cada fila.
       const transiciones = modal.getAnimations ? modal.getAnimations() : [];
-      Promise.allSettled(transiciones.map(a => a.finished)).then(function () {
-        if (envio || lista.firstElementChild !== primera) return;
-        lista.replaceChildren();
-        document.getElementById("envioMensaje").value = "";
-        setStatusOnElement(document.getElementById("envioEstado"), "", "");
-        document.getElementById("envioCuantas").replaceChildren();
-      });
+      Promise.allSettled(transiciones.map(a => a.finished)).then(limpiar);
     }
     function envioVigente(actual) {
-      return envio === actual && state.spreadsheetId === actual.hoja && state.currentSheetTitle === actual.title && state.canEdit;
+      return envio === actual && isTicketDesignSessionOpen(actual.sesion) && state.currentSheetTitle === actual.title && state.canEdit;
     }
     function mismoDestinatario(a, b) {
       return !!a && !!b && a.name === b.name && a.dni === b.dni && a.email === b.email;
@@ -5466,6 +5474,7 @@
           }
         }
         await guardar();
+        if (envio !== actual) return;
         const quedan = filas.length - bien - mal - omitidas - cambios;
         const resumen = [];
         if (bien) resumen.push(cuantos(bien, "entrada enviada", "entradas enviadas") + ".");
@@ -5478,6 +5487,7 @@
         setStatusOnElement(estado, resumen.join(" "), mal || cambios || sinAnotar || (quedan && !actual.parar) ? "error" : (quedan ? "" : "good"));
         actual.hecho = true;
       } catch (err) {
+        if (envio !== actual) return;
         if (actual.parar && err.envioDetenido) {
           setStatusOnElement(estado, "Envío detenido.", "");
           return;
@@ -5489,9 +5499,11 @@
       } finally {
         actual.enviando = false;
         actual.filas.forEach(function (f) { f.casilla.disabled = f.bloqueada; });
-        if (envio === actual) permisoDelEnvio(sinEdicion);
-        pintarEntradas();
-        refreshGroupsScreen();
+        if (envio === actual) {
+          permisoDelEnvio(sinEdicion);
+          pintarEntradas();
+          refreshGroupsScreen();
+        }
       }
     }
     // La puerta puede registrar un acceso mientras Drive reparte los PDF. Agrupar los

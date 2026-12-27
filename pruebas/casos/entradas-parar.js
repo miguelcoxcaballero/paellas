@@ -135,4 +135,66 @@ module.exports = prueba => {
       await reanudar();
     });
   }
+
+  for (const momento of ["el borrador", "la lectura", "la subida"]) {
+    prueba("al desaparecer la paella se retira la lista durante " + momento, async e => {
+      const d = crearDelegacion({ latencia: 4 });
+      const p = await e.persona(d.google, "ana", { ancho: 390, alto: 844 });
+      await abrirGrupos(p, d);
+      await irA(p, "settings");
+      await p.waitForSelector("#ajustesFilas button");
+      await p.evaluate(async () => {
+        if (refrescandoInicio) await refrescandoInicio;
+        clearTimeout(relojInicio);
+      });
+      // La consulta de Ajustes puede devolver un 404 después de abrir Entradas.
+      let retirar, soltar;
+      d.google.fallar({ si: new RegExp("q=.*" + d.primavera.id + ".*in parents"), metodo: "GET",
+        veces: 1, estado: 404, antes: () => new Promise(ok => { retirar = ok; }) });
+      const lectura = p.evaluate(() => refrescarInicio({ callada: true }));
+      try {
+        await hasta(() => retirar, "comprobar la carpeta de la paella");
+        await irA(p, "entries");
+        await p.click("#entradasEnviarBtn");
+        await p.fill("#envioMensaje", "Mensaje del primer turno");
+        assert.ok(await p.locator("#envioLista li").count());
+        if (momento !== "el borrador") {
+          const regla = momento === "la lectura" ?
+            { si: new RegExp("/files/" + d.hoja.id), metodo: "GET" } : { si: /upload\/drive\/v3\/files/, metodo: "POST" };
+          d.google.fallar({ ...regla, veces: 1, despues: () => new Promise(ok => { soltar = ok; }) });
+          await p.click("#envioConfirmarBtn");
+          await hasta(() => soltar, "esperar durante " + momento);
+        }
+        const anterior = await p.evaluateHandle(() => envio);
+        retirar();
+        await lectura;
+        assert.ok(await p.isHidden("#editorView"));
+        assert.ok(await p.evaluate(() => !envio));
+        assert.equal(await p.locator("#envioLista li").count(), 0);
+        assert.equal(await p.inputValue("#envioMensaje"), "");
+        assert.equal(await p.textContent("#envioEstado"), "");
+        await p.waitForSelector("#envioModal", { state: "hidden" });
+        await p.click("#avisos .aviso-cerrar");
+        // Una respuesta de la primera sesión no debe alcanzar un segundo envío de la misma hoja.
+        await abrirGrupos(p, d);
+        await irA(p, "entries");
+        await p.click("#entradasEnviarBtn");
+        await p.fill("#envioMensaje", "Segundo turno");
+        const marcadas = p.locator("#envioLista input:checked");
+        const antes = await marcadas.count();
+        soltar?.();
+        await p.waitForFunction(lote => !lote.enviando, anterior);
+        await anterior.dispose();
+        assert.equal(d.google.avisos.length, 0);
+        assert.equal(await p.inputValue("#envioMensaje"), "Segundo turno");
+        assert.equal(await p.textContent("#envioEstado"), "");
+        assert.equal(await marcadas.count(), antes);
+        assert.ok(await p.isEnabled("#envioConfirmarBtn"));
+        limpio(p);
+      } finally {
+        retirar?.();
+        soltar?.();
+      }
+    });
+  }
 };
