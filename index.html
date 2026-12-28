@@ -7261,6 +7261,14 @@
     });
     document.addEventListener("keydown", function (event) {
       if (!lector) return;
+      // Mientras se comprueba la lista, el foco está en el diálogo, antes de
+      // todos sus controles. Mayús y Tab no deben volver a la lista de personas.
+      if (event.key === "Tab" && event.shiftKey && event.target === lec("Ficha")) {
+        event.preventDefault();
+        const salir = lec("SeguirBtn");
+        (salir.disabled ? event.target.firstElementChild : salir).focus();
+        return;
+      }
       // Una sola pulsación de Intro abre la ficha aunque la tecla se repita al cambiar el foco.
       if (event.repeat && event.key === "Enter" && event.target.closest?.("#lectorFicha, #lectorLista")) {
         event.preventDefault();
