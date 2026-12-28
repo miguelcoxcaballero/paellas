@@ -5912,11 +5912,6 @@
       lector = null;
       reanudarSincronizacion();
     }
-    async function prepararUnaVez(este) {
-      if (este.preparado && este.hayRegistro) return;
-      await prepararLector(este);
-      este.preparado = true;
-    }
     function estadoLector(texto, tono) { setStatusOnElement(lec("Estado"), texto || "", tono || ""); }
     function accesoDenegadoEnPuerta(err) {
       return err.status === 404 || (err.status === 403 && !/quota|limit|cuota|límite/i.test(err.message));
@@ -6162,7 +6157,9 @@
     }
     /* Before the first entry: the log tab exists, the sheet has the ticket columns, and codes
        printed by older versions (worked out from the row) are written down. */
-    async function prepararLector(este) {
+    // Las columnas y los códigos ya guardados se reconocen en la propia lista.
+    // Haber abierto la cámara como lector no implica que se hayan podido guardar.
+    async function prepararUnaVez(este) {
       if (!este.canEdit || este.model.syntheticHeader || !este.gente.length) return;
       if (!este.hayRegistro) {
         const sheetId = 1 + Math.floor(Math.random() * 2000000000);
