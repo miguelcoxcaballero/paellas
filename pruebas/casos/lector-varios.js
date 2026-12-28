@@ -81,6 +81,48 @@ module.exports = prueba => {
     limpio(p);
   });
 
+  prueba("la cámara local separa dos entradas alineadas y espera si solo entiende una parte", async e => {
+    const { p, a, b, comprobar } = await abrir(e);
+    await p.evaluate(async codigos => {
+      await loadTicketLibraries();
+      await loadLocalLibrary("jsQR.js", "jsQR");
+      const c = document.createElement("canvas");
+      c.width = c.height = 300;
+      const g = c.getContext("2d");
+      g.fillStyle = "white";
+      g.fillRect(0, 0, c.width, c.height);
+      for (const [i, codigo] of codigos.entries()) {
+        const img = new Image();
+        img.src = createQrDataUrl(codigo);
+        await img.decode();
+        g.drawImage(img, 6 + 166 * i, 86, 122, 122);
+      }
+      await camaraFalsa.ensenar(c.toDataURL());
+      // El conjunto no se entiende y, al principio, uno de los QR tampoco.
+      const leer = window.jsQR;
+      const control = window.pruebaPar = { cuadros: 0, parcial: 0, completo: false };
+      window.jsQR = (pixeles, ancho, alto) => {
+        if (ancho === 640 && alto === 480) {
+          control.cuadros++;
+          return null;
+        }
+        const qr = leer(pixeles, ancho, alto);
+        if (!control.completo && qr?.data === codigos[1]) return null;
+        if (qr?.data === codigos[0]) control.parcial ||= control.cuadros;
+        return qr;
+      };
+    }, [a.code, b.code]);
+    await p.click("#lectorCamaraBtn");
+    await p.waitForFunction(() => pruebaPar.parcial && pruebaPar.cuadros > pruebaPar.parcial, null, { timeout: 5000 });
+    assert.ok(await p.evaluate(() => pruebaPar.parcial > 1));
+    assert.equal(await p.isVisible("#lectorFicha"), false);
+    await p.evaluate(() => { pruebaPar.completo = true; });
+    await comprobar();
+    await p.click("#lectorCamaraBtn");
+    assert.equal(await p.evaluate(() => camaraFalsa.vivas()), 0);
+    limpio(p);
+  });
+
   prueba("el lector local distingue dos QR en una foto sin dar por buena la primera entrada", async e => {
     const { p, a, b, comprobar } = await abrir(e);
     await foto(p, [a.code, b.code]);

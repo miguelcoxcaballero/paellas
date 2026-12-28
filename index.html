@@ -1100,7 +1100,7 @@
   </div>
 
   <div id="lectorFicha" class="lector-ficha hidden" role="alertdialog" aria-modal="true" tabindex="-1" aria-labelledby="lectorFichaTitulo" aria-describedby="lectorFichaDetalle lectorFichaDatos">
-    <div class="lector-ficha-dentro">
+    <div class="lector-ficha-dentro" role="group" aria-labelledby="lectorFichaTitulo">
       <div id="lectorFichaIcono" class="lector-ficha-icono"></div>
       <h2 id="lectorFichaTitulo" aria-live="assertive"></h2>
       <p id="lectorFichaDetalle"></p>
@@ -5883,6 +5883,9 @@
     let relojEscaner = 0;
     function isTicketReaderOpen() { return !!lector; }
     function esHojaRegistro(title) { return normalizeCompareText(title) === normalizeCompareText(HOJA_REGISTRO); }
+    function cabeceraDeRegistro(fila) {
+      return PaellasNucleo.CABECERA_REGISTRO.every((col, i) => normalizeCompareText(fila?.[i]) === normalizeCompareText(col));
+    }
     const lec = function (id) { return document.getElementById("lector" + id); };
     function urlHoja(id, resto) { return "https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(id) + resto; }
     /** The door is one more section of the paella. The camera waits to be asked for. */
@@ -5917,11 +5920,6 @@
       retirarLista();
       lector = null;
       reanudarSincronizacion();
-    }
-    async function prepararUnaVez(este) {
-      if (este.preparado && este.hayRegistro) return;
-      await prepararLector(este);
-      este.preparado = true;
     }
     function estadoLector(texto, tono) { setStatusOnElement(lec("Estado"), texto || "", tono || ""); }
     function accesoDenegadoEnPuerta(err) {
@@ -6000,12 +5998,18 @@
         aplicarPermisoPuerta(este, meta.file);
         este.fichaLeida = Date.now();
       }
-      const registro = este.pestanas.find(function (p) { return esHojaRegistro(p.title); });
+      // Leer y escribir en la misma pestaña aunque haya una copia con otro espaciado.
+      const registros = este.pestanas.filter(p => esHojaRegistro(p.title));
+      const registro = registros.find(p => p.title === HOJA_REGISTRO) || (registros.length === 1 ? registros[0] : null);
+      if (!registro && registros.length) throw errorGoogle("Llama a la pestaña correcta «Registro de entradas» en Sheets.", { sinPestana: true });
+      if (este.pestanaRegistro && registro?.sheetId !== este.pestanaRegistro.sheetId) {
+        throw errorGoogle("Ha cambiado la pestaña «Registro de entradas». Revísala en Sheets.", { sinPestana: true });
+      }
       const datos = este.pestanas.filter(function (p) { return !esHojaRegistro(p.title) && !isChangeHistorySheetTitle(p.title); });
       // El nombre se puede reutilizar. Una vez elegida la lista, seguir su identificador.
       const unas = este.pestana ? datos.filter(p => p.sheetId === este.pestana.sheetId) : datos;
       if (!unas.length) throw errorGoogle("La hoja de los grupos ya no está en este archivo.", { sinPestana: true });
-      if (falloDeRango && unas[0].title === este.title) throw falloDeRango;
+      if (falloDeRango && unas[0].title === este.title && registro?.title === este.pestanaRegistro?.title) throw falloDeRango;
       const pedir = unas.concat(registro ? [registro] : []);
       let data;
       try {
@@ -6031,9 +6035,18 @@
       const filas = data.valueRanges.map(function (r) { return cloneSheetRows(r.values); });
       // Al reutilizar un título, hasta los nombres pueden coincidir con una copia.
       // Las marcas de paso son frecuentes y no necesitan otra consulta a Sheets.
-      if (!consultar && este.model && cambioDeLista(este, filas[0])) {
+      const accesos = registro ? filas[filas.length - 1] : null;
+      // Cada paso añade una fila. Si desaparecen marcas anteriores, comprobar que no sea otra pestaña.
+      const reescrito = !consultar && accesos && este.registro.some((fila, i) => fila[5] !== accesos[i + 1]?.[5]);
+      if (reescrito || (!consultar && este.model && cambioDeLista(este, filas[0]))) {
         este.pestanas = null;
         return cargarListaDePuerta(este, opciones);
+      }
+      if (accesos && !cabeceraDeRegistro(accesos[0])) {
+        throw errorGoogle("Revisa la primera fila de «Registro de entradas» en Sheets.", { sinPestana: true });
+      }
+      if (!registro && filas.some(f => f.length > 1 && cabeceraDeRegistro(f[0]))) {
+        throw errorGoogle("Ya hay un registro. Llámalo «Registro de entradas» en Sheets.", { sinPestana: true });
       }
       let mejor = null;
       unas.forEach(function (p, i) {
@@ -6060,8 +6073,8 @@
       este.title = mejor.pestana.title;
       este.pestana = mejor.pestana;
       este.model = mejor.model;
-      este.registro = registro ? filas[filas.length - 1].slice(1) : [];
-      este.hayRegistro = !!registro;
+      este.registro = accesos ? accesos.slice(1) : [];
+      este.pestanaRegistro = registro;
       este.leido = Date.now();
       este.gente = gente;
       // Reunir los movimientos de cada código en el orden de la hoja, una vez por lectura.
@@ -6168,9 +6181,11 @@
     }
     /* Before the first entry: the log tab exists, the sheet has the ticket columns, and codes
        printed by older versions (worked out from the row) are written down. */
-    async function prepararLector(este) {
+    // Las columnas y los códigos ya guardados se reconocen en la propia lista.
+    // Haber abierto la cámara como lector no implica que se hayan podido guardar.
+    async function prepararUnaVez(este) {
       if (!este.canEdit || este.model.syntheticHeader || !este.gente.length) return;
-      if (!este.hayRegistro) {
+      if (!este.pestanaRegistro) {
         const sheetId = 1 + Math.floor(Math.random() * 2000000000);
         try {
           await lotesLector(este, [
@@ -6394,6 +6409,30 @@
       boton.replaceWith(nuevo);
       return nuevo;
     }
+    // Si la nota ocupa más de una pantalla, Intro no debe activar un botón que aún no se ve.
+    function focoEnFicha(ficha, destino) {
+      const panel = ficha.firstElementChild;
+      if (panel.scrollHeight > panel.clientHeight + 1) {
+        panel.tabIndex = 0;
+        const caja = panel.getBoundingClientRect(), r = destino.getBoundingClientRect();
+        if (destino !== ficha && (r.top < caja.top - 1 || r.bottom > caja.bottom + 1)) destino = panel;
+      } else if (destino !== panel) panel.removeAttribute("tabindex");
+      if (destino !== document.activeElement) destino.focus({ preventScroll: true });
+    }
+    // También pueden cambiar el tamaño del texto o el desplazamiento sin cambiar la ventana.
+    if (window.IntersectionObserver) {
+      const ficha = lec("Ficha");
+      const recorte = new IntersectionObserver(function () {
+        if (lector && ficha.contains(document.activeElement)) focoEnFicha(ficha, document.activeElement);
+      }, { root: ficha.firstElementChild, threshold: 1 });
+      ficha.addEventListener("focusin", function (event) {
+        recorte.disconnect();
+        if (!event.target.matches("button")) return;
+        // Al tabular, WebKit puede comprobar el recorte antes de terminar el desplazamiento.
+        if (event.target.matches(":focus-visible")) event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
+        recorte.observe(event.target);
+      });
+    }
     /* The person that has been scanned or picked. tono: "bien" | "mal" | "aviso". */
     function fichaLector(titulo, tono, detalle, persona, botones) {
       descartarLectura();
@@ -6427,8 +6466,8 @@
       ficha.classList.remove("hidden");
       ficha.firstElementChild.scrollTop = 0;
       if (!estaba || document.activeElement === document.body || document.activeElement === ficha || !document.activeElement.getClientRects().length) {
-        (config.espera ? ficha : config.si ? si : no).focus({ preventScroll: true });
-      }
+        focoEnFicha(ficha, config.espera ? ficha : config.si ? si : no);
+      } else if (ficha.contains(document.activeElement)) focoEnFicha(ficha, document.activeElement);
     }
     function abrirFichaLector(p) {
       const este = lector;
@@ -6592,7 +6631,8 @@
           } else if (!revisarAccesoPrevio(este, p, que).dentro) return;
         }
         try {
-          await fetchJson(urlHoja(este.id, "/values/" + encodeURIComponent(quoteSheetTitle(HOJA_REGISTRO) + "!A1:F1") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS"), {
+          if (!este.pestanaRegistro) throw errorGoogle("No se pudo abrir «Registro de entradas».", {});
+          await fetchJson(urlHoja(este.id, "/values/" + encodeURIComponent(quoteSheetTitle(este.pestanaRegistro.title) + "!A1:F1") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS"), {
             comprobarDestino: este.vigente,
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -6783,15 +6823,30 @@
       } finally { este.ocupado = false; }
     }
     let sharedScanAudioCtx = null, turnoPitido = 0;
+    function sonidoPuerta() {
+      if (sharedScanAudioCtx && sharedScanAudioCtx.state !== "closed") return sharedScanAudioCtx;
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return null;
+      try { sharedScanAudioCtx = new AudioContext(); }
+      catch (_) { return null; }
+      return sharedScanAudioCtx;
+    }
+    // El primer QR llega fuera del gesto que permite activar el audio en el móvil.
+    // Arrancarlo al tocar Escanear o Foto, sin hacer esperar a la cámara ni emitir notas.
+    async function prepararSonidoPuerta() {
+      const ctx = sonidoPuerta();
+      if (!ctx || ctx.state === "running") return;
+      try { await ctx.resume(); }
+      catch (_) { /* Aun sin audio se puede leer la entrada. */ }
+    }
     /** Tres sonidos que no se confunden: el pitido seco de una caja si la entrada vale, dos
         más graves con el mismo timbre si hay un problema, y las dos notas que suben de un
         torno al abrirse («pasa») cuando se le deja entrar. */
     function playScanBeep(type) {
       try {
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContext) return;
-        if (!sharedScanAudioCtx) sharedScanAudioCtx = new AudioContext();
-        const ctx = sharedScanAudioCtx;
+        if (document.hidden) return;
+        const ctx = sonidoPuerta();
+        if (!ctx) return;
         const pitar = function () {
           const ahora = ctx.currentTime + 0.01;
           if (type === "valid") tocarPitido(ctx, ahora, 0.11, [2700], "square", 0.22, 6500);
@@ -6980,6 +7035,7 @@
           const pincel = lienzo.getContext("2d", { willReadFrequently: true });
           const recorte = document.createElement("canvas");
           const detalle = recorte.getContext("2d", { willReadFrequently: true });
+          let sinLectura = 0;
           return function (fuente, ancho, alto) {
             const escala = Math.min(1, (fuente instanceof HTMLVideoElement ? 900 : 1080) / Math.max(ancho, alto));
             lienzo.width = Math.round(ancho * escala);
@@ -7049,20 +7105,27 @@
               return true;
             }
             const visto = mirar({ x: 0, y: 0, ancho: w, alto: h });
-            // Una cámara sin códigos no vuelve a procesar el mismo fotograma.
-            if (!visto && (textos.length || fuente instanceof HTMLVideoElement)) return textos[0] || "";
+            if (!visto && textos.length) return textos[0];
+            // Dos entradas alineadas pueden impedir que jsQR encuentre la primera.
+            // En vídeo, buscar por zonas solo después de varios fotogramas sin lectura.
+            const revisarPar = !visto && fuente instanceof HTMLVideoElement;
+            if (revisarPar && ++sinLectura < 3) return "";
+            sinLectura = 0;
             // Hasta cuatro códigos, incluso si el primero solo se ve al recortar.
             // Revisar las demás zonas antes de volver a buscar en la misma.
             let seguir = lecturaUnica(textos) !== variosQr;
             while (seguir) {
               seguir = false;
-              for (const caja of regiones()) {
+              const zonas = regiones();
+              if (revisarPar && zonas.length < 2) return "";
+              for (const caja of zonas) {
                 if (!mirar(caja)) continue;
                 if (textos.length >= 4 || lecturaUnica(textos) === variosQr) return lecturaUnica(textos);
-                seguir = true;
+                seguir = !revisarPar;
               }
             }
-            return lecturaUnica(textos);
+            // Si el vídeo solo permitió leer una parte, esperar al siguiente fotograma.
+            return revisarPar && textos.length < 2 ? "" : lecturaUnica(textos);
           };
         });
       };
@@ -7171,17 +7234,19 @@
     // Cada vuelta espera su propia lectura de la lista antes de pedir la cámara.
     let camaraAlVolver = false;
     document.addEventListener("visibilitychange", function () {
+      if (document.hidden) turnoPitido += 1;
       if (document.hidden && (camara || camaraAlVolver)) {
         camaraAlVolver = {};
         apagarCamara();
       } else if (!document.hidden && camaraAlVolver) pintarCamara("Actualizando la lista…");
     });
-    window.addEventListener("pagehide", function () { if (camara) apagarCamara(); });
+    window.addEventListener("pagehide", function () { turnoPitido += 1; if (camara) apagarCamara(); });
     lec("SeguirBtn").addEventListener("click", function () { if (!lector || !lector.ocupado) { cerrarFichaLector(); } });
     lec("CamaraBtn").addEventListener("click", function () {
       if (camara || camaraAlVolver) { camaraAlVolver = false; apagarCamara(); }
-      else encenderCamara();
+      else { prepararSonidoPuerta(); encenderCamara(); }
     });
+    lec("Foto").addEventListener("click", prepararSonidoPuerta);
     lec("Foto").addEventListener("change", function () { leerFoto(this.files[0]); this.value = ""; });
     lec("Buscar").addEventListener("input", pintarLector);
     lec("Buscar").addEventListener("keydown", function (event) {
@@ -7206,6 +7271,10 @@
       if (event.repeat && event.key === "Enter" && event.target.closest?.("#lectorFicha, #lectorLista")) {
         event.preventDefault();
         return;
+      }
+      if ((event.key === "Enter" || event.key === " ") && event.target.matches?.("#lectorFicha button")) {
+        focoEnFicha(lec("Ficha"), event.target);
+        if (document.activeElement !== event.target) event.preventDefault();
       }
       if (event.key !== "Escape" || lec("Ficha").classList.contains("hidden")) return;
       event.stopPropagation();

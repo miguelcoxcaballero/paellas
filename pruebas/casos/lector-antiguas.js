@@ -32,13 +32,64 @@ async function preparar(e, modo) {
     cambio = true;
   } });
   await p.click("#lectorCamaraBtn");
-  await p.waitForFunction(() => lector.preparado, null, { timeout: 15000 });
+  await p.evaluate(async () => { await lector.turno; });
   assert.ok(cambio);
   const ahora = await p.evaluate(() => lector.gente);
   return { p, d, impresas, ahora, a, b };
 }
 
 module.exports = prueba => {
+  for (const motivo of ["sin edición", "solo con peticiones"]) prueba("encender la cámara " + motivo + " no da por guardados los QR antiguos", async e => {
+    const d = crearDelegacion();
+    // Una apertura anterior pudo crear solo el registro, sin llegar a preparar los códigos.
+    const registro = d.google.nuevaPestana("Registro de entradas", [require("../../paellas-nucleo").CABECERA_REGISTRO]);
+    d.google.hojas.get(d.hoja.id).pestanas.push(registro);
+    const permiso = d.primavera.permisosPropios.find(x => x.email === d.google.usuarios.get("bea").emailAddress);
+    const filas = d.google.filas(d.hoja.id, d.PESTANA);
+    const pago = filas[0].indexOf("Pago - estado");
+    const pagos = filas.map(fila => fila[pago]);
+    if (motivo === "sin edición") permiso.role = "reader";
+    else for (const fila of filas.slice(1)) fila[pago] = "Petición de grupo";
+    const p = await e.persona(d.google, "bea", { guion, ancho: 390, alto: 844 });
+    await abrirGrupos(p, d);
+    await irA(p, "door");
+    await p.waitForFunction(() => lector && lector.leido && !lector.refrescando);
+    assert.equal(await p.evaluate(() => lector.canEdit), motivo !== "sin edición");
+    await p.click("#lectorCamaraBtn");
+    await p.evaluate(async () => { await lector.turno; });
+    assert.equal(await p.evaluate(() => lector.model.conCodigos), false);
+    assert.equal(registro.filas.length, 1);
+    permiso.role = "writer";
+    filas.forEach((fila, i) => { fila[pago] = pagos[i]; });
+    d.google.tocar(d.hoja.id);
+    const entrada = await p.evaluate(async () => {
+      lector.fichaLeida = 0;
+      lector.leido -= 5000;
+      await refrescarLector();
+      return lector.gente.find(q => q.role === "responsable" && canEmitTicketsForPaymentStatus(q.pago.status));
+    });
+    assert.ok(entrada.code && !entrada.guardado);
+    await p.evaluate(c => alLeerQr(c), entrada.code);
+    await p.click("#lectorConfirmarBtn");
+    await p.waitForFunction(() => !lector.ocupado && !lector.porEscribir.size, null, { timeout: 5000 });
+    assert.equal(registro.filas.length, 2);
+    assert.equal(registro.filas[1][0], entrada.code);
+    assert.equal(await p.evaluate(() => lector.gente.filter(q => q.guardado).length), 23);
+    // Al volver a abrir la lista en otro orden, el acceso sigue siendo de la misma persona.
+    await p.click("#lectorSeguirBtn");
+    await irA(p, "groups");
+    const a = entrada.sheetRow;
+    const b = filas.findIndex((f, i) => i && i !== a && f[pago] !== "Petición de grupo");
+    [filas[a], filas[b]] = [filas[b], filas[a]];
+    d.google.tocar(d.hoja.id);
+    await irA(p, "door");
+    await p.waitForFunction(() => lector && lector.leido && !lector.refrescando);
+    const actual = await p.evaluate(c => lector.gente.find(q => q.code === c), entrada.code);
+    assert.equal(actual.dni, entrada.dni);
+    assert.equal(actual.sheetRow, b);
+    assert.ok(actual.dentro);
+    limpio(p);
+  });
   for (const modo of ["distinto nombre", "mismo nombre"]) prueba("ordenar grupos de " + modo + " al encender la cámara conserva cada QR", async e => {
     const { p, impresas, ahora, a, b } = await preparar(e, modo);
     for (const q of impresas) {

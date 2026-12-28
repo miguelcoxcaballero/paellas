@@ -612,7 +612,7 @@ html.restoring-session #loginView {
 /* --- lector --- */
 @keyframes fichasube { from { transform: translateY(24px); opacity: 0; } }
 .lector-ficha-botones { display: flex; gap: 10px; margin-top: 22px; }
-.lector-ficha-botones .btn { flex: 1; min-width: 0; min-height: 54px; font-size: 16.5px; white-space: normal; }
+.lector-ficha-botones .btn { flex: 1 1 5.25em; min-width: 0; min-height: 54px; scroll-margin-block: 8px; font-size: 16.5px; white-space: normal; }
 
 /* --- quién más está --- */
 .presencia { flex: none; width: 34px; height: 34px; border-radius: 50%; display: inline-grid; place-items: center; background: #fff; color: var(--m-ink); font: 650 12.5px var(--m-sans); box-shadow: 0 0 0 1.5px var(--m-ink); }
@@ -1022,10 +1022,12 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
 .lector-ficha-datos > span { display: flex; align-items: center; gap: 8px; }
 .lector-ficha-datos .ic { width: 22px; height: 22px; }
 .lector-ficha-botones { width: 100%; margin-top: 34px; flex-direction: row-reverse; }
+.lector-ficha-botones:not(.son-tres) { flex-wrap: wrap; }
 #lectorFicha .btn { border: 1.5px solid currentColor !important; background: transparent !important; color: inherit !important; }
 #lectorFicha .btn.primary { border-color: transparent !important; background: var(--letra, var(--m-ink)) !important; color: var(--fondo, #fff) !important; }
 #lectorFicha[data-tono="bien"] .btn.primary { background: #1C7A3E !important; color: #fff !important; }
 #lectorFicha .btn:disabled { opacity: .55; }
+.lector-ficha-dentro:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }
 #lectorFicha .btn:focus-visible, #lectorFicha .enlace:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 #lectorFicha .btn.primary:focus-visible { outline-color: var(--letra, var(--m-ink)); }
 /* Entrada ya usada: tres salidas del mismo peso, y cancelar es la que queda bajo el pulgar. */
@@ -1140,6 +1142,20 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
   .con-camara > .lector-camara { border-radius: 16px; }
   .inscripcion { flex-direction: column; align-items: center; gap: 18px; text-align: center; }
   .inscripcion-botones { justify-content: center; }
+}
+/* El menú de la entrada se monta en el cuerpo de la página. */
+body:has(#entradasLista [aria-expanded="true"]) > .item-action-menu > button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+  border-radius: 12px;
+}
+@media (forced-colors: active) {
+  /* Sin sombras, el menú y Enviar todas se confunden con los datos que tienen debajo. */
+  body:has(#entradasLista [aria-expanded="true"]) > .item-action-menu,
+  #entradasEnviarBtn:not(:focus-visible), #envioCard, #envioCard .btn:not(:focus-visible) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
 }
 /* Al tabular, el botón vuelve al recibir el foco y no tapa las opciones de la lista. */
 @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 521px) {
