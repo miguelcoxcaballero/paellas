@@ -5090,6 +5090,26 @@
       }
       return permisos.length === todos.length || restaurar;
     }
+    // Google puede pedir renovar la sesión o esperar por cuota. Al reintentar,
+    // la misma paella puede seguir abierta con otro destinatario o un PDF distinto.
+    function unaVezPorLectura(vigente) {
+      let usada = false;
+      return function () {
+        vigente();
+        if (usada) throw errorGoogle("No se pudo confirmar la entrada. Vuelve a intentarlo.", { releerEntradas: true });
+        usada = true;
+      };
+    }
+    async function escribirEntradaVerificada(comprobar, escribir) {
+      for (let intento = 0; ; intento++) {
+        const vigente = await comprobar(intento);
+        try {
+          return await escribir(unaVezPorLectura(vigente));
+        } catch (err) {
+          if (!err.releerEntradas || intento >= 2) throw err;
+        }
+      }
+    }
     /** Shares one ticket with its owner; Google sends the e-mail with the link. */
     async function enviarEntrada(persona, design, carpeta, evento, texto, comprobar) {
       const nombre = "Entrada de " + persona.name + " - " + evento + ".pdf";
@@ -5119,41 +5139,48 @@
         throw errorGoogle("Drive no confirma el cambio de acceso. Vuelve a intentarlo.", {});
       };
       const blob = await dibujarEntradas([persona], design);
-      // Durante una renovación o una pausa por cuota se puede pulsar Parar o cerrar la paella.
-      let vigente = previa ? await comprobarAmbos(previa, previo.permisos) : await comprobar(persona);
+      const retirar = (id, permiso, revisar) => escribirEntradaVerificada(revisar, comprobarDestino =>
+        authFetch(rutaPermisosEntrada(id) + "/" + encodeURIComponent(permiso.id) + "?supportsAllDrives=true", { method: "DELETE", comprobarDestino }));
       // Si se corrigió el correo, comprobar que el permiso anterior ya no está antes de subir nada.
-      if (previo.anterior) {
-        await authFetch(rutaPermisosEntrada(previa.id) + "/" + encodeURIComponent(previo.anterior.id) + "?supportsAllDrives=true", { method: "DELETE", comprobarDestino: vigente });
-        vigente = await comprobarAmbos(previa, sinLector, { retirado: previo.anterior });
-      }
+      if (previo.anterior) await retirar(previa.id, previo.anterior, () => comprobarAmbos(previa, previo.permisos));
+      const antesDeSubir = async intento => {
+        if (previa) return comprobarAmbos(previa, previo.anterior ? sinLector : previo.permisos, { retirado: previo.anterior });
+        if (intento && (await buscarPdfsEntrada(carpeta, persona.code)).length) {
+          throw errorGoogle("Otro dispositivo está preparando esta entrada.", { otroEnvio: true });
+        }
+        return comprobar(persona);
+      };
       const limite = "-----paellas" + PaellasNucleo.codigoNuevo().slice(4);
       const ficha = previa ? { name: nombre } : { name: nombre, parents: [carpeta], mimeType: "application/pdf", appProperties: { paellasEntrada: persona.code } };
-      const archivo = await fetchJson("https://www.googleapis.com/upload/drive/v3/files" + (previa ? "/" + encodeURIComponent(previa.id) : "") + "?uploadType=multipart&fields=id,headRevisionId&supportsAllDrives=true", {
-        method: previa ? "PATCH" : "POST", comprobarDestino: vigente,
+      const archivo = await escribirEntradaVerificada(antesDeSubir, comprobarDestino => fetchJson("https://www.googleapis.com/upload/drive/v3/files" + (previa ? "/" + encodeURIComponent(previa.id) : "") + "?uploadType=multipart&fields=id,headRevisionId&supportsAllDrives=true", {
+        method: previa ? "PATCH" : "POST", comprobarDestino,
         headers: { "Content-Type": "multipart/related; boundary=" + limite },
         body: new Blob(["--" + limite + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(ficha) + "\r\n--" + limite + "\r\nContent-Type: application/pdf\r\n\r\n", blob, "\r\n--" + limite + "--"])
-      });
+      }));
       if (!archivo.id || (previa && previa.id !== archivo.id)) throw errorGoogle("No se ha podido confirmar el PDF de la entrada.", {});
-      if (previa) vigente = await comprobarAmbos(archivo, suyo ? previo.permisos : sinLector, { retirado: previo.anterior });
-      else {
-        await comprobarPdfNuevo(archivo, carpeta, persona.code, email);
-        vigente = await comprobar(persona);
-      }
       const permisos = rutaPermisosEntrada(archivo.id);
-      const compartir = async conCorreo => {
-        // Un reenvío retira antes el permiso. No restaurarlo a una dirección que ya no corresponde.
-        const comprobarDestino = suyo ? await comprobarAmbos(archivo, sinLector, { retirado: suyo, restaurar: !conCorreo }) : vigente;
-        return fetchJson(permisos + "?supportsAllDrives=true&fields=id&sendNotificationEmail=" + conCorreo + (conCorreo ? "&emailMessage=" + encodeURIComponent(texto) : ""), {
+      const compartir = conCorreo => {
+        const antesDeCompartir = async intento => {
+          // Un reenvío retira antes el permiso. No restaurarlo a una dirección que ya no corresponde.
+          if (previa) return comprobarAmbos(archivo, sinLector, { retirado: suyo || previo.anterior, restaurar: !conCorreo });
+          await comprobarPdfNuevo(archivo, carpeta, persona.code, email);
+          if (intento) {
+            const acceso = await permisoAnteriorEntrada(archivo.id, carpeta, email);
+            if (acceso.suyo || acceso.anterior) throw errorGoogle("El acceso al PDF ha cambiado.", { revisarEntrada: true, cambioPdf: true });
+          }
+          return comprobar(persona);
+        };
+        return escribirEntradaVerificada(antesDeCompartir, comprobarDestino => fetchJson(permisos + "?supportsAllDrives=true&fields=id&sendNotificationEmail=" + conCorreo + (conCorreo ? "&emailMessage=" + encodeURIComponent(texto) : ""), {
           method: "POST", comprobarDestino,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ type: "user", role: "reader", emailAddress: email }),
           reintentos: 0
-        });
+        }));
       };
       // Google solo notifica permisos nuevos. DELETE devuelve 204, sin JSON.
       if (suyo) {
         try {
-          await authFetch(permisos + "/" + encodeURIComponent(suyo.id) + "?supportsAllDrives=true", { method: "DELETE", comprobarDestino: vigente });
+          await retirar(archivo.id, suyo, () => comprobarAmbos(archivo, previo.permisos));
         } catch (err) {
           if (!esFalloPasajero(err)) throw err;
           // La respuesta se puede perder antes o después del cambio. Solo avisar si se retiró.
@@ -5573,12 +5600,7 @@
               // Parar conserva la anotación de lo ya enviado, mientras la hoja siga abierta.
               // Tras una espera por cuota o sesión, las filas pueden haber cambiado de sitio
               // o Puerta puede haber registrado el acceso. Volver a localizar los códigos.
-              let intentada = false;
-              const vigente = () => {
-                comprobarEnvio(actual, { permitirParada: true });
-                if (intentada) throw errorGoogle("Hay que volver a leer la hoja.", { releerEntradas: true });
-                intentada = true;
-              };
+              const vigente = unaVezPorLectura(() => comprobarEnvio(actual, { permitirParada: true }));
               await escribirLector({ id: actual.hoja, title: actual.title, vigente }, celdas);
             } catch (err) {
               // Tras un corte se comprueba lo que llegó. Nunca se repite el correo.

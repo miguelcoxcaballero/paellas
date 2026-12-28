@@ -187,6 +187,52 @@ module.exports = prueba => {
     limpio(t.p);
   });
 
+  for (const [operacion, respuesta, cambio] of [
+    ["subir", 429, "correo"], ["actualizar", 429, "PDF"], ["retirar", 429, "acceso"],
+    ["invitar", 401, "correo"], ["invitar", 401, "PDF"], ["reinvitar", 401, "correo"],
+    ["invitar", 401, "ninguno"], ["reinvitar", 401, "ninguno"], ["subir", 429, "ninguno"]
+  ]) prueba("comprobar de nuevo al " + operacion + " tras " + respuesta + ", cambio: " + cambio, async e => {
+    const t = await preparar(e);
+    const repetir = ["actualizar", "retirar", "reinvitar"].includes(operacion);
+    if (repetir) {
+      assert.match(await t.enviar(), /1 entrada enviada/);
+      await t.casilla(0).check();
+    }
+    const { google } = t.d;
+    const previos = google.avisos.length;
+    const subida = operacion === "subir" || operacion === "actualizar";
+    const metodo = operacion === "actualizar" ? "PATCH" : operacion === "retirar" ? "DELETE" : "POST";
+    const si = subida ? /upload\/drive\/v3\/files/ : /\/permissions/;
+    let peticion;
+    google.fallar({ si, metodo, veces: 1, estado: respuesta, antes: entrada => {
+      peticion = entrada;
+      if (cambio === "correo") t.cambiar(correo, "correccion@example.test");
+      if (cambio === "PDF") {
+        const pdf = t.pdfs()[0];
+        pdf.contenido = Buffer.from("Nueva revisión");
+        google.tocar(pdf.id);
+      }
+      if (cambio === "acceso") {
+        const pdf = t.pdfs()[0];
+        pdf.permisosPropios.find(permiso => permiso.email === t.lista[0].email).role = "writer";
+      }
+    } });
+    const resumen = await t.enviar();
+    assert.equal(peticion?.estado, respuesta);
+    const estable = cambio === "ninguno";
+    assert.equal(google.avisos.length, previos + Number(estable));
+    const posteriores = google.registro.slice(google.registro.indexOf(peticion) + 1);
+    if (estable) {
+      assert.match(resumen, /1 entrada enviada/);
+      assert.equal(t.pdfs().length, 1);
+    } else {
+      assert.deepEqual(posteriores.filter(r => si.test(r.url) && r.metodo === metodo).map(r => r.estado), []);
+      if (cambio === "PDF") assert.equal(t.pdfs()[0].contenido.toString(), "Nueva revisión");
+      if (cambio === "acceso") assert.ok(t.pdfs()[0].permisosPropios.some(permiso => permiso.role === "writer"));
+      if (operacion === "subir") assert.equal(t.pdfs().length, 0);
+    }
+    limpio(t.p);
+  });
   // Simular el instante en que la sesión se renueva justo antes de mandar una escritura.
   const pasos = {
     columnas: "preparar columnas", codigos: "guardar los códigos", carpeta: "crear la carpeta",
