@@ -21,6 +21,64 @@ async function preparar(e) {
 }
 
 module.exports = prueba => {
+  for (const selector of [".cobro", ".persona-fila"]) prueba("una lectura de teclado desde " + selector + " busca el código en vez de pulsar la fila", async e => {
+    const { p, a, b, filas, registro, estable } = await preparar(e);
+    await p.fill("#lectorBuscar", a.dni);
+    await filas.first().locator(selector).focus();
+    await p.keyboard.type(b.clave);
+    await p.keyboard.press("Enter");
+    await estable();
+    assert.equal(registro().length, 0);
+    assert.equal(await p.isVisible("#lectorFicha"), true);
+    assert.equal(await p.textContent("#lectorFichaDatos strong"), b.name);
+    assert.equal(await p.inputValue("#lectorBuscar"), "");
+    await p.keyboard.press("Escape");
+    assert.equal(await p.evaluate(() => document.activeElement.id), "lectorBuscar");
+    limpio(p);
+  });
+
+  for (const repetir of [false, true]) prueba("dos lecturas de teclado no dan paso " + (repetir ? "con la misma entrada" : "a la persona anterior"), async e => {
+    const { p, a, b, registro, estable } = await preparar(e);
+    await p.focus("#lectorBuscar");
+    await p.keyboard.type(a.clave);
+    await p.keyboard.press("Enter");
+    await p.waitForSelector("#lectorConfirmarBtn:enabled");
+    assert.equal(await p.textContent("#lectorFichaDatos strong"), a.name);
+    // El lector USB escribe el código y pulsa Intro, incluso si ya hay una ficha.
+    await p.keyboard.type(repetir ? a.clave : b.clave);
+    await p.keyboard.press("Enter");
+    await estable();
+    assert.equal(registro().length, 0);
+    assert.equal(await p.textContent("#lectorFichaDatos strong"), a.name);
+    assert.equal(await p.textContent("#lectorFichaTitulo"), "Puede entrar");
+    await p.keyboard.press("Tab");
+    assert.equal(await p.evaluate(() => document.activeElement.id), "lectorConfirmarBtn");
+    await p.keyboard.press("Enter");
+    await estable();
+    assert.equal(registro().length, 1);
+    limpio(p);
+  });
+
+  prueba("una lectura de teclado tampoco confirma una anulación pendiente", async e => {
+    const { p, a, b, filas, registro, estable } = await preparar(e);
+    await filas.first().locator(".cobro").click();
+    await estable();
+    await p.evaluate(codigo => alLeerQr(codigo), a.clave);
+    await p.click("#lectorAnularBtn");
+    await p.focus("#lectorConfirmarBtn");
+    assert.equal(await p.textContent("#lectorConfirmarBtn"), "Anular");
+    await p.keyboard.type(b.clave);
+    await p.keyboard.press("Enter");
+    await estable();
+    assert.equal(registro().length, 1);
+    assert.equal(await p.textContent("#lectorFichaDatos strong"), a.name);
+    await p.keyboard.press("Shift+Tab");
+    assert.equal(await p.evaluate(() => document.activeElement.id), "lectorSeguirBtn");
+    await p.keyboard.press("Escape");
+    assert.ok(await p.isHidden("#lectorFicha"));
+    limpio(p);
+  });
+
   for (const desde of ["buscar", "lista", "código"]) prueba("mantener pulsado Intro al abrir desde " + desde + " no da acceso", async e => {
     const { p, filas, a, registro, estable } = await preparar(e);
     if (desde === "lista") await filas.first().locator(".persona-fila").focus();
