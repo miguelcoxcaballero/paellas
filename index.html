@@ -7029,6 +7029,7 @@
           const pincel = lienzo.getContext("2d", { willReadFrequently: true });
           const recorte = document.createElement("canvas");
           const detalle = recorte.getContext("2d", { willReadFrequently: true });
+          let sinLectura = 0;
           return function (fuente, ancho, alto) {
             const escala = Math.min(1, (fuente instanceof HTMLVideoElement ? 900 : 1080) / Math.max(ancho, alto));
             lienzo.width = Math.round(ancho * escala);
@@ -7098,20 +7099,27 @@
               return true;
             }
             const visto = mirar({ x: 0, y: 0, ancho: w, alto: h });
-            // Una cámara sin códigos no vuelve a procesar el mismo fotograma.
-            if (!visto && (textos.length || fuente instanceof HTMLVideoElement)) return textos[0] || "";
+            if (!visto && textos.length) return textos[0];
+            // Dos entradas alineadas pueden impedir que jsQR encuentre la primera.
+            // En vídeo, buscar por zonas solo después de varios fotogramas sin lectura.
+            const revisarPar = !visto && fuente instanceof HTMLVideoElement;
+            if (revisarPar && ++sinLectura < 3) return "";
+            sinLectura = 0;
             // Hasta cuatro códigos, incluso si el primero solo se ve al recortar.
             // Revisar las demás zonas antes de volver a buscar en la misma.
             let seguir = lecturaUnica(textos) !== variosQr;
             while (seguir) {
               seguir = false;
-              for (const caja of regiones()) {
+              const zonas = regiones();
+              if (revisarPar && zonas.length < 2) return "";
+              for (const caja of zonas) {
                 if (!mirar(caja)) continue;
                 if (textos.length >= 4 || lecturaUnica(textos) === variosQr) return lecturaUnica(textos);
-                seguir = true;
+                seguir = !revisarPar;
               }
             }
-            return lecturaUnica(textos);
+            // Si el vídeo solo permitió leer una parte, esperar al siguiente fotograma.
+            return revisarPar && textos.length < 2 ? "" : lecturaUnica(textos);
           };
         });
       };
