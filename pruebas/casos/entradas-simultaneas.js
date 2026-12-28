@@ -74,6 +74,57 @@ module.exports = prueba => {
     limpio(p);
   });
 
+  for (const [estado, caso] of [
+    [429, "entrada registrada"], [429, "cambio de fila"], [429, "otro titular"],
+    [401, "entrada registrada"], [401, "cambio de fila"], [401, "código retirado"],
+    [429, "código repetido"], [429, "todos los códigos retirados"], [429, "dos esperas"], [429, "misma fila"]
+  ]) prueba("reintento de anotación tras " + estado + " con " + caso, async e => {
+    const d = crearDelegacion();
+    const { p, info, enviar } = await preparar(e, d, "ana");
+    const veces = caso === "dos esperas" ? 2 : 1;
+    const revisar = ["otro titular", "código retirado", "código repetido", "todos los códigos retirados"].includes(caso);
+    let rechazo = 0, otra, filaAjena;
+    d.google.fallar({ si: /permissions/, metodo: "POST", veces: 1, despues: () => {
+      d.google.fallar({ si: /values:batchUpdate/, metodo: "POST", veces, estado, antes: () => {
+        rechazo++;
+        const filas = d.google.filas(d.hoja.id, d.PESTANA);
+        const i = info.sheetRow;
+        if (caso === "entrada registrada") cambiar(d, info, situacion, "HA ENTRADO");
+        if (caso === "cambio de fila") {
+          const j = i === 1 ? 2 : 1;
+          otra = [...filas[j]];
+          filaAjena = i;
+          [filas[i], filas[j]] = [filas[j], filas[i]];
+          d.google.tocar(d.hoja.id);
+        }
+        if (caso === "otro titular") cambiar(d, info, "Responsable - email UPV", "suplente@example.test");
+        const codigo = "Responsable - entrada codigo";
+        if (caso === "código retirado") cambiar(d, info, codigo, "");
+        if (caso === "código repetido") {
+          const j = i === 1 ? 2 : 1;
+          cambiar(d, { sheetRow: j }, codigo, filas[i][filas[0].indexOf(codigo)]);
+          otra = [...filas[j]];
+          filaAjena = j;
+        }
+        if (caso === "todos los códigos retirados") {
+          filas[0].forEach((nombre, col) => {
+            if (nombre.endsWith("entrada codigo")) for (const f of filas.slice(1)) f[col] = "";
+          });
+          d.google.tocar(d.hoja.id);
+        }
+      } });
+    } });
+    const resumen = await enviar();
+    assert.equal(rechazo, veces);
+    assert.equal(d.google.avisos.length, 1);
+    assert.match(resumen, /1 entrada enviada/);
+    if (otra) assert.deepEqual(d.google.filas(d.hoja.id, d.PESTANA)[filaAjena], otra);
+    if (revisar) assert.match(resumen, /hoja/);
+    else assert.doesNotMatch(resumen, /no se pudo confirmar/i);
+    const esperado = revisar ? "Emitida" : "Enviada";
+    assert.equal(grupo(d, info.name)[situacion], caso === "entrada registrada" ? "HA ENTRADO" : esperado);
+    limpio(p);
+  });
   prueba("una respuesta perdida al anotar se comprueba sin volver a compartir el archivo", async e => {
     const d = crearDelegacion();
     const { p, info, enviar } = await preparar(e, d, "ana");

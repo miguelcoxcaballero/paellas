@@ -5565,16 +5565,24 @@
           for (const persona of personas) {
             const misma = ahora.filter(function (p) { return p.code === persona.code; });
             const p = misma[0];
-            if (misma.length !== 1 || !mismoDestinatario(p, persona) || !(p.statusCol >= 0)) { completo = false; continue; }
+            if (misma.length !== 1 || !p.guardado || !mismoDestinatario(p, persona) || !(p.statusCol >= 0)) { completo = false; continue; }
             if (!tieneEntrada(p)) celdas.push({ row: p.sheetRow, col: p.statusCol, value: "Enviada" });
           }
           if (celdas.length) {
             try {
               // Parar conserva la anotación de lo ya enviado, mientras la hoja siga abierta.
-              const vigente = () => comprobarEnvio(actual, { permitirParada: true });
+              // Tras una espera por cuota o sesión, las filas pueden haber cambiado de sitio
+              // o Puerta puede haber registrado el acceso. Volver a localizar los códigos.
+              let intentada = false;
+              const vigente = () => {
+                comprobarEnvio(actual, { permitirParada: true });
+                if (intentada) throw errorGoogle("Hay que volver a leer la hoja.", { releerEntradas: true });
+                intentada = true;
+              };
               await escribirLector({ id: actual.hoja, title: actual.title, vigente }, celdas);
             } catch (err) {
               // Tras un corte se comprueba lo que llegó. Nunca se repite el correo.
+              if (err.releerEntradas && intento < 2) continue;
               if (!intento && esFalloPasajero(err)) continue;
               throw err;
             }
