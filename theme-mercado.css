@@ -623,6 +623,10 @@ html.restoring-session #loginView {
 
 /* --- avisos --- */
 .avisos { position: fixed; z-index: 3000; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px) + var(--viewport-bottom-offset, 0px)); width: min(560px, calc(100vw - 24px)); display: grid; gap: 8px; pointer-events: none; }
+/* Con la ficha de un grupo al lado, el aviso va sobre la lista y no tapa sus botones. */
+@media (min-width: 761px) {
+  body:has(#grupoPanel:not(.hidden)) .avisos { left: calc((100% - 440px) / 2); width: min(560px, calc(100% - 464px)); }
+}
 @keyframes avisoentra { from { transform: translateY(12px); opacity: 0; } }
 .aviso { pointer-events: auto; display: flex; align-items: center; gap: 6px 14px; padding: 8px 8px 8px 18px; min-height: 52px; border-radius: 10px; background: var(--m-ink); color: #FFF6E0; font-size: 14.5px; line-height: 1.4; box-shadow: 0 10px 30px -12px rgba(38, 23, 10, .7); animation: avisoentra .2s ease-out; transition: opacity .18s ease, transform .18s ease; }
 .aviso > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }

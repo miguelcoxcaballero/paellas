@@ -289,4 +289,24 @@ module.exports = (prueba) => {
       limpio(p);
     });
   }
+
+  prueba("con la ficha abierta, el aviso de Deshacer no tapa Eliminar", async (e) => {
+    for (const [ancho, alto] of [[390, 844], [768, 1024], [844, 390], [1280, 860], [1920, 1080]]) {
+      const { p } = await listo(e, "ana", { ancho, alto });
+      await abrirFicha(p, PAULA);
+      await p.evaluate(() => { cambiarPago(state.grupoAbierto, GROUP_PAYMENT_STATUS_PAID); });
+      await p.waitForSelector(".aviso-accion:has-text('Deshacer')");
+      const eliminar = p.locator("[data-panel='eliminar']");
+      await eliminar.evaluate((b) => b.scrollIntoView({ block: "end" }));
+      await pausa(300);
+      const tapados = await eliminar.evaluate((b) => {
+        const r = b.getBoundingClientRect(), puntos = [0.1, 0.5, 0.9];
+        return puntos.flatMap((x) => puntos.map((y) => document.elementFromPoint(r.x + r.width * x, r.y + r.height * y))).filter((n) => !b.contains(n)).length;
+      });
+      assert.strictEqual(tapados, 0, ancho + " × " + alto);
+      const aviso = await p.locator(".aviso").boundingBox();
+      assert.ok(aviso.x >= 0 && aviso.x + aviso.width <= ancho, ancho + " × " + alto);
+      limpio(p);
+    }
+  });
 };
