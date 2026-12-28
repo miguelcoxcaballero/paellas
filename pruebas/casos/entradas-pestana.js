@@ -66,4 +66,34 @@ module.exports = prueba => {
     assert.match(error, /pestaña|grupos/);
     limpio(t.p);
   });
+
+  // Las filas se borran por identificador: la pestaña equivocada perdería a otro grupo.
+  for (const caso of ["un nombre parecido", "el mismo nombre"]) {
+    prueba("eliminar un grupo no toca otra pestaña con " + caso, async e => {
+      const t = await preparar(e);
+      const reutilizado = caso === "el mismo nombre";
+      if (reutilizado) t.origen.title = "Inscripciones anteriores";
+      const otra = t.duplicar(reutilizado ? t.d.PESTANA : t.d.PESTANA.replace("e", "é"));
+      const antes = JSON.stringify(otra.filas), propias = t.origen.filas.length;
+      const r = await t.p.evaluate(async renovar => {
+        if (renovar) applySpreadsheetDocumentMeta(await fetchSpreadsheetDocumentMeta(state.spreadsheetId));
+        const grupo = currentSheetGroupsModel().groups[0];
+        try { await deleteSheetGroup(grupo); return { titular: grupo.title, error: "" }; }
+        catch (err) { return { titular: grupo.title, error: err.message }; }
+      }, !reutilizado);
+      assert.equal(JSON.stringify(otra.filas) === antes, true, "se modificó la otra pestaña");
+      // El titular también puede figurar en la fila del grupo con el que comparte fuego.
+      const sigue = t.origen.filas.some(f => f[1] === r.titular);
+      if (reutilizado) {
+        assert.match(r.error, /pestaña/);
+        assert.equal(t.origen.filas.length, propias);
+        assert.equal(sigue, true);
+      } else {
+        assert.equal(r.error, "");
+        assert.equal(t.origen.filas.length, propias - 1);
+        assert.equal(sigue, false);
+      }
+      limpio(t.p);
+    });
+  }
 };
