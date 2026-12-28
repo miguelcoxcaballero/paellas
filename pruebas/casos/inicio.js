@@ -192,4 +192,24 @@ module.exports = (prueba) => {
       limpio(p);
     }
   });
+
+  prueba("con las flechas se ve qué opción del menú está activa, y con el ratón no aparece el contorno", async (e) => {
+    const p = await e.persona(crearDelegacion().google, "ana");
+    await verTexto(p, "primavera", /13\/23/);
+    const mas = fila(p, "primavera").locator(".fila-mas");
+    const marcadas = () => p.locator(".item-action-menu button").evaluateAll((bs) => bs.map((b) => { const c = getComputedStyle(b); return c.outlineStyle !== "none" && parseFloat(c.outlineWidth) >= 1; }));
+    await mas.click();
+    await p.waitForSelector(".item-action-menu");
+    assert.ok(!(await marcadas()).includes(true));
+    await mas.click();
+    await p.waitForSelector(".item-action-menu", { state: "detached" });
+    await mas.focus();
+    await p.keyboard.press("Enter");
+    await p.waitForSelector(".item-action-menu");
+    for (const activa of [0, 1]) {
+      assert.deepStrictEqual((await marcadas()).map((m, i) => m && i).filter((i) => i !== false), [activa]);
+      await p.keyboard.press("ArrowDown");
+    }
+    limpio(p);
+  });
 };

@@ -1143,15 +1143,15 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
   .inscripcion { flex-direction: column; align-items: center; gap: 18px; text-align: center; }
   .inscripcion-botones { justify-content: center; }
 }
-/* El menú de la entrada se monta en el cuerpo de la página. */
-body:has(#entradasLista [aria-expanded="true"]) > .item-action-menu > button:focus-visible {
+/* Con el teclado se tiene que ver qué opción del menú está activa. */
+.item-action-menu > button:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: -5px;
   border-radius: 12px;
 }
 @media (forced-colors: active) {
-  /* Sin sombras, el menú y Enviar todas se confunden con los datos que tienen debajo. */
-  body:has(#entradasLista [aria-expanded="true"]) > .item-action-menu,
+  /* Sin sombras, los menús y Enviar todas se confunden con los datos que tienen debajo. */
+  .item-action-menu,
   #entradasEnviarBtn:not(:focus-visible), #envioCard, #envioCard .btn:not(:focus-visible) {
     outline: 1px solid CanvasText;
     outline-offset: -1px;
