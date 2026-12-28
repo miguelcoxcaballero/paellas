@@ -42,6 +42,27 @@ async function visible(p, width, height, conBotones) {
 }
 
 module.exports = prueba => {
+  for (const larga of [false, true]) prueba("al consultar la lista Mayús y Tab se quedan en la ficha " + (larga ? "larga" : "breve"), async e => {
+    const { p, b, registro } = await abrir(e, larga ? "Revisar el justificante. ".repeat(100) : "");
+    await p.evaluate(codigo => {
+      enTurnoLector(lector, () => new Promise(resolve => { window.seguirLista = resolve; }));
+      lector.leido -= 16000;
+      window.lecturaDePrueba = alLeerQr(codigo);
+    }, b.clave);
+    await p.waitForFunction(() => window.seguirLista && document.activeElement.closest("#lectorFicha"));
+    const dentro = () => p.evaluate(() => !!document.activeElement.closest("#lectorFicha"));
+    await p.keyboard.press("Shift+Tab");
+    assert.ok(await dentro(), "el foco ha saltado fuera de la ficha mientras se comprueba la lista");
+    assert.equal(await p.evaluate(() => document.activeElement.id), "lectorSeguirBtn");
+    await p.keyboard.press("Tab");
+    assert.ok(await dentro());
+    await p.evaluate(() => { seguirLista(); return lecturaDePrueba; });
+    assert.ok(await dentro(), "el foco tiene que seguir dentro al llegar la respuesta");
+    await p.keyboard.press("Escape");
+    assert.equal(registro().length, 0);
+    limpio(p);
+  });
+
   for (const momento of ["abrir", "girar", "ampliar el texto", "recibir una corrección"]) {
     prueba("el foco deja leer la nota antes de dar acceso al " + momento, async e => {
       const texto = "Revisar el justificante en la mesa de organización. ".repeat(momento === "girar" ? 5 : momento === "ampliar el texto" ? 2 : 45);

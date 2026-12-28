@@ -7267,6 +7267,31 @@
     });
     document.addEventListener("keydown", function (event) {
       if (!lector) return;
+      // Un lector USB escribe el código y pulsa Intro. No debe pulsar el botón
+      // de la fila anterior ni confirmar una ficha que sigue abierta.
+      if (event.key?.length === 1 && event.key !== " " && !event.isComposing &&
+          !event.ctrlKey && !event.metaKey && !event.altKey) {
+        if (event.target.closest?.("#lectorLista")) {
+          const buscar = lec("Buscar");
+          buscar.focus();
+          buscar.select();
+        } else if (event.target.closest?.("#lectorFicha")) {
+          const panel = lec("Ficha").firstElementChild;
+          if (document.activeElement !== panel) {
+            panel.tabIndex = 0;
+            panel.focus({ preventScroll: true });
+          }
+        }
+        return;
+      }
+      // Mientras se comprueba la lista, el foco está en el diálogo, antes de
+      // todos sus controles. Mayús y Tab no deben volver a la lista de personas.
+      if (event.key === "Tab" && event.shiftKey && event.target === lec("Ficha")) {
+        event.preventDefault();
+        const salir = lec("SeguirBtn");
+        (salir.disabled ? event.target.firstElementChild : salir).focus();
+        return;
+      }
       // Una sola pulsación de Intro abre la ficha aunque la tecla se repita al cambiar el foco.
       if (event.repeat && event.key === "Enter" && event.target.closest?.("#lectorFicha, #lectorLista")) {
         event.preventDefault();
