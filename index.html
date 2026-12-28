@@ -4863,7 +4863,7 @@
         rows: [{ values: faltan.map(stringValue => ({ userEnteredValue: { stringValue } })) }],
         fields: "userEnteredValue"
       } });
-      await lotesLector(hoja, cambios);
+      await lotesLector({ ...hoja, vigente: unaVezPorLectura(hoja.vigente) }, cambios);
       return true;
     }
     async function emitirEntradas(ids, filtro, { permitirVacio = false, envioActual } = {}) {
@@ -4899,33 +4899,42 @@
         // Al migrar los primeros códigos, los PDF anteriores siguen funcionando
         // aunque se hayan ordenado las filas mientras se añadían las columnas.
         const antiguas = model.conCodigos ? null : new Map(lote.antiguas.map(p => [p.key, p]));
-        permitirEscritura();
-        const info = findSpreadsheetSheetByTitle(title);
-        const destino = { ...hoja, vigente: permitirEscritura };
-        if (await completarColumnasQR(destino, model, info.sheetId, info.columnCount)) {
-          model = await leer();
-          lote = reunir(model);
-          if (!lote.elegidas.length) return revisar(lote.elegidas);
-        }
-        permitirEscritura();
-        const solicitadas = new Set(lote.elegidas.map(p => p.key));
-        const celdas = [];
-        for (const p of antiguas && !model.conCodigos ? lote.antiguas : lote.elegidas) {
-          const anterior = antiguas?.get(p.key);
-          if (!p.guardado && (anterior || solicitadas.has(p.key))) {
-            if (anterior && !mismoDestinatario(anterior, p)) throw errorGoogle("Los datos han cambiado. Revisa las entradas.", {});
-            const codigo = anterior ? anterior.code : PaellasNucleo.codigoNuevo(lote.usados);
-            lote.usados.add(codigo);
-            celdas.push({ row: p.sheetRow, col: p.codeCol, value: codigo });
+        return conRelectura(async intento => {
+          // Los códigos antiguos se calculaban por posición. Conservar los de la lectura original.
+          if (intento) {
+            model = await leer();
+            if (!model.isPaellaSheet || model.syntheticHeader) throw errorGoogle("Faltan las cabeceras del formulario.", {});
+            lote = reunir(model);
+            if (!lote.elegidas.length) return revisar(lote.elegidas);
           }
-          if (solicitadas.has(p.key) && p.status === "Pendiente") celdas.push({ row: p.sheetRow, col: p.statusCol, value: "Emitida" });
-        }
-        if (celdas.length) {
-          await escribirLector(destino, celdas);
-          model = await leer();
-          lote = reunir(model);
-        }
-        return revisar(lote.elegidas.map(p => p.guardado ? p : Object.assign(p, { code: "" })));
+          permitirEscritura();
+          const info = findSpreadsheetSheetByTitle(title);
+          const destino = { ...hoja, vigente: permitirEscritura };
+          if (await completarColumnasQR(destino, model, info.sheetId, info.columnCount)) {
+            model = await leer();
+            lote = reunir(model);
+            if (!lote.elegidas.length) return revisar(lote.elegidas);
+          }
+          permitirEscritura();
+          const solicitadas = new Set(lote.elegidas.map(p => p.key));
+          const celdas = [];
+          for (const p of antiguas && !model.conCodigos ? lote.antiguas : lote.elegidas) {
+            const anterior = antiguas?.get(p.key);
+            if (!p.guardado && (anterior || solicitadas.has(p.key))) {
+              if (anterior && !mismoDestinatario(anterior, p)) throw errorGoogle("Los datos han cambiado. Revisa las entradas.", {});
+              const codigo = anterior ? anterior.code : PaellasNucleo.codigoNuevo(lote.usados);
+              lote.usados.add(codigo);
+              celdas.push({ row: p.sheetRow, col: p.codeCol, value: codigo });
+            }
+            if (solicitadas.has(p.key) && p.status === "Pendiente") celdas.push({ row: p.sheetRow, col: p.statusCol, value: "Emitida" });
+          }
+          if (celdas.length) {
+            await escribirLector(destino, celdas);
+            model = await leer();
+            lote = reunir(model);
+          }
+          return revisar(lote.elegidas.map(p => p.guardado ? p : Object.assign(p, { code: "" })));
+        });
       }).then(function (gente) { vigente(); refreshGroupsScreen(); return gente; });
     }
     async function esperarEdicionDeEntrada() {
@@ -5100,15 +5109,17 @@
         usada = true;
       };
     }
-    async function escribirEntradaVerificada(comprobar, escribir) {
+    async function conRelectura(accion) {
       for (let intento = 0; ; intento++) {
-        const vigente = await comprobar(intento);
         try {
-          return await escribir(unaVezPorLectura(vigente));
+          return await accion(intento);
         } catch (err) {
           if (!err.releerEntradas || intento >= 2) throw err;
         }
       }
+    }
+    function escribirEntradaVerificada(comprobar, escribir) {
+      return conRelectura(async intento => escribir(unaVezPorLectura(await comprobar(intento))));
     }
     /** Shares one ticket with its owner; Google sends the e-mail with the link. */
     async function enviarEntrada(persona, design, carpeta, evento, texto, comprobar) {
@@ -5600,7 +5611,7 @@
               // Parar conserva la anotación de lo ya enviado, mientras la hoja siga abierta.
               // Tras una espera por cuota o sesión, las filas pueden haber cambiado de sitio
               // o Puerta puede haber registrado el acceso. Volver a localizar los códigos.
-              const vigente = unaVezPorLectura(() => comprobarEnvio(actual, { permitirParada: true }));
+              const vigente = () => comprobarEnvio(actual, { permitirParada: true });
               await escribirLector({ id: actual.hoja, title: actual.title, vigente }, celdas);
             } catch (err) {
               // Tras un corte se comprueba lo que llegó. Nunca se repite el correo.
@@ -6061,7 +6072,7 @@
       const datos = celdas.filter(function (c) { return Number.isInteger(c.col) && c.col >= 0; });
       if (!datos.length) return;
       await fetchJson(urlHoja(este.id, "/values:batchUpdate"), {
-        comprobarDestino: este.vigente,
+        comprobarDestino: unaVezPorLectura(este.vigente),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ valueInputOption: "USER_ENTERED", data: datos.map(function (c) { return { range: quoteSheetTitle(este.title) + "!" + columnLabel(c.col) + (c.row + 1), values: [[PaellasNucleo.comoTexto(c.value)]] }; }) })
@@ -6089,29 +6100,36 @@
       const modeloInicial = este.model;
       const admitida = p => canEmitTicketsForPaymentStatus(p.pago.status);
       const antiguos = modeloInicial.conCodigos ? [] : este.gente.filter(p => p.code && admitida(p));
-      for (let intento = 0; intento < 3; intento += 1) {
-        const columnas = este.pestana.gridProperties?.columnCount || 26;
-        if (!await completarColumnasQR(este, este.model, este.pestana.sheetId, columnas)) break;
-        este.pestanas = null;
-        await leerLector(este);
-      }
-      if (!este.pestanas || (antiguos.length && este.model === modeloInicial)) await leerLector(este);
-      if (antiguos.length && !este.model.conCodigos && este.canEdit) {
-        // La posición de una fila puede cambiar y un mismo nombre no identifica a una persona.
-        const orden = PaellasNucleo.seguirFilas(modeloInicial.rows, este.model.rows);
-        const anteriores = new Map(antiguos.map(p => [orden[p.sheetRow] + ":" + p.number, p]));
-        const usados = new Set(antiguos.map(p => p.code));
-        const celdas = este.gente.filter(admitida).map(p => {
-          const anterior = anteriores.get(p.sheetRow + ":" + p.number);
-          const codigo = mismoDestinatario(anterior, p) ? anterior.code : PaellasNucleo.codigoNuevo(usados);
-          usados.add(codigo);
-          return { row: p.sheetRow, col: p.codeCol, value: codigo };
-        });
-        if (celdas.length) {
-          await escribirLector(este, celdas);
+      return conRelectura(async reintento => {
+        if (reintento) {
+          este.pestanas = null;
+          await leerLector(este);
+          if (!este.canEdit || este.model.syntheticHeader) return;
+        }
+        for (let intento = 0; intento < 3; intento += 1) {
+          const columnas = este.pestana.gridProperties?.columnCount || 26;
+          if (!await completarColumnasQR(este, este.model, este.pestana.sheetId, columnas)) break;
+          este.pestanas = null;
           await leerLector(este);
         }
-      }
+        if (!este.pestanas || (antiguos.length && este.model === modeloInicial)) await leerLector(este);
+        if (antiguos.length && !este.model.conCodigos && este.canEdit) {
+          // La posición de una fila puede cambiar y un mismo nombre no identifica a una persona.
+          const orden = PaellasNucleo.seguirFilas(modeloInicial.rows, este.model.rows);
+          const anteriores = new Map(antiguos.map(p => [orden[p.sheetRow] + ":" + p.number, p]));
+          const usados = new Set(antiguos.map(p => p.code));
+          const celdas = este.gente.filter(admitida).map(p => {
+            const anterior = anteriores.get(p.sheetRow + ":" + p.number);
+            const codigo = mismoDestinatario(anterior, p) ? anterior.code : PaellasNucleo.codigoNuevo(usados);
+            usados.add(codigo);
+            return { row: p.sheetRow, col: p.codeCol, value: codigo };
+          });
+          if (celdas.length) {
+            await escribirLector(este, celdas);
+            await leerLector(este);
+          }
+        }
+      });
     }
     function accesoSinConfirmar(este, p) {
       const pendiente = este.porConfirmar.get(p.clave);
@@ -6746,7 +6764,8 @@
     /* What the groups sheet shows. If it fails it is tried again with the next refresh. */
     function ponerEstadosPendientes(este) {
       if (!este.canEdit || !este.porEscribir.size) return Promise.resolve();
-      return enTurnoLector(este, async function () {
+      return enTurnoLector(este, () => conRelectura(async intento => {
+        if (intento) await leerLector(este);
         if (!este.canEdit) return;
         const celdas = [];
         const claves = Array.from(este.porEscribir.keys());
@@ -6759,7 +6778,7 @@
         });
         await escribirLector(este, celdas);
         claves.forEach(function (clave) { este.porEscribir.delete(clave); });
-      }).catch(function (err) { console.warn("El acceso está en el registro; falta ponerlo en la hoja:", err); });
+      })).catch(function (err) { console.warn("El acceso está en el registro; falta ponerlo en la hoja:", err); });
     }
     /* ── Camera ──
        camara is one attempt to use it: {stream} once allowed. Whatever arrives after it has
