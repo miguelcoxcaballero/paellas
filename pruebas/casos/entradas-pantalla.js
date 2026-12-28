@@ -172,6 +172,35 @@ module.exports = prueba => {
     limpio(p);
   });
 
+  prueba("las flechas señalan Enviar o Descargar en PDF incluso en alto contraste", async e => {
+    const p = await preparar(e);
+    const boton = p.locator("#entradasLista .fila-mas").first();
+    const menu = p.locator(".item-action-menu");
+    const contorno = elemento => elemento.evaluate(b => {
+      const css = getComputedStyle(b);
+      return css.outlineStyle !== "none" && parseFloat(css.outlineWidth) >= 1;
+    });
+    for (const forcedColors of ["none", "active"]) {
+      await p.emulateMedia({ forcedColors, colorScheme: "dark" });
+      await boton.focus();
+      await p.keyboard.press("Enter");
+      await menu.waitFor();
+      const altoContraste = await p.evaluate(() => matchMedia("(forced-colors: active)").matches);
+      if (altoContraste) {
+        assert.ok(await contorno(menu));
+        assert.ok(await contorno(p.locator("#entradasEnviarBtn")));
+      }
+      for (const texto of ["Enviar", "Descargar en PDF"]) {
+        const opcion = menu.locator("button:focus-visible");
+        assert.equal(await opcion.textContent(), texto);
+        assert.ok(await contorno(opcion), texto);
+        await p.keyboard.press("ArrowDown");
+      }
+      await p.keyboard.press("Escape");
+      assert.ok(await boton.evaluate(b => b === document.activeElement));
+    }
+    limpio(p);
+  });
   prueba("al tabular se ven Enviar todas y las opciones de cada fila", async e => {
     const p = await preparar(e);
     const enviar = p.locator("#entradasEnviarBtn");

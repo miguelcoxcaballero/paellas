@@ -1143,6 +1143,20 @@ button.trail-item:hover { color: var(--m-ink); text-decoration: underline; text-
   .inscripcion { flex-direction: column; align-items: center; gap: 18px; text-align: center; }
   .inscripcion-botones { justify-content: center; }
 }
+/* El menú de la entrada se monta en el cuerpo de la página. */
+body:has(#entradasLista [aria-expanded="true"]) > .item-action-menu > button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+  border-radius: 12px;
+}
+@media (forced-colors: active) {
+  /* Sin sombras, el menú y Enviar todas se confunden con los datos que tienen debajo. */
+  body:has(#entradasLista [aria-expanded="true"]) > .item-action-menu,
+  #entradasEnviarBtn:not(:focus-visible), #envioCard, #envioCard .btn:not(:focus-visible) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+}
 /* Al tabular, el botón vuelve al recibir el foco y no tapa las opciones de la lista. */
 @media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 521px) {
   #entradasEnviarBtn:focus-visible { opacity: 1; transform: none; transition: none !important; }
