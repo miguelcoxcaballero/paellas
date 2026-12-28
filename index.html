@@ -4842,7 +4842,8 @@
           throw errorGoogle("La hoja ya no está abierta.", { otraHoja: true });
         }
       };
-      return { apertura, id, title, vigente };
+      const sheetId = state.spreadsheetSheets.find(p => p.title === title)?.sheetId;
+      return { apertura, id, title, vigente, sheetId };
     }
     async function leerHojaDeEntradas(title, vigente) {
       vigente();
@@ -4853,9 +4854,18 @@
     }
     // La puerta y el PDF necesitan las mismas columnas, en el mismo orden. Se añaden
     // con su cabecera en una única petición dirigida a la pestaña de origen.
-    async function completarColumnasQR(hoja, model, sheetId, ancho) {
+    async function completarColumnasQR(hoja, model, sheetId) {
       const faltan = getAllCurrentEntryHeaderLabels(model).filter(label => !/entrada info$/.test(label) && !Number.isInteger(model.headerIndex[normalizeCompareText(label)]));
       if (!faltan.length) return false;
+      // Solo al ampliar la hoja. La lectura se hace por título, pero Sheets añade
+      // las cabeceras por identificador y alguien puede haber reutilizado el título.
+      const ficha = await fetchJson(urlHoja(hoja.id, "?includeGridData=false&fields=sheets(properties(sheetId,title,gridProperties(columnCount)))"));
+      hoja.vigente();
+      const actual = ficha?.sheets?.find(p => p.properties?.title === hoja.title)?.properties;
+      if (!actual || actual.sheetId !== sheetId || !Number.isInteger(sheetId) || !actual.gridProperties?.columnCount) {
+        throw errorGoogle("La pestaña de los grupos ha cambiado. Vuelve a abrir la paella.", {});
+      }
+      const ancho = actual.gridProperties.columnCount;
       const desde = model.rows.reduce((max, fila) => Math.max(max, fila.length), 0);
       const extras = desde + faltan.length - ancho;
       const cambios = [];
@@ -4910,9 +4920,8 @@
             if (!lote.elegidas.length) return revisar(lote.elegidas);
           }
           permitirEscritura();
-          const info = findSpreadsheetSheetByTitle(title);
           const destino = { ...hoja, vigente: permitirEscritura };
-          if (await completarColumnasQR(destino, model, info.sheetId, info.columnCount)) {
+          if (await completarColumnasQR(destino, model, hoja.sheetId)) {
             model = await leer();
             lote = reunir(model);
             if (!lote.elegidas.length) return revisar(lote.elegidas);
@@ -6177,8 +6186,7 @@
           if (!este.canEdit || este.model.syntheticHeader) return;
         }
         for (let intento = 0; intento < 3; intento += 1) {
-          const columnas = este.pestana.gridProperties?.columnCount || 26;
-          if (!await completarColumnasQR(este, este.model, este.pestana.sheetId, columnas)) break;
+          if (!await completarColumnasQR(este, este.model, este.pestana.sheetId)) break;
           este.pestanas = null;
           await leerLector(este);
         }
