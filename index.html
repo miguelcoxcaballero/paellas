@@ -5877,6 +5877,9 @@
     let relojEscaner = 0;
     function isTicketReaderOpen() { return !!lector; }
     function esHojaRegistro(title) { return normalizeCompareText(title) === normalizeCompareText(HOJA_REGISTRO); }
+    function cabeceraDeRegistro(fila) {
+      return PaellasNucleo.CABECERA_REGISTRO.every((col, i) => normalizeCompareText(fila?.[i]) === normalizeCompareText(col));
+    }
     const lec = function (id) { return document.getElementById("lector" + id); };
     function urlHoja(id, resto) { return "https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(id) + resto; }
     /** The door is one more section of the paella. The camera waits to be asked for. */
@@ -5989,12 +5992,18 @@
         aplicarPermisoPuerta(este, meta.file);
         este.fichaLeida = Date.now();
       }
-      const registro = este.pestanas.find(function (p) { return esHojaRegistro(p.title); });
+      // Leer y escribir en la misma pestaña aunque haya una copia con otro espaciado.
+      const registros = este.pestanas.filter(p => esHojaRegistro(p.title));
+      const registro = registros.find(p => p.title === HOJA_REGISTRO) || (registros.length === 1 ? registros[0] : null);
+      if (!registro && registros.length) throw errorGoogle("Llama a la pestaña correcta «Registro de entradas» en Sheets.", { sinPestana: true });
+      if (este.pestanaRegistro && registro?.sheetId !== este.pestanaRegistro.sheetId) {
+        throw errorGoogle("Ha cambiado la pestaña «Registro de entradas». Revísala en Sheets.", { sinPestana: true });
+      }
       const datos = este.pestanas.filter(function (p) { return !esHojaRegistro(p.title) && !isChangeHistorySheetTitle(p.title); });
       // El nombre se puede reutilizar. Una vez elegida la lista, seguir su identificador.
       const unas = este.pestana ? datos.filter(p => p.sheetId === este.pestana.sheetId) : datos;
       if (!unas.length) throw errorGoogle("La hoja de los grupos ya no está en este archivo.", { sinPestana: true });
-      if (falloDeRango && unas[0].title === este.title) throw falloDeRango;
+      if (falloDeRango && unas[0].title === este.title && registro?.title === este.pestanaRegistro?.title) throw falloDeRango;
       const pedir = unas.concat(registro ? [registro] : []);
       let data;
       try {
@@ -6020,9 +6029,18 @@
       const filas = data.valueRanges.map(function (r) { return cloneSheetRows(r.values); });
       // Al reutilizar un título, hasta los nombres pueden coincidir con una copia.
       // Las marcas de paso son frecuentes y no necesitan otra consulta a Sheets.
-      if (!consultar && este.model && cambioDeLista(este, filas[0])) {
+      const accesos = registro ? filas[filas.length - 1] : null;
+      // Cada paso añade una fila. Si desaparecen marcas anteriores, comprobar que no sea otra pestaña.
+      const reescrito = !consultar && accesos && este.registro.some((fila, i) => fila[5] !== accesos[i + 1]?.[5]);
+      if (reescrito || (!consultar && este.model && cambioDeLista(este, filas[0]))) {
         este.pestanas = null;
         return cargarListaDePuerta(este, opciones);
+      }
+      if (accesos && !cabeceraDeRegistro(accesos[0])) {
+        throw errorGoogle("Revisa la primera fila de «Registro de entradas» en Sheets.", { sinPestana: true });
+      }
+      if (!registro && filas.some(f => f.length > 1 && cabeceraDeRegistro(f[0]))) {
+        throw errorGoogle("Ya hay un registro. Llámalo «Registro de entradas» en Sheets.", { sinPestana: true });
       }
       let mejor = null;
       unas.forEach(function (p, i) {
@@ -6049,8 +6067,8 @@
       este.title = mejor.pestana.title;
       este.pestana = mejor.pestana;
       este.model = mejor.model;
-      este.registro = registro ? filas[filas.length - 1].slice(1) : [];
-      este.hayRegistro = !!registro;
+      este.registro = accesos ? accesos.slice(1) : [];
+      este.pestanaRegistro = registro;
       este.leido = Date.now();
       este.gente = gente;
       // Reunir los movimientos de cada código en el orden de la hoja, una vez por lectura.
@@ -6161,7 +6179,7 @@
     // Haber abierto la cámara como lector no implica que se hayan podido guardar.
     async function prepararUnaVez(este) {
       if (!este.canEdit || este.model.syntheticHeader || !este.gente.length) return;
-      if (!este.hayRegistro) {
+      if (!este.pestanaRegistro) {
         const sheetId = 1 + Math.floor(Math.random() * 2000000000);
         try {
           await lotesLector(este, [
@@ -6607,7 +6625,8 @@
           } else if (!revisarAccesoPrevio(este, p, que).dentro) return;
         }
         try {
-          await fetchJson(urlHoja(este.id, "/values/" + encodeURIComponent(quoteSheetTitle(HOJA_REGISTRO) + "!A1:F1") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS"), {
+          if (!este.pestanaRegistro) throw errorGoogle("No se pudo abrir «Registro de entradas».", {});
+          await fetchJson(urlHoja(este.id, "/values/" + encodeURIComponent(quoteSheetTitle(este.pestanaRegistro.title) + "!A1:F1") + ":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS"), {
             comprobarDestino: este.vigente,
             method: "POST",
             headers: { "Content-Type": "application/json" },
