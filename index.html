@@ -5057,7 +5057,7 @@
       return Date.parse(a.createdTime) - Date.parse(b.createdTime) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     }
     // Dos móviles pueden encontrar la carpeta vacía a la vez. Solo el primero avisa.
-    async function comprobarPdfNuevo(archivo, carpeta, codigo, email) {
+    async function comprobarPdfNuevo(archivo, { carpeta, codigo, email, nombre, vigente }) {
       let archivos = await buscarPdfsEntrada(carpeta, codigo);
       if (!archivos.some(f => f.id === archivo.id)) {
         await esperar(350);
@@ -5068,16 +5068,26 @@
       if (!mio || !archivo.headRevisionId || mio.headRevisionId !== archivo.headRevisionId) throw errorGoogle("El PDF ha cambiado. Revisa la entrada.", { revisarEntrada: true });
       if (archivos[0] === mio) return;
       // Solo retirar la copia recién creada por esta operación si sigue intacta y sin destinatarios.
-      const acceso = await permisoAnteriorEntrada(mio.id, carpeta, email);
+      const otro = errorGoogle("Otro dispositivo está preparando esta entrada.", { otroEnvio: true });
       const ruta = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(mio.id) + "?supportsAllDrives=true&fields=";
-      const actual = await fetchJson(ruta + "id,headRevisionId,parents,trashed,ownedByMe,capabilities(canTrash)");
-      if (!acceso.suyo && !acceso.anterior && actual.id === archivo.id && actual.headRevisionId === archivo.headRevisionId &&
-          actual.ownedByMe && actual.capabilities?.canTrash && !actual.trashed && actual.parents?.includes(carpeta)) {
-        await fetchJson(ruta + "id,trashed", {
-          method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true })
-        });
-      }
-      throw errorGoogle("Otro dispositivo está preparando esta entrada.", { otroEnvio: true });
+      // Tras una espera puede haber cambiado la copia o ser ya la única que queda.
+      const revisarCopia = async () => {
+        vigente();
+        const acceso = await permisoAnteriorEntrada(mio.id, carpeta, email);
+        if (acceso.suyo || acceso.anterior) throw otro;
+        const [copias, actual] = await Promise.all([
+          buscarPdfsEntrada(carpeta, codigo),
+          fetchJson(ruta + "id,name,headRevisionId,parents,trashed,ownedByMe,capabilities(canTrash)")
+        ]);
+        if (!copias.some(f => f.id === mio.id) || copias[0].id === mio.id ||
+            actual.id !== mio.id || actual.name !== nombre || actual.headRevisionId !== archivo.headRevisionId || !actual.ownedByMe ||
+            !actual.capabilities?.canTrash || actual.trashed || !actual.parents?.includes(carpeta)) throw otro;
+        return vigente;
+      };
+      await escribirEntradaVerificada(revisarCopia, comprobarDestino => fetchJson(ruta + "id,trashed", {
+        method: "PATCH", comprobarDestino, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true })
+      }));
+      throw otro;
     }
     // En un reenvío puede seguir llegando el mismo id aunque ya no sea el mismo PDF.
     async function comprobarPdfExistente(archivo, carpeta, codigo, esperados, { unidad, retirado, restaurar } = {}) {
@@ -5124,7 +5134,7 @@
       return conRelectura(async intento => escribir(unaVezPorLectura(await comprobar(intento))));
     }
     /** Shares one ticket with its owner; Google sends the e-mail with the link. */
-    async function enviarEntrada(persona, design, carpeta, evento, texto, comprobar) {
+    async function enviarEntrada(persona, design, carpeta, evento, texto, comprobar, vigente) {
       const nombre = "Entrada de " + persona.name + " - " + evento + ".pdf";
       const encontrados = await buscarPdfsEntrada(carpeta, persona.code);
       if (encontrados.length > 1) throw errorGoogle("Hay más de un PDF de esta entrada en Drive. Deja solo uno y vuelve a enviarla.", { revisarEntrada: true });
@@ -5176,7 +5186,7 @@
         const antesDeCompartir = async intento => {
           // Un reenvío retira antes el permiso. No restaurarlo a una dirección que ya no corresponde.
           if (previa) return comprobarAmbos(archivo, sinLector, { retirado: suyo || previo.anterior, restaurar: !conCorreo });
-          await comprobarPdfNuevo(archivo, carpeta, persona.code, email);
+          await comprobarPdfNuevo(archivo, { carpeta, codigo: persona.code, email, nombre, vigente });
           if (intento) {
             const acceso = await permisoAnteriorEntrada(archivo.id, carpeta, email);
             if (acceso.suyo || acceso.anterior) throw errorGoogle("El acceso al PDF ha cambiado.", { revisarEntrada: true, cambioPdf: true });
@@ -5539,7 +5549,7 @@
           poner(fila, "Enviando…");
           fila.removeAttribute("title");
           try {
-            const resultado = await enviarEntrada(persona, design, carpeta, evento, texto, comprobar);
+            const resultado = await enviarEntrada(persona, design, carpeta, evento, texto, comprobar, () => comprobarEnvio(actual));
             const ya = resultado && resultado.yaEnviada;
             if (ya) omitidas += 1; else bien += 1;
             if (!tieneEntrada(persona)) pendientes.push(persona);

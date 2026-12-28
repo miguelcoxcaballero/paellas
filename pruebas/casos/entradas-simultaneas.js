@@ -287,6 +287,38 @@ module.exports = prueba => {
     limpio(p);
   });
 
+  for (const [estado, cambio] of [
+    [429, "se modifica el PDF"], [401, "se añade un lector"], [429, "queda un solo PDF"],
+    [401, "se pulsa Parar"], [401, "se renombra sin cambiar de revisión"], [429, "no cambia nada"]
+  ]) prueba("al reintentar la retirada de un duplicado tras " + estado + " se comprueba si " + cambio, async e => {
+    const d = crearDelegacion(), { p, enviar } = await preparar(e, d, "ana");
+    let nuevo, anterior, rechazos = 0;
+    // Dos dispositivos han creado una copia. El nuestro ha llegado el segundo.
+    d.google.fallar({ si: /paellasEntrada/, metodo: "GET", veces: 1, despues() {
+      d.google.fallar({ si: /paellasEntrada/, metodo: "GET", veces: 1, antes() {
+        nuevo = pdfs(d)[0];
+        anterior = d.google.crearArchivo("bea", { name: nuevo.name, mimeType: nuevo.mimeType, parents: nuevo.parents,
+          appProperties: nuevo.appProperties, createdTime: "2020-01-01T10:00:00.000Z" });
+        d.google.fallar({ si: new RegExp("/files/" + nuevo.id + "[?]"), metodo: "PATCH", veces: 1, estado, async antes() {
+          rechazos++;
+          if (cambio === "se modifica el PDF") d.google.tocar(nuevo.id);
+          if (cambio === "se renombra sin cambiar de revisión") nuevo.name = "Copia revisada.pdf";
+          if (cambio === "se añade un lector") nuevo.permisosPropios.push({ id: "otro", role: "reader", type: "user", email: "otro@example.test" });
+          if (cambio === "queda un solo PDF") anterior.trashed = true;
+          if (cambio === "se pulsa Parar") await p.click("#envioCancelBtn");
+        } });
+      } });
+    } });
+    await enviar();
+    assert.equal(rechazos, 1);
+    assert.equal(d.google.avisos.length, 0);
+    const retiradas = d.google.registro.filter(r => r.metodo === "PATCH" && r.url.includes("/files/" + nuevo.id + "?"));
+    assert.equal(retiradas.length, cambio === "no cambia nada" ? 2 : 1);
+    assert.equal(!!nuevo.trashed, cambio === "no cambia nada");
+    assert.equal(!!anterior.trashed, cambio === "queda un solo PDF");
+    assert.ok(!d.google.registro.some(r => r.metodo === "DELETE"));
+    limpio(p);
+  });
   for (const momento of ["al listar", "al consultar los permisos", "con un lector añadido"]) {
     prueba("se conserva la copia nueva si cambia " + momento, async e => {
       const d = crearDelegacion();
