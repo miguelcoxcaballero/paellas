@@ -5920,13 +5920,17 @@
         movimientos = await cargarListaDePuerta(este, opciones);
         este.vigente();
       } catch (err) {
-        // Solo una denegación de lectura retira la lista. Un fallo de red o cuota puede ser temporal.
-        if (este === lector && accesoDenegadoEnPuerta(err)) {
+        // Un fallo de red conserva la lista. Perder la lectura o la propia pestaña la retira.
+        if (este === lector && (err.sinPestana || accesoDenegadoEnPuerta(err))) {
           retirarLista();
           este.porConfirmar.clear();
           este.porEscribir.clear();
           Object.assign(este, { leido: 0, canEdit: false, pestanas: null, model: null, gente: [], registro: [], porCodigo: null });
           pintarLector();
+          if (err.sinPestana) {
+            estadoLector(err.message, "error");
+            throw err;
+          }
           if (!hasPendingChanges() && !state.saveInFlight) await returnToDrive();
           avisar("La lista ya no está disponible para tu cuenta.", { clave: "acceso-puerta", tono: "error" });
         }
@@ -5952,9 +5956,30 @@
         return null;
       }
     }
+    function plazasDePuerta(anterior, actual, gente) {
+      const orden = PaellasNucleo.seguirFilas(anterior.rows, actual.rows);
+      return new Map(gente.map(p => [orden[p.sheetRow] + ":" + p.number, p]));
+    }
+    function cambioDeLista(este, filas) {
+      const antes = este.model.rows;
+      if (filas.length !== antes.length) return true;
+      const marcas = new Set();
+      for (const p of este.gente) {
+        marcas.add(p.statusCol);
+        marcas.add(p.scannedAtCol);
+      }
+      return filas.some((fila, i) => {
+        for (let j = 0; j < Math.max(fila.length, antes[i].length); j++) {
+          if ((fila[j] ?? "") !== (antes[i][j] ?? "") && (!i || !marcas.has(j))) return true;
+        }
+        return false;
+      });
+    }
     /* Reads the groups and the log together, in one request. */
-    async function cargarListaDePuerta(este, opciones) {
-      if (!este.pestanas || Date.now() - este.fichaLeida > 60000) {
+    async function cargarListaDePuerta(este, opciones, falloDeRango) {
+      const consultar = !este.pestanas || Date.now() - este.fichaLeida > 60000;
+      if (consultar) {
+        este.vigente();
         const meta = await fetchSpreadsheetDocumentMeta(este.id);
         este.pestanas = (meta.sheet.sheets || []).map(function (s) { return s.properties; });
         aplicarPermisoPuerta(este, meta.file);
@@ -5962,8 +5987,10 @@
       }
       const registro = este.pestanas.find(function (p) { return esHojaRegistro(p.title); });
       const datos = este.pestanas.filter(function (p) { return !esHojaRegistro(p.title) && !isChangeHistorySheetTitle(p.title); });
-      const unas = este.elegida ? datos.filter(function (p) { return p.title === este.title; }) : datos;
-      if (!unas.length) throw errorGoogle("La hoja de los grupos ya no está en este archivo.", {});
+      // El nombre se puede reutilizar. Una vez elegida la lista, seguir su identificador.
+      const unas = este.pestana ? datos.filter(p => p.sheetId === este.pestana.sheetId) : datos;
+      if (!unas.length) throw errorGoogle("La hoja de los grupos ya no está en este archivo.", { sinPestana: true });
+      if (falloDeRango && unas[0].title === este.title) throw falloDeRango;
       const pedir = unas.concat(registro ? [registro] : []);
       let data;
       try {
@@ -5976,11 +6003,23 @@
         if (permiso) aplicarPermisoPuerta(este, permiso);
         data = lista;
       } catch (err) {
-        if (err.status === 400) { este.pestanas = null; este.elegida = false; }
+        if (err.status === 400) {
+          este.pestanas = null;
+          // Si el rango usaba un nombre anterior, renovar los títulos una sola vez.
+          if (!consultar && este.pestana) {
+            return cargarListaDePuerta(este, opciones, err);
+          }
+        }
         throw err;
       }
       if (!data || !Array.isArray(data.valueRanges) || data.valueRanges.length !== pedir.length) throw errorGoogle("Respuesta ilegible", { ilegible: true });
       const filas = data.valueRanges.map(function (r) { return cloneSheetRows(r.values); });
+      // Al reutilizar un título, hasta los nombres pueden coincidir con una copia.
+      // Las marcas de paso son frecuentes y no necesitan otra consulta a Sheets.
+      if (!consultar && este.model && cambioDeLista(este, filas[0])) {
+        este.pestanas = null;
+        return cargarListaDePuerta(este, opciones);
+      }
       let mejor = null;
       unas.forEach(function (p, i) {
         const model = buildPaellaGroupsFromSheetRows(filas[i], p.title);
@@ -5989,20 +6028,27 @@
         if (!mejor || (mio && !mejor.mio) || (!mejor.mio && model.groups.length > mejor.model.groups.length)) mejor = { model: model, mio: mio, pestana: p };
       });
       if (!mejor) throw errorGoogle("En este archivo no hay ninguna hoja con grupos.", {});
-      este.title = mejor.pestana.title;
-      este.pestana = mejor.pestana;
-      este.elegida = true;
-      este.model = mejor.model;
-      este.registro = registro ? filas[filas.length - 1].slice(1) : [];
-      este.hayRegistro = !!registro;
-      este.leido = Date.now();
-      este.gente = mejor.model.groups.flatMap(function (group) {
-        return buildTicketPeopleFromGroup(group, { spreadsheetId: este.id, sheetTitle: este.title, conCodigos: mejor.model.conCodigos }).map(function (p) {
+      // Hasta que se guarden los códigos, el título y el orden de las filas pueden cambiar.
+      const previas = !mejor.model.conCodigos && este.model && !este.model.conCodigos
+        ? plazasDePuerta(este.model, mejor.model, este.gente) : null;
+      const gente = mejor.model.groups.flatMap(function (group) {
+        return buildTicketPeopleFromGroup(group, { spreadsheetId: este.id, sheetTitle: mejor.pestana.title, conCodigos: mejor.model.conCodigos }).map(function (p) {
+          if (previas) {
+            const anterior = previas.get(p.sheetRow + ":" + p.number);
+            p.code = mismoDestinatario(anterior, p) ? anterior.code : "";
+          }
           p.pago = group.payment;
           p.clave = p.code || codigoSinEntrada(este, p);
           return p;
         });
       });
+      este.title = mejor.pestana.title;
+      este.pestana = mejor.pestana;
+      este.model = mejor.model;
+      este.registro = registro ? filas[filas.length - 1].slice(1) : [];
+      este.hayRegistro = !!registro;
+      este.leido = Date.now();
+      este.gente = gente;
       // Reunir los movimientos de cada código en el orden de la hoja, una vez por lectura.
       const movimientos = new Map();
       for (const fila of este.registro) {
@@ -6123,7 +6169,7 @@
       }
       const modeloInicial = este.model;
       const admitida = p => canEmitTicketsForPaymentStatus(p.pago.status);
-      const antiguos = modeloInicial.conCodigos ? [] : este.gente.filter(p => p.code && admitida(p));
+      const antiguos = modeloInicial.conCodigos ? [] : este.gente.filter(admitida);
       return conRelectura(async reintento => {
         if (reintento) {
           este.pestanas = null;
@@ -6139,12 +6185,11 @@
         if (!este.pestanas || (antiguos.length && este.model === modeloInicial)) await leerLector(este);
         if (antiguos.length && !este.model.conCodigos && este.canEdit) {
           // La posición de una fila puede cambiar y un mismo nombre no identifica a una persona.
-          const orden = PaellasNucleo.seguirFilas(modeloInicial.rows, este.model.rows);
-          const anteriores = new Map(antiguos.map(p => [orden[p.sheetRow] + ":" + p.number, p]));
+          const anteriores = plazasDePuerta(modeloInicial, este.model, antiguos);
           const usados = new Set(antiguos.map(p => p.code));
           const celdas = este.gente.filter(admitida).map(p => {
             const anterior = anteriores.get(p.sheetRow + ":" + p.number);
-            const codigo = mismoDestinatario(anterior, p) ? anterior.code : PaellasNucleo.codigoNuevo(usados);
+            const codigo = anterior?.code && mismoDestinatario(anterior, p) ? anterior.code : PaellasNucleo.codigoNuevo(usados);
             usados.add(codigo);
             return { row: p.sheetRow, col: p.codeCol, value: codigo };
           });
@@ -6484,7 +6529,7 @@
       if (actual && !cambioEnPuerta(p, actual)) return false;
       // Conservar la entrada original hasta comprobar que su rectificación llegó.
       if (este === lector && este.leido) este.porConfirmar.set(p.clave, { marca, entrada: p });
-      if (!este.canEdit || este !== lector) throw errorGoogle("La entrada ha cambiado. Revisa el registro.", { cambiado: true });
+      if (!este.canEdit || este !== lector) throw errorGoogle("La entrada ha cambiado. Revisa el registro.", { cambiado: true, sinEdicion: !este.canEdit });
       await apuntarEnRegistro(este, Object.assign({}, p, { marca }), PaellasNucleo.ANULADA, true);
       return true;
     }
