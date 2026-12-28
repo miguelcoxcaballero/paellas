@@ -1100,7 +1100,7 @@
   </div>
 
   <div id="lectorFicha" class="lector-ficha hidden" role="alertdialog" aria-modal="true" tabindex="-1" aria-labelledby="lectorFichaTitulo" aria-describedby="lectorFichaDetalle lectorFichaDatos">
-    <div class="lector-ficha-dentro">
+    <div class="lector-ficha-dentro" role="group" aria-labelledby="lectorFichaTitulo">
       <div id="lectorFichaIcono" class="lector-ficha-icono"></div>
       <h2 id="lectorFichaTitulo" aria-live="assertive"></h2>
       <p id="lectorFichaDetalle"></p>
@@ -6388,6 +6388,30 @@
       boton.replaceWith(nuevo);
       return nuevo;
     }
+    // Si la nota ocupa más de una pantalla, Intro no debe activar un botón que aún no se ve.
+    function focoEnFicha(ficha, destino) {
+      const panel = ficha.firstElementChild;
+      if (panel.scrollHeight > panel.clientHeight + 1) {
+        panel.tabIndex = 0;
+        const caja = panel.getBoundingClientRect(), r = destino.getBoundingClientRect();
+        if (destino !== ficha && (r.top < caja.top - 1 || r.bottom > caja.bottom + 1)) destino = panel;
+      } else if (destino !== panel) panel.removeAttribute("tabindex");
+      if (destino !== document.activeElement) destino.focus({ preventScroll: true });
+    }
+    // También pueden cambiar el tamaño del texto o el desplazamiento sin cambiar la ventana.
+    if (window.IntersectionObserver) {
+      const ficha = lec("Ficha");
+      const recorte = new IntersectionObserver(function () {
+        if (lector && ficha.contains(document.activeElement)) focoEnFicha(ficha, document.activeElement);
+      }, { root: ficha.firstElementChild, threshold: 1 });
+      ficha.addEventListener("focusin", function (event) {
+        recorte.disconnect();
+        if (!event.target.matches("button")) return;
+        // Al tabular, WebKit puede comprobar el recorte antes de terminar el desplazamiento.
+        if (event.target.matches(":focus-visible")) event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
+        recorte.observe(event.target);
+      });
+    }
     /* The person that has been scanned or picked. tono: "bien" | "mal" | "aviso". */
     function fichaLector(titulo, tono, detalle, persona, botones) {
       descartarLectura();
@@ -6421,8 +6445,8 @@
       ficha.classList.remove("hidden");
       ficha.firstElementChild.scrollTop = 0;
       if (!estaba || document.activeElement === document.body || document.activeElement === ficha || !document.activeElement.getClientRects().length) {
-        (config.espera ? ficha : config.si ? si : no).focus({ preventScroll: true });
-      }
+        focoEnFicha(ficha, config.espera ? ficha : config.si ? si : no);
+      } else if (ficha.contains(document.activeElement)) focoEnFicha(ficha, document.activeElement);
     }
     function abrirFichaLector(p) {
       const este = lector;
@@ -7217,6 +7241,10 @@
       if (event.repeat && event.key === "Enter" && event.target.closest?.("#lectorFicha, #lectorLista")) {
         event.preventDefault();
         return;
+      }
+      if ((event.key === "Enter" || event.key === " ") && event.target.matches?.("#lectorFicha button")) {
+        focoEnFicha(lec("Ficha"), event.target);
+        if (document.activeElement !== event.target) event.preventDefault();
       }
       if (event.key !== "Escape" || lec("Ficha").classList.contains("hidden")) return;
       event.stopPropagation();

@@ -42,6 +42,71 @@ async function visible(p, width, height, conBotones) {
 }
 
 module.exports = prueba => {
+  for (const momento of ["abrir", "girar", "ampliar el texto", "recibir una corrección"]) {
+    prueba("el foco deja leer la nota antes de dar acceso al " + momento, async e => {
+      const texto = "Revisar el justificante en la mesa de organización. ".repeat(momento === "girar" ? 5 : momento === "ampliar el texto" ? 2 : 45);
+      const { p, b, escanear, registro, col, cambio } = await abrir(e, momento === "recibir una corrección" ? "" : texto);
+      const panel = p.locator(".lector-ficha-dentro");
+      if (momento === "girar") {
+        await p.setViewportSize({ width: 1280, height: 900 });
+      }
+      if (momento === "ampliar el texto") await p.setViewportSize({ width: 375, height: 812 });
+      await escanear(b);
+      if (momento === "ampliar el texto") {
+        assert.equal(await p.evaluate(() => document.activeElement.id), "lectorConfirmarBtn");
+        await p.addStyleTag({ content: "#lectorFicha :is(button, .lector-ficha-datos) { font-size: 33px } #lectorFicha h2 { font-size: 68px }" });
+      }
+      if (momento === "girar") {
+        assert.equal(await p.evaluate(() => document.activeElement.id), "lectorConfirmarBtn");
+        await p.setViewportSize({ width: 460, height: 290 });
+      }
+      if (momento === "recibir una corrección") {
+        cambio(col, texto);
+        await p.click("#lectorConfirmarBtn");
+        await p.waitForFunction(() => !lector.ocupado);
+      }
+      await panel.evaluate(async el => {
+        await document.fonts.ready;
+        await Promise.all(el.getAnimations().map(anim => anim.finished.catch(() => {})));
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
+      assert.match(await p.textContent("#lectorFichaDatos"), /Revisar el justificante/);
+      assert.ok(await panel.evaluate(el => el.scrollTop === 0 && el.scrollHeight > el.clientHeight));
+      assert.ok(await p.locator("#lectorConfirmarBtn").evaluate(el => el.getBoundingClientRect().bottom > innerHeight + 1));
+      await p.waitForFunction(() => document.activeElement.matches(".lector-ficha-dentro"), null, { timeout: 1500 });
+      await p.keyboard.press("Enter");
+      await p.waitForFunction(() => !lector.ocupado);
+      assert.ok(await panel.evaluate(el => el === document.activeElement), "el botón queda fuera de pantalla");
+      assert.equal(registro().length, 0);
+      assert.ok(await p.evaluate(() => !lector.ocupado));
+      await p.keyboard.press("Tab");
+      const boton = p.locator("#lectorConfirmarBtn");
+      assert.ok(await boton.evaluate(async el => {
+        // El foco debe seguir en el botón después de que se compruebe su visibilidad.
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const r = el.getBoundingClientRect();
+        return document.activeElement === el && r.top >= -1 && r.bottom <= innerHeight + 1;
+      }));
+      if (momento === "ampliar el texto") {
+        assert.ok(await panel.evaluate(el => {
+          const btn = el.querySelector("#lectorSeguirBtn");
+          const texto = document.createRange();
+          texto.selectNodeContents(btn);
+          return texto.getClientRects().length === 1;
+        }), "Cancelar cabe en una línea");
+        await panel.evaluate(el => { el.scrollTop = 0; });
+        await p.waitForFunction(() => document.activeElement.matches(".lector-ficha-dentro"), null, { timeout: 1500 });
+        await p.keyboard.press("Enter");
+      } else {
+        await p.keyboard.press("Shift+Tab");
+        assert.ok(await panel.evaluate(el => el === document.activeElement));
+      }
+      await p.keyboard.press("Escape");
+      await p.waitForSelector("#lectorFicha", { state: "hidden" });
+      assert.equal(registro().length, 0);
+      limpio(p);
+    });
+  }
   prueba("una nota modificada mientras se comprueba la entrada requiere leerla antes de confirmar", async e => {
     const { p, b, escanear, registro, col, cambio } = await abrir(e);
     await escanear(b);
