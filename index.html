@@ -6984,7 +6984,8 @@
             function tramos(perfil) {
               const lista = [], margen = 12;
               for (let i = 0; i < perfil.length; i++) {
-                if (perfil[i] < 3) continue;
+                // Dos hojas impresas aportan hasta cuatro bordes de dos píxeles.
+                if (perfil[i] < 10) continue;
                 const actual = lista.at(-1);
                 if (!actual || i - actual[1] >= 20) lista.push([i, i]);
                 else actual[1] = i;
@@ -6997,10 +6998,10 @@
               const filas = new Uint16Array(h), columnas = new Uint16Array(w);
               for (let y = 0; y < h - 2; y++) for (let x = 0; x < w - 2; x++) {
                 const k = 4 * (y * w + x) + 1;
-                if (Math.abs(pixeles[k] - pixeles[k + 8]) > 75 || Math.abs(pixeles[k] - pixeles[k + 8 * w]) > 75) {
-                  filas[y]++;
-                  columnas[x]++;
-                }
+                // Contar cada salto solo en su eje. Una franja de color a lo ancho
+                // no debe unir dos QR que están uno al lado del otro.
+                if (Math.abs(pixeles[k] - pixeles[k + 8]) > 75) filas[y]++;
+                if (Math.abs(pixeles[k] - pixeles[k + 8 * w]) > 75) columnas[x]++;
               }
               const cajas = [], vertical = tramos(filas);
               for (const [x, fin] of tramos(columnas)) {
@@ -7009,17 +7010,25 @@
               return cajas.sort((a, b) => b.ancho * b.alto - a.ancho * a.alto).slice(0, 6);
             }
             function mirar({ x, y, ancho, alto }) {
-              // Evitar que un código pequeño desaparezca junto a una entrada más grande.
-              const zoom = Math.max(ancho, alto) < 200 ? 3 : 1;
+              // Ampliar directamente puede fundir dos módulos de una impresión.
+              // Leer primero el recorte original y ampliar solo si no se entiende.
+              const foto = !(fuente instanceof HTMLVideoElement) && (w !== ancho || h !== alto);
+              const lado = Math.max(ancho, alto);
+              let zoom = !foto && lado < 200 ? 3 : 1;
+              let qr;
+              if (zoom === 1) {
+                qr = window.jsQR(pincel.getImageData(x, y, ancho, alto).data, ancho, alto);
+                // Limitar la segunda lectura a menos de un megapíxel, solo en fotos.
+                if (!qr?.data && foto && ancho * alto <= 480 * 480) zoom = lado < 240 ? 4 : 2;
+              }
               if (zoom > 1) {
                 recorte.width = ancho * zoom;
                 recorte.height = alto * zoom;
                 detalle.drawImage(lienzo, x, y, ancho, alto, 0, 0, recorte.width, recorte.height);
+                const datos = detalle.getImageData(0, 0, recorte.width, recorte.height);
+                qr = window.jsQR(datos.data, datos.width, datos.height);
               }
-              const datos = zoom === 1 ? pincel.getImageData(x, y, ancho, alto)
-                : detalle.getImageData(0, 0, recorte.width, recorte.height);
-              const qr = window.jsQR(datos.data, datos.width, datos.height);
-              if (!qr) return false;
+              if (!qr?.data) return false;
               textos.push(qr.data);
               if (!qr.location) return false;
               // jsQR solo devuelve uno. Tapar también sus bordes antes de buscar el siguiente.
@@ -7036,8 +7045,16 @@
             const visto = mirar({ x: 0, y: 0, ancho: w, alto: h });
             // Una cámara sin códigos no vuelve a procesar el mismo fotograma.
             if (!visto && (textos.length || fuente instanceof HTMLVideoElement)) return textos[0] || "";
-            for (let i = 0; i < 3 && lecturaUnica(textos) !== variosQr; i++) {
-              if (!regiones().some(mirar)) break;
+            // Hasta cuatro códigos, incluso si el primero solo se ve al recortar.
+            // Revisar las demás zonas antes de volver a buscar en la misma.
+            let seguir = lecturaUnica(textos) !== variosQr;
+            while (seguir) {
+              seguir = false;
+              for (const caja of regiones()) {
+                if (!mirar(caja)) continue;
+                if (textos.length >= 4 || lecturaUnica(textos) === variosQr) return lecturaUnica(textos);
+                seguir = true;
+              }
             }
             return lecturaUnica(textos);
           };

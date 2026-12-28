@@ -66,6 +66,66 @@ async function foto(p, codigos, vertical = false, giro = 0) {
 }
 
 module.exports = prueba => {
+  prueba("una foto de entradas alineadas no confunde la franja del título con un solo código", async e => {
+    const { p, a, b, comprobar, esperar } = await preparar(e);
+    const pliego = async (codigos, alejar = false) => {
+      const datos = await p.evaluate(async ({ codigos, alejar }) => {
+        await loadTicketLibraries();
+        const c = document.createElement("canvas");
+        c.width = 624;
+        c.height = codigos.length === 4 ? 870 : 435;
+        const g = c.getContext("2d");
+        g.fillStyle = "#333";
+        g.fillRect(0, 0, c.width, c.height);
+        for (const [i, codigo] of codigos.entries()) {
+          const x = 6 + (i % 2) * 312, y = 6 + Math.floor(i / 2) * 435;
+          g.save();
+          if (alejar && i === 1) {
+            g.translate(x + 150, y + 211);
+            g.rotate(Math.PI / 30);
+            g.scale(.62, .62);
+            g.translate(-x - 150, -y - 211);
+          }
+          g.fillStyle = "white";
+          g.fillRect(x, y, 300, 423);
+          g.fillStyle = "#b45309";
+          g.fillRect(x, y, 300, 75);
+          const img = new Image();
+          img.src = createQrDataUrl(codigo);
+          await img.decode();
+          g.drawImage(img, x + 163, y + 90, 112, 112);
+          g.restore();
+        }
+        return c.toDataURL("image/jpeg", .84);
+      }, { codigos, alejar });
+      await p.setInputFiles("#lectorFoto", { name: "entradas.jpg", mimeType: "image/jpeg", buffer: Buffer.from(datos.split(",")[1], "base64") });
+    };
+    await pliego([a.code, b.code]);
+    await comprobar();
+    await pliego([a.code, a.code, a.code, b.code]);
+    await comprobar();
+    await pliego([b.code, a.code], true);
+    await comprobar();
+    await pliego([a.code, a.code]);
+    await esperar(a);
+    limpio(p);
+  });
+
+  prueba("una impresión pequeña que pierde definición al ampliarla se comprueba a tamaño original", async e => {
+    const { p, a, b, comprobar } = await preparar(e);
+    await p.evaluate(async buscado => {
+      await loadLocalLibrary("jsQR.js", "jsQR");
+      const leer = window.jsQR;
+      window.jsQR = (pixeles, ancho, alto) => {
+        const qr = leer(pixeles, ancho, alto);
+        // Solo la segunda entrada pierde nitidez al ampliar el recorte de 85 píxeles.
+        return qr?.data === buscado && Math.max(ancho, alto) > 240 ? null : qr;
+      };
+    }, b.code);
+    await foto(p, [a.code, b.code]);
+    await comprobar();
+    limpio(p);
+  });
   prueba("una entrada repetida en la foto no oculta el código de otra persona", async e => {
     const { p, a, b, comprobar } = await preparar(e);
     await foto(p, [a.code, a.code, b.code]);
