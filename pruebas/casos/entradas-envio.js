@@ -214,6 +214,55 @@ module.exports = prueba => {
     });
   }
 
+  for (const faltan of [0, 2]) prueba("al reducir la pantalla tras un envío parcial quedan visibles el resumen y las dos acciones (sin correo: " + faltan + ")", async e => {
+    const { p, d } = await preparar(e, 390, 844, faltan);
+    await abrir(p);
+    await p.evaluate(() => {
+      const texto = "1 entrada enviada. 1 ya tenía entrada. 2 no han salido. 1 por revisar. 1 sin intentar. Reabre la lista. Comprueba el estado en la hoja.";
+      setStatusOnElement(document.getElementById("envioEstado"), texto, "error");
+    });
+    const visibles = async () => {
+      await p.waitForFunction(() => parseFloat(document.documentElement.style.getPropertyValue("--app-height")) === Math.round(visualViewport.height));
+      const fuera = await p.evaluate(() => {
+        const panel = document.getElementById("envioCard");
+        const fallos = [];
+        for (const id of ["envioEstado", "envioCancelBtn", "envioConfirmarBtn"]) {
+          const n = document.getElementById(id);
+          const r = n.getBoundingClientRect();
+          if (r.top < 0 || r.left < 0 || r.bottom > visualViewport.height + 1 || r.right > innerWidth + 1 ||
+              !n.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) fallos.push(id);
+        }
+        if (panel.scrollWidth > panel.clientWidth + 1 || panel.scrollHeight > panel.clientHeight + 1) fallos.push(panel.id);
+        return fallos;
+      });
+      assert.deepEqual(fuera, [], JSON.stringify(p.viewportSize()));
+    };
+    for (const [width, height] of [[320,288], [360,280], [390,344], [460,290], [480,272], [520,280], [568,320], [844,390]]) {
+      await p.setViewportSize({ width, height });
+      await visibles();
+    }
+    await p.setViewportSize({ width: 360, height: 640 });
+    await p.tap("#envioMensaje");
+    await p.evaluate(() => {
+      Object.defineProperty(visualViewport, "height", { get: () => 280, configurable: true });
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
+    await visibles();
+    await p.waitForFunction(() => {
+      const campo = document.getElementById("envioMensaje"), r = campo.getBoundingClientRect();
+      return campo === document.activeElement && [r.top + 6, r.bottom - 6].every(y => document.elementFromPoint(r.x + 16, y) === campo);
+    }, null, { timeout: 2000 });
+    const lineas = await p.locator("#envioMensaje").evaluate(campo => {
+      const css = getComputedStyle(campo);
+      return (campo.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom)) / parseFloat(css.lineHeight);
+    });
+    assert.ok(Math.abs(lineas - 2) < .1, "Líneas visibles al editar: " + lineas);
+    await p.locator("#envioLista label").last().tap();
+    await visibles();
+    await p.tap("#envioCancelBtn");
+    assert.equal(d.google.avisos.length, 0);
+    limpio(p);
+  });
   prueba("el envío permite revisar la selección, el mensaje y las acciones en horizontal", async e => {
     const { p, d } = await preparar(e, 568, 320);
     await abrir(p);
