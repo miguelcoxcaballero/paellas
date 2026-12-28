@@ -3,8 +3,8 @@ const assert = require("node:assert/strict");
 const { crearDelegacion } = require("../apoyo/datos");
 const { abrirGrupos, irA, limpio } = require("../apoyo/pasos");
 
-async function puerta(e, quien, d) {
-  const p = await e.persona(d.google, quien, { ancho: 390, alto: 844 });
+async function puerta(e, quien, d, guion) {
+  const p = await e.persona(d.google, quien, { ancho: 390, alto: 844, guion });
   await abrirGrupos(p, d);
   await irA(p, "door");
   await p.waitForFunction(() => lector && lector.leido && !lector.refrescando);
@@ -135,9 +135,40 @@ module.exports = prueba => {
     limpio(p);
   });
 
+  prueba("Escanear despierta el sonido durante el toque sin retrasar la cámara", async e => {
+    const guion = require("node:fs").readFileSync(require("node:path").join(__dirname, "../apoyo/camara.js"), "utf8");
+    const p = await puerta(e, "ana", crearDelegacion(), guion);
+    await p.evaluate(() => {
+      // Dejar pendiente el arranque del altavoz, como en la primera lectura del día.
+      window.inicios = 0;
+      const audio = new OfflineAudioContext(1, 44100, 44100);
+      audio.resume = () => {
+        if (++window.inicios === 2) throw new DOMException("Sin audio", "InvalidStateError");
+        return new Promise(() => {});
+      };
+      audio.createOscillator = () => { throw new Error("No debe sonar nada al abrir la cámara"); };
+      sharedScanAudioCtx = audio;
+    });
+    await p.click("#lectorCamaraBtn");
+    await p.waitForFunction(() => camaraFalsa.vivas() === 1);
+    assert.equal(await p.evaluate(() => window.inicios), 1);
+    await p.click("#lectorCamaraBtn");
+    assert.equal(await p.evaluate(() => window.inicios), 1);
+    // Otra lectura sigue pudiendo usar la cámara aunque el móvil rechace el audio.
+    await p.click("#lectorCamaraBtn");
+    await p.waitForFunction(() => camaraFalsa.vivas() === 1);
+    assert.equal(await p.evaluate(() => window.inicios), 2);
+    await p.click("#lectorCamaraBtn");
+    limpio(p);
+  });
   prueba("suenan cosas distintas al leer la entrada, al dejar entrar y si hay un problema", async e => {
     const d = crearDelegacion();
     const p = await puerta(e, "ana", d);
+    // El sistema puede tardar más de un segundo en abrir el dispositivo de audio.
+    // Tocar Foto sin abrir el selector real. Medir las señales cuando ya esté disponible.
+    await p.locator("#lectorFoto").evaluate(f => f.addEventListener("click", ev => ev.preventDefault(), { once: true }));
+    await p.locator("label:has(#lectorFoto)").click();
+    await p.waitForFunction(() => sharedScanAudioCtx?.state === "running", null, { timeout: 6000 });
     const notas = await p.evaluate(async () => {
       const crear = AudioContext.prototype.createOscillator, oidas = [];
       AudioContext.prototype.createOscillator = function () {
@@ -205,6 +236,11 @@ module.exports = prueba => {
         return {
           actual: await probar(() => {}),
           cerrada: await probar(cerrarFichaLector),
+          oculta: await probar(() => {
+            Object.defineProperty(document, "hidden", { configurable: true, value: true });
+            document.dispatchEvent(new Event("visibilitychange"));
+            delete document.hidden;
+          }),
           otra: await probar(() => abrirFichaLector({ ...persona, pago: { status: "Pendiente de pago" } })),
           espera: await probar(() => fichaLector("Comprobando…", "", "", persona, { espera: true })),
           salida: await probar(cerrarLector)
@@ -213,6 +249,7 @@ module.exports = prueba => {
     });
     assert.ok(notas.actual.length && notas.actual.every(hz => hz > 2000));
     assert.deepEqual(notas.cerrada, []);
+    assert.deepEqual(notas.oculta, []);
     assert.ok(notas.otra.length && notas.otra.every(hz => hz < 1200));
     assert.deepEqual(notas.espera, []);
     assert.deepEqual(notas.salida, []);

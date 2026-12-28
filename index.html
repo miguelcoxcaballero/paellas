@@ -6777,15 +6777,30 @@
       } finally { este.ocupado = false; }
     }
     let sharedScanAudioCtx = null, turnoPitido = 0;
+    function sonidoPuerta() {
+      if (sharedScanAudioCtx && sharedScanAudioCtx.state !== "closed") return sharedScanAudioCtx;
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return null;
+      try { sharedScanAudioCtx = new AudioContext(); }
+      catch (_) { return null; }
+      return sharedScanAudioCtx;
+    }
+    // El primer QR llega fuera del gesto que permite activar el audio en el móvil.
+    // Arrancarlo al tocar Escanear o Foto, sin hacer esperar a la cámara ni emitir notas.
+    async function prepararSonidoPuerta() {
+      const ctx = sonidoPuerta();
+      if (!ctx || ctx.state === "running") return;
+      try { await ctx.resume(); }
+      catch (_) { /* Aun sin audio se puede leer la entrada. */ }
+    }
     /** Tres sonidos que no se confunden: el pitido seco de una caja si la entrada vale, dos
         más graves con el mismo timbre si hay un problema, y las dos notas que suben de un
         torno al abrirse («pasa») cuando se le deja entrar. */
     function playScanBeep(type) {
       try {
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContext) return;
-        if (!sharedScanAudioCtx) sharedScanAudioCtx = new AudioContext();
-        const ctx = sharedScanAudioCtx;
+        if (document.hidden) return;
+        const ctx = sonidoPuerta();
+        if (!ctx) return;
         const pitar = function () {
           const ahora = ctx.currentTime + 0.01;
           if (type === "valid") tocarPitido(ctx, ahora, 0.11, [2700], "square", 0.22, 6500);
@@ -7165,17 +7180,19 @@
     // Cada vuelta espera su propia lectura de la lista antes de pedir la cámara.
     let camaraAlVolver = false;
     document.addEventListener("visibilitychange", function () {
+      if (document.hidden) turnoPitido += 1;
       if (document.hidden && (camara || camaraAlVolver)) {
         camaraAlVolver = {};
         apagarCamara();
       } else if (!document.hidden && camaraAlVolver) pintarCamara("Actualizando la lista…");
     });
-    window.addEventListener("pagehide", function () { if (camara) apagarCamara(); });
+    window.addEventListener("pagehide", function () { turnoPitido += 1; if (camara) apagarCamara(); });
     lec("SeguirBtn").addEventListener("click", function () { if (!lector || !lector.ocupado) { cerrarFichaLector(); } });
     lec("CamaraBtn").addEventListener("click", function () {
       if (camara || camaraAlVolver) { camaraAlVolver = false; apagarCamara(); }
-      else encenderCamara();
+      else { prepararSonidoPuerta(); encenderCamara(); }
     });
+    lec("Foto").addEventListener("click", prepararSonidoPuerta);
     lec("Foto").addEventListener("change", function () { leerFoto(this.files[0]); this.value = ""; });
     lec("Buscar").addEventListener("input", pintarLector);
     lec("Buscar").addEventListener("keydown", function (event) {
