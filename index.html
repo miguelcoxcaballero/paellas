@@ -5208,7 +5208,9 @@
         // Si Drive ya compartió el archivo pero se perdió la respuesta, no repetir la invitación.
         if (esFalloPasajero(err)) {
           const confirmado = await permisoAnteriorEntrada(archivo.id, carpeta, email).catch(fallo => {
-            if (fallo.revisarEntrada) throw fallo;
+            if (fallo.revisarEntrada) throw Object.assign(fallo, { cambioPdf: true });
+            // Pudo llegar el aviso aunque se perdieran la respuesta y la consulta posterior.
+            if (err.sinRed || err.ilegible || err.status === 408 || err.status >= 500) err.avisoIncierto = true;
             return {};
           });
           if (confirmado.suyo) return;
@@ -5458,7 +5460,7 @@
         nodo.textContent = mensaje;
         nodo.dataset.tone = tono || "";
       };
-      let bien = 0, mal = 0, omitidas = 0, cambios = 0, sinAnotar = false, sinEdicion = false;
+      let bien = 0, mal = 0, omitidas = 0, cambios = 0, inciertas = 0, sinAnotar = false, sinEdicion = false;
       const revisar = function (fila, mensaje = "Los datos han cambiado") {
         cambios += 1;
         fila.bloqueada = true;
@@ -5549,24 +5551,33 @@
             if (err.cambioCarpeta) { actual.cambioCarpeta = err.message; poner(fila, etiqueta); break; }
             if (err.sinEdicion) { sinEdicion = true; poner(fila, etiqueta); break; }
             console.warn("No se ha enviado una entrada:", err);
-            mal += 1;
-            poner(fila, err.otroEnvio ? "En otro dispositivo" : err.sinRed ? "Sin confirmar" : "No se ha enviado", "error");
+            if (err.avisoIncierto) {
+              inciertas += 1;
+              fila.casilla.checked = false;
+              poner(fila, "Sin confirmar", "error");
+            } else {
+              mal += 1;
+              poner(fila, err.otroEnvio ? "En otro dispositivo" : "No se ha enviado", "error");
+            }
             fila.title = messageFromError(err, "");
             if (err.sesion || err.status === 429 || (err.status === 403 && /limit/i.test(err.message))) break;
           }
         }
         await guardar();
         if (envio !== actual) return;
-        const quedan = filas.length - bien - mal - omitidas - cambios;
+        const quedan = filas.length - bien - mal - omitidas - cambios - inciertas;
         const resumen = [];
         if (bien) resumen.push(cuantos(bien, "entrada enviada", "entradas enviadas") + ".");
         if (omitidas) resumen.push(cuantos(omitidas, "ya tenía entrada", "ya tenían entrada") + ".");
-        if (mal) resumen.push(cuantos(mal, "no ha salido", "no han salido") + ". Puedes volver a intentarlo.");
-        if (cambios) resumen.push("Reabre la lista y revisa los datos.");
+        if (mal) resumen.push(cuantos(mal, "no ha salido", "no han salido") + ".");
+        if (inciertas) resumen.push(inciertas + " sin confirmar.");
+        if (cambios) resumen.push(cambios + " por revisar.");
+        if (quedan && !actual.cambioCarpeta) resumen.push(mal || inciertas ? quedan + " sin intentar." : cuantos(quedan, "queda", "quedan") + " por enviar.");
+        if (inciertas) resumen.push("Revisa el acceso en Drive.");
         if (actual.cambioCarpeta) resumen.push(actual.cambioCarpeta);
-        else if (quedan) resumen.push(cuantos(quedan, "queda", "quedan") + " por enviar.");
-        if (sinAnotar) resumen.push("Revisa el estado en la hoja. No se pudo confirmar.");
-        setStatusOnElement(estado, resumen.join(" "), mal || cambios || sinAnotar || (quedan && !actual.parar) ? "error" : (quedan ? "" : "good"));
+        else if (cambios) resumen.push("Reabre la lista.");
+        if (sinAnotar) resumen.push("Comprueba el estado en la hoja.");
+        setStatusOnElement(estado, resumen.join(" "), mal || inciertas || cambios || sinAnotar || (quedan && !actual.parar) ? "error" : (quedan ? "" : "good"));
         actual.hecho = true;
       } catch (err) {
         if (envio !== actual) return;
